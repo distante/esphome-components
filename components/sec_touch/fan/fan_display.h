@@ -12,7 +12,7 @@ namespace sec_touch {
 
 /// What the fan shows for its pair's level, `device_level` (OFF_LEVEL..MAX_LEVEL or NOT_CONNECTED_LEVEL), from
 /// `prior`, what it shows now. `running_level` is the pair's running level for a fan that follows it, and nullopt
-/// for one that doesn't or while the pair has none to follow (.specs/time-programs.md, "Live state").
+/// for one that doesn't or while the pair has none to follow (.specs/time-programs.md, "Fan").
 inline FanStatus decide_fan_display(int device_level, std::optional<int> running_level, const FanStatus &prior,
                                     bool split_special_modes) {
   if (device_level == AUTOMATIC_TIME_LEVEL && running_level.has_value()) {

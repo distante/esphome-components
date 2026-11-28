@@ -6,6 +6,7 @@ from esphome.const import CONF_OUTPUT_ID
 from .. import (
     CONF_FAN_NUMBER,
     CONF_FOLLOW_TIME_PROGRAM,
+    DEFAULT_FOLLOW_TIME_PROGRAM,
     CONF_SEC_TOUCH_ID,
     FAN_PAIR_SCHEMA,
     sec_touch_ns,
@@ -29,7 +30,7 @@ CONFIG_SCHEMA = cv.All(
             cv.GenerateID(CONF_OUTPUT_ID): cv.declare_id(SecTouchFan),
             cv.GenerateID(CONF_SEC_TOUCH_ID): cv.use_id(SECTouchComponent),
             cv.Optional(CONF_SPLIT_SPECIAL_MODES, default=False): cv.boolean,
-            cv.Optional(CONF_FOLLOW_TIME_PROGRAM, default=True): cv.boolean,
+            cv.Optional(CONF_FOLLOW_TIME_PROGRAM, default=DEFAULT_FOLLOW_TIME_PROGRAM): cv.boolean,
         }
     )
     .extend(FAN_PAIR_SCHEMA)

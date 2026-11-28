@@ -73,6 +73,7 @@ LIVE_STATE_TEXT_KEYS = (CONF_SWITCH_TIME_IN_EFFECT, CONF_RUNNING_LEVEL, CONF_NEX
 LIVE_STATE_KEYS = LIVE_STATE_TEXT_KEYS + (CONF_NEXT_CHANGE,)
 # On a sec_touch fan entry: in Automatik Zeit, show the pair's running level.
 CONF_FOLLOW_TIME_PROGRAM = "follow_time_program"
+DEFAULT_FOLLOW_TIME_PROGRAM = True
 # Generated before validation, never written by the user: _prepare_live_states.
 CONF_LIVE_STATES = "live_states"
 
@@ -257,7 +258,7 @@ def _prepare_time_program(hub_config, entry):
         raise
 
     entry = dict(entry)
-    live_state = [key for key in LIVE_STATE_KEYS if key in entry]
+    live_state = _live_state_keys(entry)
     if live_state:
         # Live state reads the pair's level ID, which only the pair's fan entry polls.
         if next(_fan_entries(hub_config, fan_number), None) is None:
@@ -309,11 +310,16 @@ def _prepare_time_program(hub_config, entry):
     return entry
 
 
+def _live_state_keys(entry):
+    """The live-state entities a `time_programs:` entry lists, in LIVE_STATE_KEYS order."""
+    return [key for key in LIVE_STATE_KEYS if key in entry]
+
+
 def _follows(fan):
     """Whether a raw `fan:` entry follows its pair's running level. A value its schema rejects counts as not
     following: the fan's schema reports it."""
     try:
-        return cv.boolean(fan.get(CONF_FOLLOW_TIME_PROGRAM, True))
+        return cv.boolean(fan.get(CONF_FOLLOW_TIME_PROGRAM, DEFAULT_FOLLOW_TIME_PROGRAM))
     except cv.Invalid:
         return False
 
@@ -329,7 +335,7 @@ def _prepare_live_states(hub_config):
     with_entity = {
         FAN_NUMBER_SCHEMA(entry[CONF_FAN_NUMBER])
         for entry in hub_config.get(CONF_TIME_PROGRAMS, [])
-        if any(key in entry for key in LIVE_STATE_KEYS)
+        if _live_state_keys(entry)
     }
     pairs = [
         fan_number
@@ -527,7 +533,7 @@ async def _time_program_to_code(hub, entry):
         # The event types come from C++ (WRITE_FAILURE_NAMES).
         failed = cg.new_Pvariable(write_failed[CONF_ID], program)
         await event.register_event(failed, write_failed, event_types=[])
-    if any(key in entry for key in LIVE_STATE_KEYS):
+    if _live_state_keys(entry):
         await _live_state_entities_to_code(entry)
 
 

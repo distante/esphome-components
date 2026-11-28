@@ -370,6 +370,13 @@ While a pair runs Automatik Zeit (level 10), its fan entity follows the pair's r
 - **After a reboot** in Automatik Zeit, the fan publishes nothing until its pair's program and the panel clock are read (seconds), so it never shows on first and then off. If one of them can't be read, the fan shows Automatik Zeit as on once each has been asked.
 - **Mode entities** (`mode_text` sensor and `mode_select`) keep showing `Automatic Time` while the program stops the fan; `Off` means the pair's level is off.
 - **Polling cost:** a following fan polls its pair's whole time-program block (11 IDs) every `time_programs_update_interval` (default 5 min), in every mode, and the panel clock (ID 2) on the global-settings poll. A fan-only install had none of this before. Measured on the maintainer's controller with 5 pairs: 0.25 s per GET, so 55 GETs take about 14 s every 5 min. Fan levels aren't read during it, but fan commands go ahead of the queued reads, so they aren't delayed.
+- **RAM cost**, measured on the same controller with all 5 fans following, the same YAML, sampled for a minute about 2½ min after boot. Heap free and largest block stay within each other's range:
+
+  | Firmware | Static RAM | Heap free | Largest block | Min free |
+  |---|---|---|---|---|
+  | Before following | 85,348 B | 43,548–45,440 B | 23,552 B | 30,452 B |
+  | 5 fans following | 85,524 B (+176) | 43,380–45,340 B | 23,552 B | 31,860 B |
+
 - **Opt-out:** with `follow_time_program: false` the fan shows Automatik Zeit as not following (on, preset Automatic Time), and drops the polling following adds. A `time_programs:` entry still polls its own IDs, and live-state entities still poll the whole block and the panel clock.
 
 ```yaml

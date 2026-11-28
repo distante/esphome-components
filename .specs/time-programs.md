@@ -367,7 +367,7 @@ Ships in **v2.0.0** with the sniffer goals and experiments. The work for this se
 - The known-property list under "Sniffer page" and the "Known Ids" section gain the three time-program arrays.
 - "Not in `protocol_ids.h` yet: #85 decides" under Time programs: point at this spec's [catalogue](#known-property-catalogue).
 
-**Device check** (maintainer's controller): one heap check with 6 pairs × all switch times + every live-state entity + 6 following fans (each pair's block and ID 2 polled) + the sniffer, plus one write per field kind and one bulk call, each checked on the panel. The heap after setup stays flat while the fans follow: the live state's state listener allocates nothing ([Memory](#memory)).
+**Device check** (maintainer's controller): one heap check with 6 pairs × all switch times + every live-state entity + a following fan per pair the controller has (each pair's block and ID 2 polled) + the sniffer, plus one write per field kind and one bulk call, each checked on the panel. The heap after setup stays flat while the fans follow: the live state's state listener allocates nothing ([Memory](#memory)).
 
 ---
 
@@ -393,4 +393,4 @@ Ships in **v2.0.0** with the sniffer goals and experiments. The work for this se
 9. Live state follows the [model](#live-state) and every row of its cases table, and publishes only on change. Tests cover: exactly one enabled switch time, a failed or unexpected input before and after a good read, each needed input of the [Inputs](#live-state) table never read well (no state, at boot or after a value was shown) and an unneeded one (published), a switch time exactly at the panel time (in effect) and the next change strictly after it. `not running` appears whenever the program isn't [running](#live-state).
 10. `sec_touch.set_time_program` follows [Bulk-set action](#bulk-set-action): validates everything first, writes times, levels, then the mask, reports `invalid_argument`, `busy` or the failed-field list in `error`, and fires `on_success` only when every read-back matches.
 11. No heap use beyond the [Memory](#memory) table.
-12. The device check, with 6 following fans and their polling, is recorded with the heap numbers, and the readme states them. The heap shows no growth from the live state's state listener.
+12. The device check, with a following fan per pair the controller has and their polling, is recorded with the heap numbers, and the readme states them. The heap shows no growth from the live state's state listener.

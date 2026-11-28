@@ -93,6 +93,36 @@ TEST_F(FanFollowsTest, ABootInAutomatikZeitShowsOnlyTheRunningLevel) {
   EXPECT_EQ(this->shown_[0].preset, AUTOMATIC_TIME_NAME);
 }
 
+// The Fan table's no-state row holds at boot too, once each input's first read has ended.
+TEST_F(FanFollowsTest, ABootWithAnInputThatNeverReadsWellShowsAsNotFollowing) {
+  this->follow();
+
+  this->panel_answers_every_input_with_an_unreadable_enabled_time();
+
+  ASSERT_EQ(this->shown_.size(), 1u);
+  this->expect_shown(true, AUTOMATIC_TIME_LEVEL, AUTOMATIC_TIME_NAME);
+}
+
+TEST_F(FanFollowsTest, ABootWhoseClockNeverAnswersShowsAsNotFollowing) {
+  this->follow();
+  this->hub_.add_recursive_tasks_to_get_queue();
+  this->hub_.add_global_setting_tasks_to_queue();
+  this->hub_.add_time_program_tasks_to_queue(PAIR);
+
+  for (int id : boot_poll_ids()) {
+    this->send_next_task();
+    if (id == CLOCK_PROPERTY_ID) {
+      this->hub_.age_task_past_watchdog();
+      this->hub_.loop();
+      continue;
+    }
+    this->panel_answers_get(id, panel_value(id));
+  }
+
+  ASSERT_EQ(this->shown_.size(), 1u);
+  this->expect_shown(true, AUTOMATIC_TIME_LEVEL, AUTOMATIC_TIME_NAME);
+}
+
 TEST_F(FanFollowsTest, ABootOutsideAutomatikZeitShowsTheLevelAtOnce) {
   this->follow();
 

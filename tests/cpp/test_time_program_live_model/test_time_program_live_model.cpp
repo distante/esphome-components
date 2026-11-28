@@ -3,10 +3,13 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "sec_touch/time_program_live_model.h"
 
 using esphome::sec_touch::AUTOMATIC_TIME_LEVEL;
+using esphome::sec_touch::CLOCK_PROPERTY_ID;
+using esphome::sec_touch::FAN_LEVEL_IDS;
 using esphome::sec_touch::format_enabled_mask;
 using esphome::sec_touch::LATE_CLOCK_READ_MS;
 using esphome::sec_touch::LEVEL_NAMES;
@@ -531,6 +534,59 @@ TEST(LiveStateModelBoot, AnotherPairsValueIsNotAnInput) {
   constexpr int OTHER_PAIR = PAIR + 1;
   LiveStateModel model{PAIR};
   EXPECT_FALSE(model.take_block_value(*time_program_slot(time_program_enabled_id(OTHER_PAIR)), mask_text(bit(1))));
+}
+
+// ----- first reads -----
+
+/// Every ID a pair's state reads: its block, the panel clock and its level ID.
+std::vector<int> input_ids(int pair) {
+  std::vector<int> ids{time_program_enabled_id(pair), CLOCK_PROPERTY_ID, FAN_LEVEL_IDS[pair - 1]};
+  for (int n = 1; n <= SWITCH_TIME_COUNT; n++) {
+    ids.push_back(time_program_time_id(pair, n));
+    ids.push_back(time_program_level_id(pair, n));
+  }
+  return ids;
+}
+
+TEST(FirstReads, EveryInputIsReadOnceWhenEachInputsFirstGetEnded) {
+  LiveStateModel model{PAIR};
+  const std::vector<int> ids = input_ids(PAIR);
+  for (std::size_t i = 0; i + 1 < ids.size(); i++) {
+    EXPECT_FALSE(model.note_read_ended(ids[i]));
+  }
+  EXPECT_FALSE(model.every_input_read_once());
+
+  EXPECT_TRUE(model.note_read_ended(ids.back()));
+  EXPECT_TRUE(model.every_input_read_once());
+}
+
+TEST(FirstReads, ASecondEndOfOneInputCountsOnce) {
+  LiveStateModel model{PAIR};
+  const std::vector<int> ids = input_ids(PAIR);
+  for (std::size_t i = 0; i + 1 < ids.size(); i++) {
+    model.note_read_ended(ids[i]);
+    model.note_read_ended(ids[i]);
+  }
+  EXPECT_FALSE(model.every_input_read_once());
+}
+
+TEST(FirstReads, AnotherPairsIdIsNoInput) {
+  LiveStateModel model{PAIR};
+  const std::vector<int> ids = input_ids(PAIR);
+  for (std::size_t i = 1; i < ids.size(); i++) {
+    model.note_read_ended(ids[i]);
+  }
+  EXPECT_FALSE(model.note_read_ended(time_program_enabled_id(PAIR + 1)));
+  EXPECT_FALSE(model.every_input_read_once());
+}
+
+TEST(FirstReads, OnlyTheLastFirstEndReportsTheChange) {
+  LiveStateModel model{PAIR};
+  for (int id : input_ids(PAIR)) {
+    model.note_read_ended(id);
+  }
+  EXPECT_FALSE(model.note_read_ended(CLOCK_PROPERTY_ID));
+  EXPECT_TRUE(model.every_input_read_once());
 }
 
 // ----- next_change_timestamp -----

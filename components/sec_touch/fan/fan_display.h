@@ -76,10 +76,11 @@ inline ModeText decide_mode_text(std::optional<int> device_level, const FanStatu
   return ModeText::PRESET;
 }
 
-/// Whether a following fan holds its first display after boot: its pair is in Automatik Zeit and its live state has
-/// no state yet, so it would show Automatik Zeit's display without a running level and change it seconds later.
-inline bool holds_first_display(bool following, bool shown_before, int device_level, bool has_live_state) {
-  return following && !shown_before && device_level == AUTOMATIC_TIME_LEVEL && !has_live_state;
+/// Whether a following fan holds its first display after boot: its pair is in Automatik Zeit and its live state may
+/// still bring a first state, so it would show Automatik Zeit's display without a running level and change it seconds
+/// later.
+inline bool holds_first_display(bool following, bool shown_before, int device_level, bool live_state_pending) {
+  return following && !shown_before && device_level == AUTOMATIC_TIME_LEVEL && live_state_pending;
 }
 
 }  // namespace sec_touch

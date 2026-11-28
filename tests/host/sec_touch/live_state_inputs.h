@@ -109,14 +109,15 @@ class LiveStateInputsTest : public ::testing::Test {
   /// As panel_answers_every_input, but switch time `never_read`'s time answers a value that isn't a time.
   void panel_answers_every_input_but(std::optional<int> never_read, int pair_level = AUTOMATIC_TIME_LEVEL,
                                      int first = FIRST_LEVEL, int second = SECOND_LEVEL) {
-    this->hub_.add_recursive_tasks_to_get_queue();
-    this->hub_.add_global_setting_tasks_to_queue();
-    this->hub_.add_time_program_tasks_to_queue(PAIR);
-    for (int id : boot_poll_ids()) {
-      this->send_next_task();
-      const bool unreadable = never_read.has_value() && id == time_program_time_id(PAIR, *never_read);
-      this->panel_answers_get(id, unreadable ? NOT_A_TIME : panel_value(id, pair_level, first, second));
-    }
+    this->panel_answers_boot_poll_(never_read, MASK, pair_level, first, second);
+  }
+
+  /// As panel_answers_every_input_but(NEVER_READ_SWITCH_TIME), with that switch time enabled too: the pair runs in
+  /// Automatik Zeit and its live state never has a state.
+  void panel_answers_every_input_with_an_unreadable_enabled_time() {
+    this->panel_answers_boot_poll_(NEVER_READ_SWITCH_TIME,
+                                   mask_text(ENABLED_SWITCH_TIMES | switch_time_bit(NEVER_READ_SWITCH_TIME)),
+                                   AUTOMATIC_TIME_LEVEL, FIRST_LEVEL, SECOND_LEVEL);
   }
 
   /// The pair's time-program poll, its mask GET answered with `enabled`. The rest of the block stays queued.
@@ -144,6 +145,24 @@ class LiveStateInputsTest : public ::testing::Test {
 
   FakeUART uart_;
   TestableSECTouch hub_;
+
+ private:
+  void panel_answers_boot_poll_(std::optional<int> never_read, const std::string &mask, int pair_level, int first,
+                                int second) {
+    this->hub_.add_recursive_tasks_to_get_queue();
+    this->hub_.add_global_setting_tasks_to_queue();
+    this->hub_.add_time_program_tasks_to_queue(PAIR);
+    for (int id : boot_poll_ids()) {
+      this->send_next_task();
+      if (never_read.has_value() && id == time_program_time_id(PAIR, *never_read)) {
+        this->panel_answers_get(id, NOT_A_TIME);
+      } else if (id == time_program_enabled_id(PAIR)) {
+        this->panel_answers_get(id, mask);
+      } else {
+        this->panel_answers_get(id, panel_value(id, pair_level, first, second));
+      }
+    }
+  }
 };
 
 }  // namespace esphome::sec_touch::testing

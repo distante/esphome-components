@@ -64,12 +64,13 @@ SecTouchFan::SecTouchFan(SECTouchComponent *parent, int level_id, int label_id)
 
 void SecTouchFan::follow_time_program(TimeProgramLiveState *live_state) {
   this->following_ = true;
+  this->live_state_ = live_state;
   live_state->set_state_listener([this](const std::optional<LiveState> &state) { this->on_live_state_(state); });
 }
 
 void SecTouchFan::on_live_state_(const std::optional<LiveState> &state) {
   this->running_level_ = state.has_value() ? state->running_level_value : std::nullopt;
-  this->has_live_state_ = state.has_value();
+  this->live_state_pending_ = !state.has_value() && !this->live_state_->every_input_read_once();
   if (!this->device_level_.has_value()) {
     return;
   }
@@ -88,7 +89,7 @@ void SecTouchFan::on_live_state_(const std::optional<LiveState> &state) {
 
 void SecTouchFan::show_device_level_() {
   const int level = *this->device_level_;
-  if (holds_first_display(this->following_, this->shown_once_, level, this->has_live_state_)) {
+  if (holds_first_display(this->following_, this->shown_once_, level, this->live_state_pending_)) {
     ESP_LOGD(TAG, "Fan with property_id %d waits for its pair's running level", this->level_id);
     return;
   }

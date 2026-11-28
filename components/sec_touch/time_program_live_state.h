@@ -42,11 +42,14 @@ class TimeProgramLiveState : public Component {
     this->time_ = time;
   }
 #endif
-  /// Hands every state the model computes to `listener`, nullopt while a needed input was never read well. One per
-  /// pair: the pair's fan.
+  /// Hands every state the model computes to `listener`, nullopt while a needed input was never read well, and once
+  /// more when every input's first read has ended. One per pair: the pair's fan.
   void set_state_listener(std::function<void(const std::optional<LiveState> &)> listener) {
     this->state_listener_ = std::move(listener);
   }
+
+  /// Whether a GET of each of the pair's inputs ended once since boot, answered or not.
+  bool every_input_read_once() const { return this->model_.every_input_read_once(); }
 
   void loop() override;
   void dump_config() override;
@@ -55,6 +58,7 @@ class TimeProgramLiveState : public Component {
   void on_block_value_(int id, const std::string &raw);
   void on_pair_level_(const std::string &raw);
   void on_clock_(const std::string &raw);
+  void on_task_end_(const BaseTask &task);
   /// Whether a SET of `id` is still queued: a GET answer older than it would show the old value.
   bool is_stale_echo_(int id) const;
   void recompute_();

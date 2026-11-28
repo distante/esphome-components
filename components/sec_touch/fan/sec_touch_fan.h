@@ -34,9 +34,10 @@ class SecTouchFan : public Component, public fan::Fan {
   std::optional<int> device_level_;
   /// The pair's running level while the fan follows it and the pair has one.
   std::optional<int> running_level_;
+  TimeProgramLiveState *live_state_{nullptr};
   bool following_{false};
-  /// Whether the live state computed a state at its last recompute.
-  bool has_live_state_{false};
+  /// Whether the live state may still bring a first state: it has none, and some input's first read hasn't ended.
+  bool live_state_pending_{true};
   /// Whether the fan published since boot.
   bool shown_once_{false};
 

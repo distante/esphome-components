@@ -163,7 +163,7 @@ TEST(ModeText, AnOnFanAtTheNotConnectedSpeedIsNotConnected) {
 namespace {
 constexpr bool FOLLOWING = true;
 constexpr bool SHOWN_BEFORE = true;
-constexpr bool HAS_LIVE_STATE = true;
+constexpr bool LIVE_STATE_PENDING = true;
 }  // namespace
 
 // ----- Right after a command from HA -----
@@ -199,23 +199,23 @@ TEST_P(FanDisplay, ANormalLevelFromHaShowsTheCommand) {
 }
 
 TEST(HoldsFirstDisplay, AFollowingFanInAutomatikZeitWaitsForItsLiveState) {
-  EXPECT_TRUE(holds_first_display(FOLLOWING, !SHOWN_BEFORE, AUTOMATIC_TIME_LEVEL, !HAS_LIVE_STATE));
+  EXPECT_TRUE(holds_first_display(FOLLOWING, !SHOWN_BEFORE, AUTOMATIC_TIME_LEVEL, LIVE_STATE_PENDING));
 }
 
-TEST(HoldsFirstDisplay, ShowsOnceTheLiveStateHasAState) {
-  EXPECT_FALSE(holds_first_display(FOLLOWING, !SHOWN_BEFORE, AUTOMATIC_TIME_LEVEL, HAS_LIVE_STATE));
+TEST(HoldsFirstDisplay, ShowsOnceTheLiveStateIsNoLongerPending) {
+  EXPECT_FALSE(holds_first_display(FOLLOWING, !SHOWN_BEFORE, AUTOMATIC_TIME_LEVEL, !LIVE_STATE_PENDING));
 }
 
 TEST(HoldsFirstDisplay, OnlyTheFirstDisplayWaits) {
-  EXPECT_FALSE(holds_first_display(FOLLOWING, SHOWN_BEFORE, AUTOMATIC_TIME_LEVEL, !HAS_LIVE_STATE));
+  EXPECT_FALSE(holds_first_display(FOLLOWING, SHOWN_BEFORE, AUTOMATIC_TIME_LEVEL, LIVE_STATE_PENDING));
 }
 
 TEST(HoldsFirstDisplay, AFanThatDoesNotFollowNeverWaits) {
-  EXPECT_FALSE(holds_first_display(!FOLLOWING, !SHOWN_BEFORE, AUTOMATIC_TIME_LEVEL, !HAS_LIVE_STATE));
+  EXPECT_FALSE(holds_first_display(!FOLLOWING, !SHOWN_BEFORE, AUTOMATIC_TIME_LEVEL, LIVE_STATE_PENDING));
 }
 
 TEST(HoldsFirstDisplay, OutsideAutomatikZeitNothingWaits) {
-  EXPECT_FALSE(holds_first_display(FOLLOWING, !SHOWN_BEFORE, MAX_NORMAL_LEVEL, !HAS_LIVE_STATE));
+  EXPECT_FALSE(holds_first_display(FOLLOWING, !SHOWN_BEFORE, MAX_NORMAL_LEVEL, LIVE_STATE_PENDING));
 }
 
 int main(int argc, char **argv) {

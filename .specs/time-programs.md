@@ -254,10 +254,12 @@ What a following fan shows while its pair's level ID reads `AUTOMATIC_TIME_LEVEL
 | Decision | Rule |
 |---|---|
 | Default | Every sec_touch `fan:` entry follows unless it sets `follow_time_program: false`, with or without a `time_programs:` entry or a `time:` source. |
-| Opt-out | `follow_time_program`: optional boolean on the fan entry, default `true`. `false` gives the display without this rule. |
+| Opt-out | `follow_time_program`: optional boolean on the fan entry, default `DEFAULT_FOLLOW_TIME_PROGRAM`. `false` gives the display without this rule. |
 | One live state | The fan and the pair's live-state entities share one live state per pair, so they never disagree. It is built when the fan follows or any live-state entity exists, and registers its listeners and polls once ([Memory](#memory)). |
 | Polling | As [Reading](#reading) says for a live state: the whole block on the time-program poll, always, and ID 2 on the global-settings poll. |
-| HA commands | On, off and speed set the level ID as not following, which switches the pair to Normal and ends Automatik Zeit. A preset change works as not following, except one to Automatic Time: the fan then shows its running level at once, or keeps what it showed until the SET's read-back brings one, so it never shows on for that second. An "on" without a speed from any off fan, following or not, whose speed is not a normal level (any special level, or `NOT_CONNECTED_LEVEL`) starts at `MIN_NORMAL_LEVEL`, with or without `split_special_modes`. [sec_touch: split mode becomes the fan's default in v2.0.0](https://github.com/distante/esphome-components/issues/158) makes split mode the default. |
+| HA commands | On, off and speed set the level ID as not following, which switches the pair to Normal and ends Automatik Zeit. A preset change works as not following, except one to Automatic Time (next row). |
+| Picking Automatic Time | The fan shows its running level at once, or keeps what it showed until the SET's read-back brings one, so it never shows on for that second. |
+| Bare on | An "on" without a speed from any off fan, following or not, whose speed is not a normal level (any special level, or `NOT_CONNECTED_LEVEL`) starts at `MIN_NORMAL_LEVEL`, with or without `split_special_modes`. [sec_touch: split mode becomes the fan's default in v2.0.0](https://github.com/distante/esphome-components/issues/158) plans to make split mode the default. |
 | Timing | The fan republishes when the live state recomputes (an input read, the next change), and only on a change. |
 | Mode change | The live state hears a level answer before the fan does. On every `not running` state the fan skips republishing and waits for its own level read, so leaving Automatik Zeit never flashes its display. |
 | Boot | The fan's level is read before the clock and the block. A following fan whose pair reads `AUTOMATIC_TIME_LEVEL` publishes nothing until its live state has a state, so a reboot never shows it on for those seconds. The wait ends without a state once a GET of each input (the block, ID 2 and the level ID) has ended, answered or not: the fan then shows as not following, as the table's no-state row says. Only the first publish since boot waits: a state lost later shows as not following. |
@@ -353,7 +355,7 @@ Ships in **v2.0.0** with the sniffer goals and experiments. The work for this se
 - **Time programs in HA**, opt-in per pair under `sec_touch: time_programs:`: time, level and enabled per switch time, read and write.
 - **Live state:** switch time in effect, running level, next level and next change, computed from the program and the panel clock.
 - **Breaking, fan:** in Automatik Zeit a fan follows its pair's running level: off at level 0, on at that speed at 1–6. Fans in Automatik Zeit can now show off, so HA automations on fan state may fire. Every following fan polls its pair's time-program block and the panel clock. `follow_time_program: false` on the fan keeps the old display.
-- **Breaking, fan:** an "on" without a speed from any off fan whose speed is not a normal level (a special level, or not connected) starts at level 1; before, it wrote that speed back, so an "on" after Burst or Sleep resumed that mode. Set a preset to resume one.
+- **Breaking, fan:** an "on" without a speed from any off fan whose speed is not a normal level (a special level, or not connected) starts at level 1; before, it re-sent that level: after Burst or Sleep it resumed that mode, after Automatik Zeit it could stay off. Set a preset to resume one.
 - **`sec_touch.set_time_program`** sets a pair's whole program; the readme shows how to call it from HA.
 - **Sniffer:** IDs 101–166 are known properties: discover skips them, check shows them on each fan card.
 

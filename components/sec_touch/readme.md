@@ -358,24 +358,30 @@ While a pair runs Automatik Zeit (level 10), its fan entity follows the pair's r
 | 0 | off | unchanged | Automatic Time |
 | 1–6 | on | that level | Automatic Time |
 | 7–9 (Burst, Automatic Humidity, Automatic CO2) | on | as not following | Automatic Time |
-| `none`, `conflict`, or not known yet | on | as not following | Automatic Time |
+| `none`, `conflict`, or not known (not read yet, or a needed input never read well) | on | as not following | Automatic Time |
 
 "As not following": speed 10, or with `split_special_modes` the slider stays (level 1 when it had none). Outside Automatik Zeit nothing changes.
 
 - **Computed, not read.** The running level is the live state's model, an assumption the panel can't confirm: the panel never says which level it runs.
 - **HA commands** work as not following: on, off or a speed sets the pair's level, which switches it to Normal and ends Automatik Zeit.
-- **"On" without a speed** from any off fan, following or not, whose speed is not 1–6 (a special level 7–11, or Not Connected) starts at level 1, with or without `split_special_modes`. [#158](https://github.com/distante/esphome-components/issues/158) makes split mode the default.
+- **"On" without a speed** from any off fan, following or not, whose speed is not 1–6 (a special level 7–11, or Not Connected) starts at level 1, with or without `split_special_modes`. [#158](https://github.com/distante/esphome-components/issues/158) plans to make split mode the default.
 - **Updates** when the live state recomputes: on each read of its inputs and at the next switch time. HA gets a new state only when it changes.
 - **Picking Automatic Time** from HA shows the running level at once, or keeps the fan as it was until the pair's level is read back (about a second), so it never shows on first and then off.
 - **After a reboot** in Automatik Zeit, the fan publishes nothing until its pair's program and the panel clock are read (seconds), so it never shows on first and then off. If one of them can't be read, the fan shows Automatik Zeit as on once each has been asked.
 - **Mode entities** (`mode_text` sensor and `mode_select`) keep showing `Automatic Time` while the program stops the fan; `Off` means the pair's level is off.
-- **Polling cost:** a following fan polls its pair's whole time-program block (11 IDs) every `time_programs_update_interval` (default 5 min), in every mode, and the panel clock (ID 2) on the global-settings poll. A fan-only install had none of this before. Measured on the maintainer's controller with 5 pairs: 0.25 s per GET, so 55 GETs take about 14 s every 5 min. Fan levels aren't read during it, but fan commands go ahead of the queued reads, so they aren't delayed.
-- **RAM cost**, measured on the same controller with all 5 fans following, the same YAML, sampled for a minute about 2½ min after boot. Heap free and largest block stay within each other's range:
+- **Polling cost.** A following fan adds these reads; a fan-only install had none of them before. Measured on the maintainer's controller:
+
+  | What | Measured with 5 pairs | Effect |
+  |---|---|---|
+  | The pair's whole time-program block (11 IDs), every `time_programs_update_interval` (default 5 min), in every mode | 0.25 s per GET: 55 GETs take about 14 s every 5 min | Fan levels aren't read during it; fan commands go ahead of the queued reads, so they aren't delayed |
+  | The panel clock (ID 2), every `global_settings_update_interval` | one GET, shared by every pair | — |
+
+- **RAM cost**, measured on the same controller with all 5 fans following, the same YAML, sampled for a minute about 2½ min after a flash. Before and after overlap: following adds no heap use beyond the spread between runs. Min free varies by thousands of bytes between runs of the same firmware.
 
   | Firmware | Static RAM | Heap free | Largest block | Min free |
   |---|---|---|---|---|
-  | Before following | 85,348 B | 43,548–45,440 B | 23,552 B | 30,452 B |
-  | 5 fans following | 85,524 B (+176) | 43,380–45,340 B | 23,552 B | 31,860 B |
+  | Before following (a6aa19a) | 85,348 B | 43,388–45,256 B | 23,552 B | 27,952 B |
+  | 5 fans following (602bd82) | 85,564 B (+216) | 43,412–44,972 B | 23,552 B | 29,024 B |
 
 - **Opt-out:** with `follow_time_program: false` the fan shows Automatik Zeit as not following (on, preset Automatic Time), and drops the polling following adds. A `time_programs:` entry still polls its own IDs, and live-state entities still poll the whole block and the panel clock.
 

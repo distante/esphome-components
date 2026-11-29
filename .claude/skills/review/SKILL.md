@@ -52,6 +52,15 @@ Enforces [Error handling](../coding-standards/SKILL.md#c-style): a task that end
 
 Done when each end path has its listener call, and each pending state has a clearing end on every path.
 
+## Every wait for data has an end
+
+Enforces [Error handling](../coding-standards/SKILL.md#c-style): a state that waits for an input still moves on when the input never comes.
+
+1. List every wait the diff adds: a publish, a write or a step held back until some input has a value.
+2. For each input it waits on, name what ends the wait on every way that input's read can fail: no answer, NAK, timeout, retry give-up, a value the parser rejects. A failure path with no end is a finding. Example: a following fan published nothing at boot until its live state had a state, and a block ID that never read well kept it unpublished until reboot.
+
+Done when each wait lists its inputs, and each input names the end on every failure path.
+
 ## Every codegen path builds next to every platform
 
 Enforces the Config compile layer of [Tests](../coding-standards/SKILL.md#tests): a codegen path has a fixture that builds it.

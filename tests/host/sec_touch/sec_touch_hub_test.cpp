@@ -432,24 +432,51 @@ TEST_F(SECTouchGetRetryTest, ADigitAfterACrcThatMatchesOnlyTheStartOfItsFieldEnd
   EXPECT_TRUE(this->labels_.empty());
 }
 
-// Captured on the installed controller: the panel's ACK with its ETX arrived as 0x02, the GET of the clock's reply
-// right behind it.
-TEST_F(SECTouchGetRetryTest, AnAckWhoseEtxArrivesGarbledIsTheAckAndTheDataFrameRightAfterItAnswersTheGet) {
-  std::vector<std::string> clock;
-  this->hub_.register_global_setting_string_listener(CLOCK_PROPERTY_ID,
-                                                     [&clock](int, const std::string &raw) { clock.push_back(raw); });
-  this->hub_.register_global_setting_recursive_listener(SUMMER_VENTILATION_PROPERTY_ID, [](int, int) {});
-  this->hub_.add_global_setting_tasks_to_queue();
-  this->send_next_task();
-  ASSERT_EQ(this->uart_.tx, get_frame(CLOCK_PROPERTY_ID));
-  this->uart_.tx.clear();
+/// The clock GET is in flight, the summer ventilation GET queued behind it. clock_ records each clock value read.
+class SECTouchClockGetTest : public SECTouchGetRetryTest {
+ protected:
+  void SetUp() override {
+    SECTouchGetRetryTest::SetUp();
+    this->hub_.register_global_setting_string_listener(
+        CLOCK_PROPERTY_ID, [this](int, const std::string &raw) { this->clock_.push_back(raw); });
+    this->hub_.register_global_setting_recursive_listener(SUMMER_VENTILATION_PROPERTY_ID, [](int, int) {});
+    this->hub_.add_global_setting_tasks_to_queue();
+    this->send_next_task();
+    ASSERT_EQ(this->uart_.tx, get_frame(CLOCK_PROPERTY_ID));
+    this->uart_.tx.clear();
+  }
 
-  this->uart_.push_rx({0x02, 0x06, 0x02, 0x02, 0x33, 0x32, 0x09, 0x32, 0x09, 0x31, 0x35, 0x3A,
-                       0x35, 0x37, 0x3A, 0x30, 0x31, 0x09, 0x35, 0x33, 0x37, 0x39, 0x34, 0x0A});
+  /// The clock GET's data frame "15:57:01", captured on the installed controller.
+  static std::vector<uint8_t> clock_data_frame() {
+    return {0x02, 0x33, 0x32, 0x09, 0x32, 0x09, 0x31, 0x35, 0x3A, 0x35, 0x37,
+            0x3A, 0x30, 0x31, 0x09, 0x35, 0x33, 0x37, 0x39, 0x34, 0x0A};
+  }
+
+  std::vector<std::string> clock_;
+};
+
+// Captured on the installed controller: the panel's ACK with its ETX arrived as 0x02, the clock GET's data frame
+// right behind it.
+TEST_F(SECTouchClockGetTest, AnAckWhoseEtxArrivesGarbledIsTheAckAndTheDataFrameRightAfterItAnswersTheGet) {
+  this->uart_.push_rx(concat({0x02, 0x06, 0x02}, clock_data_frame()));
   this->hub_.loop_times(3);
 
-  EXPECT_EQ(clock, std::vector<std::string>{"15:57:01"});
+  EXPECT_EQ(this->clock_, std::vector<std::string>{"15:57:01"});
   EXPECT_EQ(this->uart_.tx, concat(ack_frame(), get_frame(SUMMER_VENTILATION_PROPERTY_ID)));
+}
+
+// The data frame's STX ends the ACK, so the rest of the frame reads as noise until its ETX.
+TEST_F(SECTouchClockGetTest, AnAckWhoseEtxIsLostBeforeTheDataFrameMakesItsReplyLoseItsStx) {
+  EXPECT_EQ(this->feed_noise(concat({STX, ACK}, clock_data_frame())),
+            concat(ack_frame(), get_frame(CLOCK_PROPERTY_ID)));
+  EXPECT_TRUE(this->clock_.empty());
+}
+
+TEST_F(SECTouchGetRetryTest, ANoiseByteInsideAnAckEndsItAndTheAcksEtxReadsAsAReplyThatLostItsStx) {
+  this->queue_label_reads({LABEL_1_ID});
+  this->send_next_task();
+
+  EXPECT_EQ(this->feed_noise({STX, ACK, 0xFF, ETX}), concat(ack_frame(), get_frame(LABEL_1_ID)));
 }
 
 TEST_F(SECTouchHubTest, AFrameWhoseEtxArrivesAsStxWithNoGetAckedStaysOpen) {

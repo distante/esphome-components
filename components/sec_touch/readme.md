@@ -1035,9 +1035,9 @@ Buffer: 
 
 ---
 
-:bulb: A frame's `[ETX]` (`0x0A`) can arrive garbled by one flipped bit, such as `0x02` (the `[STX]`) or `0x08`. No more bytes follow.
+:bulb: A frame's `[ETX]` (`0x0A`) can arrive garbled by one flipped bit, such as `0x02` (the `[STX]`) or `0x08`. No more bytes of that frame follow.
 
-A byte inside the open frame ends that frame as its garbled `[ETX]` when:
+How the hub reads a byte inside the open frame that is not the `[ETX]`:
 
 | The hub waits for | The byte | The frame before it | Result |
 |---|---|---|---|
@@ -1052,6 +1052,8 @@ A byte inside the open frame ends that frame as its garbled `[ETX]` when:
 - No flipped bit turns the `[ETX]` into a digit.
 - In an undamaged frame, a CRC field still missing digits never matches: the CRC is written without leading zeros. A damaged frame's CRC can match the field's first digits.
 - Seen on a real panel: the `ACK` arrived as `02 06 02`, with the GET's whole data frame right behind it.
+- A data frame's `[STX]` right after `[STX][ACK]` is taken as the `ACK`'s end: that reply is retried like a reply whose `[STX]` arrives garbled (above).
+- A noise byte inside an `ACK` (`02 06 FF 0A`) ends it at `FF`. The real `0A` then reads as a reply that lost its `[STX]`: one extra GET, no wait.
 
 ---
 

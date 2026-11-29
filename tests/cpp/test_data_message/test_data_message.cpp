@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
+#include <iterator>
 #include <string>
 
 #include "../common/wire_message.h"
@@ -107,7 +109,6 @@ TEST(DataMessageCheckReason, IsEmptyForRoutedMessages) {
 
 namespace {
 
-// [STX]body, then `last` where the ETX belongs.
 std::string frame_ending_in(const std::string &body, uint8_t last) {
   std::string msg = wire_message(body);
   msg.back() = static_cast<char>(last);
@@ -128,6 +129,8 @@ const std::string ACK_BODY(1, static_cast<char>(WIRE_ACK));
 
 constexpr AwaitedFrame EVERY_AWAITED[] = {AwaitedFrame::AWAITED_NOTHING, AwaitedFrame::AWAITED_ACK,
                                           AwaitedFrame::AWAITED_DATA};
+static_assert(std::size(EVERY_AWAITED) == static_cast<std::size_t>(AwaitedFrame::AWAITED_DATA) + 1,
+              "EVERY_AWAITED misses an AwaitedFrame");
 
 }  // namespace
 
@@ -147,7 +150,7 @@ TEST(CrcMatchesBeforeLastByte, DoesNotMatchWithoutACrcField) {
   EXPECT_FALSE(crc_matches_before(NO_CRC, etx_with_flipped_bit(1)));
 }
 
-// A TAB with one bit flipped can arrive as the same byte: it comes long before the CRC.
+// A TAB with bit 0 flipped is the ETX with bit 1 flipped (both 0x08): it comes long before the CRC.
 TEST(CrcMatchesBeforeLastByte, DoesNotMatchATabThatArrivedAsAFlippedEtx) {
   EXPECT_FALSE(crc_matches_before("32\t173", etx_with_flipped_bit(1)));
 }
@@ -167,6 +170,7 @@ TEST(FrameEndAt, TheEtxEndsAFrameWhateverTheHubAwaits) {
 TEST(FrameEndAt, AnAwaitedAckEndsAtItsThirdByteWhateverItIs) {
   EXPECT_EQ(end_at(ACK_BODY, etx_with_flipped_bit(1), AwaitedFrame::AWAITED_ACK), FrameEnd::FRAME_END_GARBLED_ACK_ETX);
   EXPECT_EQ(end_at(ACK_BODY, '3', AwaitedFrame::AWAITED_ACK), FrameEnd::FRAME_END_GARBLED_ACK_ETX);
+  EXPECT_EQ(end_at(ACK_BODY, WIRE_STX, AwaitedFrame::AWAITED_ACK), FrameEnd::FRAME_END_GARBLED_ACK_ETX);
 }
 
 TEST(FrameEndAt, AnAckEndsAtAGarbledEtxOnlyWhileTheHubAwaitsOne) {

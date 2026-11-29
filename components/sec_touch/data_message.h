@@ -114,7 +114,7 @@ constexpr uint8_t etx_with_flipped_bit(int bit) { return static_cast<uint8_t>(WI
 
 /// Which of the panel's frames the hub waits for.
 enum class AwaitedFrame : uint8_t {
-  /// No task is in flight.
+  /// The hub waits for no reply.
   AWAITED_NOTHING,
   /// The panel's ACK of the request in flight.
   AWAITED_ACK,

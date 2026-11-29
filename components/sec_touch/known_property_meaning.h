@@ -101,7 +101,7 @@ constexpr int whole_decimal(std::string_view text) {
   }
   int value = 0;
   for (char c : text) {
-    if (c < '0' || c > '9') {
+    if (!is_ascii_digit(c)) {
       return -1;
     }
     value = value * 10 + (c - '0');
@@ -164,7 +164,7 @@ constexpr int MAX_ENABLED_MASK = (1 << SWITCH_TIME_COUNT) - 1;
 
 /// The value of an ASCII hex digit in either case, or -1 when `c` is not one.
 constexpr int hex_digit(char c) {
-  if (c >= '0' && c <= '9') {
+  if (is_ascii_digit(c)) {
     return c - '0';
   }
   if (c >= 'A' && c <= 'F') {

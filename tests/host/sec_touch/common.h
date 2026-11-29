@@ -166,6 +166,12 @@ inline std::vector<uint8_t> without_stx(std::vector<uint8_t> f) {
   return f;
 }
 
+/// The frame's ETX as the controller received it, garbled to `last`.
+inline std::vector<uint8_t> with_etx_as(std::vector<uint8_t> f, uint8_t last) {
+  f.back() = last;
+  return f;
+}
+
 /// Every log line written since the last clear(). One instance for the whole run: the logger can't drop a callback,
 /// and the build has one slot for it (tests/host/sec_touch/__init__.py).
 class LogCapture {

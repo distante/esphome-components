@@ -4,6 +4,7 @@
 
 #include <cstdint>
 
+#include "ascii_digit.h"
 #include "message_crc.h"
 
 namespace esphome {
@@ -81,7 +82,10 @@ inline DataMessageTabs find_data_message_tabs(const char *buf, int len) {
 }
 
 /// Decides whether a data message is routed. `buf` holds the whole message, STX at `buf[0]` to ETX at
-/// `buf[len - 1]`. `optional_crc` only matters when the CRC field is missing: a CRC that is there is always checked.
+/// `buf[len - 1]`. Any byte that stands for the ETX checks the same: check_message_crc never reads it, and
+/// find_data_message_tabs reads it only as a possible TAB, which changes no result. With three TABs before it, the
+/// search stops first; with fewer, the CRC can't match either way; and no flipped bit turns the ETX into a TAB.
+/// `optional_crc` only matters when the CRC field is missing: a CRC that is there is always checked.
 inline DataMessageCheck check_data_message(const char *buf, int len, const DataMessageTabs &tabs, bool optional_crc) {
   if (tabs.tab1 == -1 || tabs.tab2 == -1) {
     return DataMessageCheck::DATA_MISSING_FIELDS;
@@ -98,6 +102,70 @@ inline DataMessageCheck check_data_message(const char *buf, int len, const DataM
     return DataMessageCheck::DATA_CRC_NOT_A_NUMBER;
   }
   return DataMessageCheck::DATA_ROUTE;
+}
+
+/// Whether `buf[0..len - 1)` is a whole data message with a matching CRC, so `buf[len - 1]` stands where its ETX
+/// belongs. For an undamaged frame, never true one digit early: the CRC is written without leading zeros, so a field
+/// still missing digits is a smaller number. A damaged frame's CRC can equal the first digits of its field.
+inline bool crc_matches_before_last_byte(const char *buf, int len) {
+  return check_data_message(buf, len, find_data_message_tabs(buf, len), false) == DataMessageCheck::DATA_ROUTE;
+}
+
+/// The ETX with bit `bit` (0-7) flipped, as a noisy line delivers it.
+constexpr uint8_t etx_with_flipped_bit(int bit) { return static_cast<uint8_t>(WIRE_ETX ^ (1u << bit)); }
+
+/// Which of the panel's frames the hub waits for.
+enum class AwaitedFrame : uint8_t {
+  /// The hub waits for no reply.
+  AWAITED_NOTHING,
+  /// The panel's ACK of the request in flight.
+  AWAITED_ACK,
+  /// The data frame of the GET the panel ACKed.
+  AWAITED_DATA,
+};
+
+/// How a byte read into an open frame leaves it.
+enum class FrameEnd : uint8_t {
+  /// The frame goes on.
+  FRAME_OPEN,
+  /// The byte is the ETX.
+  FRAME_END_ETX,
+  /// The frame is the panel's ACK, and the byte its ETX, garbled.
+  FRAME_END_GARBLED_ACK_ETX,
+  /// The byte is the data frame's ETX, garbled.
+  FRAME_END_GARBLED_DATA_ETX,
+};
+
+/// How `byte`, just read into the open frame `buf[0..len)` at `buf[len - 1]`, leaves that frame. `buf[len - 1]` is
+/// read only as a possible TAB, which changes no result (check_data_message), so a byte a full buffer could not store
+/// still counts.
+///
+/// A flipped bit can turn the ETX into another byte, and no more bytes come: the frame would wait for the watchdog.
+/// So a byte also ends the frame as its garbled ETX when:
+/// - the hub awaits the ACK, and the byte comes right after `[STX][ACK]`;
+/// - the hub awaits the data frame, and the byte is an STX, which a data frame never carries inside;
+/// - the hub awaits the data frame, and the bytes before it end in a matching CRC (crc_matches_before_last_byte),
+///   unless it is a digit, which may be the field's next one: no flipped bit turns the ETX into a digit.
+inline FrameEnd frame_end_at(const char *buf, int len, uint8_t byte, AwaitedFrame awaited) {
+  if (byte == WIRE_ETX) {
+    return FrameEnd::FRAME_END_ETX;
+  }
+  if (awaited == AwaitedFrame::AWAITED_ACK) {
+    const bool after_ack =
+        len == 3 && static_cast<uint8_t>(buf[0]) == WIRE_STX && static_cast<uint8_t>(buf[1]) == WIRE_ACK;
+    return after_ack ? FrameEnd::FRAME_END_GARBLED_ACK_ETX : FrameEnd::FRAME_OPEN;
+  }
+  // len < 2: the frame's own STX, at buf[0], must not end it.
+  if (awaited != AwaitedFrame::AWAITED_DATA || len < 2) {
+    return FrameEnd::FRAME_OPEN;
+  }
+  if (byte == WIRE_STX) {
+    return FrameEnd::FRAME_END_GARBLED_DATA_ETX;
+  }
+  if (is_ascii_digit(static_cast<char>(byte)) || !crc_matches_before_last_byte(buf, len)) {
+    return FrameEnd::FRAME_OPEN;
+  }
+  return FrameEnd::FRAME_END_GARBLED_DATA_ETX;
 }
 
 /// Why a data message was rejected, for logs. Empty for the two checks that route the message.

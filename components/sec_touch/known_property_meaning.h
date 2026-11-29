@@ -9,6 +9,7 @@
 #include <optional>
 #include <string_view>
 
+#include "ascii_digit.h"
 #include "fan_level.h"
 #include "protocol_ids.h"
 #include "time_units.h"
@@ -100,7 +101,7 @@ constexpr int whole_decimal(std::string_view text) {
   }
   int value = 0;
   for (char c : text) {
-    if (c < '0' || c > '9') {
+    if (!is_ascii_digit(c)) {
       return -1;
     }
     value = value * 10 + (c - '0');
@@ -163,7 +164,7 @@ constexpr int MAX_ENABLED_MASK = (1 << SWITCH_TIME_COUNT) - 1;
 
 /// The value of an ASCII hex digit in either case, or -1 when `c` is not one.
 constexpr int hex_digit(char c) {
-  if (c >= '0' && c <= '9') {
+  if (is_ascii_digit(c)) {
     return c - '0';
   }
   if (c >= 'A' && c <= 'F') {
@@ -272,8 +273,6 @@ constexpr KnownMeaning enabled_mask_meaning(std::string_view trimmed) {
   const EnabledName &name = ENABLED_NAMES[mask];
   return KnownMeaning{MeaningKind::NAME, std::string_view(name.text.data(), name.length)};
 }
-
-constexpr bool is_ascii_digit(char c) { return c >= '0' && c <= '9'; }
 
 /// The two ASCII digits at `text[at]` as a number, or -1 when they are not two digits.
 constexpr int two_digits(std::string_view text, std::size_t at) {

@@ -868,7 +868,7 @@ sec_touch:
   optional_crc: true
 ```
 
-When enabled, a message with a missing CRC field is still processed normally. A `[D]` debug log is emitted so you can confirm the behavior. Messages that are missing `command_id` or `property_id` are still rejected as malformed regardless of this setting.
+When enabled, a message with a missing CRC field is still processed normally, unless its `[ETX]` arrived garbled (see the garbled `[ETX]` note under [GET Response Message](#get-response-message)). A `[D]` debug log is emitted so you can confirm the behavior. Messages that are missing `command_id` or `property_id` are still rejected as malformed regardless of this setting.
 
 Only enable it if your device really omits the CRC. A message without a CRC can't be checked, so with `true` a corrupted message that lost a TAB on the wire is accepted as real data. For example, `32[TAB]176[TAB]0[TAB]58673` arriving as `32176[TAB]0[TAB]58673` gets read as property `0` with value `58673`. With `false` it is rejected for missing a field.
 
@@ -1032,6 +1032,31 @@ Buffer: 
 - The log names it with the `DATA_STX_LOST` reason (`data_message.h`).
 - It is handled like a [CRC mismatch](#bulb-optional-crc-optional_crc): `ACK`, then the GET once more.
 - Nothing waits for the watchdog.
+
+---
+
+:bulb: A frame's `[ETX]` (`0x0A`) can arrive garbled by one flipped bit, such as `0x02` (the `[STX]`) or `0x08`. No more bytes of that frame follow.
+
+How the hub reads a byte inside the open frame that is not the `[ETX]`:
+
+| The hub waits for | The byte | The frame before it | Result |
+|---|---|---|---|
+| The panel's `ACK` of a GET or SET | Any | `[STX][ACK]` | The `ACK`. The bytes after it start the next frame |
+| The GET's data, after the `ACK` | `[STX]` | CRC matches | Used and ACKed |
+| The GET's data, after the `ACK` | `[STX]` | CRC wrong or missing, or too short for data | Handled like a [CRC mismatch](#bulb-optional-crc-optional_crc): `ACK`, then the GET once more (not in scan mode) |
+| The GET's data, after the `ACK` | Any other, not a digit | CRC matches | Used and ACKed |
+| The GET's data, after the `ACK` | Any other | CRC wrong or missing | Not ended: the byte may be the frame's own, garbled. The watchdog ends the GET |
+| The GET's data, after the `ACK` | A digit | CRC matches | Not ended: it may be the CRC field's next digit |
+| Anything else | Any | Any | Not ended: only a real `[ETX]` ends it |
+
+- A data frame ended this way needs its CRC field even with `optional_crc: true`: only the CRC shows that it is whole.
+- No flipped bit turns the `[ETX]` into a digit.
+- In an undamaged frame, a CRC field still missing digits never matches: the CRC is written without leading zeros. A damaged frame's CRC can match the field's first digits.
+- Seen on a real panel: the `ACK` arrived as `02 06 02`, with the GET's whole data frame right behind it.
+- A data frame's `[STX]` right after `[STX][ACK]` is taken as the `ACK`'s end: that reply is retried like a reply whose `[STX]` arrives garbled (above).
+- A noise byte inside an `ACK` (`02 06 FF 0A`) ends it at `FF`, so the request counts as ACKed. The real `0A` then:
+  - after a GET, reads as a reply that lost its `[STX]`: one extra GET, no wait;
+  - after a SET, which already ended as answered, is dropped as noise.
 
 ---
 

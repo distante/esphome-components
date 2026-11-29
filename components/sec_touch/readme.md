@@ -1047,13 +1047,16 @@ How the hub reads a byte inside the open frame that is not the `[ETX]`:
 | The GET's data, after the `ACK` | Any other, not a digit | CRC matches | Used and ACKed |
 | The GET's data, after the `ACK` | Any other | CRC wrong or missing | Not ended: the byte may be the frame's own, garbled. The watchdog ends the GET |
 | The GET's data, after the `ACK` | A digit | CRC matches | Not ended: it may be the CRC field's next digit |
+| Anything else | Any | Any | Not ended: only a real `[ETX]` ends it |
 
 - A data frame ended this way needs its CRC field even with `optional_crc: true`: only the CRC shows that it is whole.
 - No flipped bit turns the `[ETX]` into a digit.
 - In an undamaged frame, a CRC field still missing digits never matches: the CRC is written without leading zeros. A damaged frame's CRC can match the field's first digits.
 - Seen on a real panel: the `ACK` arrived as `02 06 02`, with the GET's whole data frame right behind it.
 - A data frame's `[STX]` right after `[STX][ACK]` is taken as the `ACK`'s end: that reply is retried like a reply whose `[STX]` arrives garbled (above).
-- A noise byte inside an `ACK` (`02 06 FF 0A`) ends it at `FF`. The real `0A` then reads as a reply that lost its `[STX]`: one extra GET, no wait.
+- A noise byte inside an `ACK` (`02 06 FF 0A`) ends it at `FF`, so the request counts as ACKed. The real `0A` then:
+  - after a GET, reads as a reply that lost its `[STX]`: one extra GET, no wait;
+  - after a SET, which already ended as answered, is dropped as noise.
 
 ---
 

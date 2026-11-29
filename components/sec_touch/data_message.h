@@ -82,8 +82,10 @@ inline DataMessageTabs find_data_message_tabs(const char *buf, int len) {
 }
 
 /// Decides whether a data message is routed. `buf` holds the whole message, STX at `buf[0]` to ETX at
-/// `buf[len - 1]`, which is never read: any byte that stands for the ETX checks the same. `optional_crc` only matters
-/// when the CRC field is missing: a CRC that is there is always checked.
+/// `buf[len - 1]`. Any byte that stands for the ETX checks the same: check_message_crc never reads it, and
+/// find_data_message_tabs reads it only as a possible TAB, which changes no result. With three TABs before it, the
+/// search stops first; with fewer, the CRC can't match either way; and no flipped bit turns the ETX into a TAB.
+/// `optional_crc` only matters when the CRC field is missing: a CRC that is there is always checked.
 inline DataMessageCheck check_data_message(const char *buf, int len, const DataMessageTabs &tabs, bool optional_crc) {
   if (tabs.tab1 == -1 || tabs.tab2 == -1) {
     return DataMessageCheck::DATA_MISSING_FIELDS;
@@ -135,7 +137,8 @@ enum class FrameEnd : uint8_t {
 };
 
 /// How `byte`, just read into the open frame `buf[0..len)` at `buf[len - 1]`, leaves that frame. `buf[len - 1]` is
-/// never read, so a byte a full buffer could not store still counts.
+/// read only as a possible TAB, which changes no result (check_data_message), so a byte a full buffer could not store
+/// still counts.
 ///
 /// A flipped bit can turn the ETX into another byte, and no more bytes come: the frame would wait for the watchdog.
 /// So a byte also ends the frame as its garbled ETX when:
@@ -152,7 +155,7 @@ inline FrameEnd frame_end_at(const char *buf, int len, uint8_t byte, AwaitedFram
         len == 3 && static_cast<uint8_t>(buf[0]) == WIRE_STX && static_cast<uint8_t>(buf[1]) == WIRE_ACK;
     return after_ack ? FrameEnd::FRAME_END_GARBLED_ACK_ETX : FrameEnd::FRAME_OPEN;
   }
-  // buf[0] is the frame's own STX.
+  // len < 2: the frame's own STX, at buf[0], must not end it.
   if (awaited != AwaitedFrame::AWAITED_DATA || len < 2) {
     return FrameEnd::FRAME_OPEN;
   }

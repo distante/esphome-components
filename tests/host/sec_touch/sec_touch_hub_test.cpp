@@ -458,7 +458,9 @@ class SECTouchClockGetTest : public SECTouchGetRetryTest {
 // Captured on the installed controller: the panel's ACK with its ETX arrived as 0x02, the clock GET's data frame
 // right behind it.
 TEST_F(SECTouchClockGetTest, AnAckWhoseEtxArrivesGarbledIsTheAckAndTheDataFrameRightAfterItAnswersTheGet) {
-  this->uart_.push_rx(concat({0x02, 0x06, 0x02}, clock_data_frame()));
+  ASSERT_EQ(clock_data_frame(), data_frame(CLOCK_PROPERTY_ID, "15:57:01"));
+
+  this->uart_.push_rx(concat({STX, ACK, etx_with_flipped_bit(3)}, clock_data_frame()));
   this->hub_.loop_times(3);
 
   EXPECT_EQ(this->clock_, std::vector<std::string>{"15:57:01"});

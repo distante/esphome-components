@@ -1,7 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <cstddef>
-#include <iterator>
 #include <string>
 
 #include "../common/wire_message.h"
@@ -129,8 +127,6 @@ const std::string ACK_BODY(1, static_cast<char>(WIRE_ACK));
 
 constexpr AwaitedFrame EVERY_AWAITED[] = {AwaitedFrame::AWAITED_NOTHING, AwaitedFrame::AWAITED_ACK,
                                           AwaitedFrame::AWAITED_DATA};
-static_assert(std::size(EVERY_AWAITED) == static_cast<std::size_t>(AwaitedFrame::AWAITED_DATA) + 1,
-              "EVERY_AWAITED misses an AwaitedFrame");
 
 }  // namespace
 

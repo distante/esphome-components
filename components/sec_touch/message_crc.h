@@ -21,8 +21,8 @@ enum class CrcCheck : uint8_t {
 
 /// Checks the CRC field of a data message `[STX]cmd[TAB]prop[TAB]value[TAB]crc[ETX]`.
 ///
-/// `buf` holds the whole message, from STX at `buf[0]` to ETX at `buf[len - 1]`, which is never read: any byte that
-/// stands for the ETX checks the same. `crc_tab` is the index of the TAB before the CRC field and must be found (>= 0):
+/// `buf` holds the whole message, from STX at `buf[0]` to ETX at `buf[len - 1]`, which this function never reads
+/// (check_data_message). `crc_tab` is the index of the TAB before the CRC field and must be found (>= 0):
 /// a message without a CRC field has nothing to check, and the caller decides what to do with it. The CRC covers STX
 /// up to and including that TAB, the same rule as outgoing messages.
 inline CrcCheck check_message_crc(const char *buf, int len, int crc_tab) {

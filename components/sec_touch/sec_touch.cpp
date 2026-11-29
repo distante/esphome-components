@@ -681,7 +681,7 @@ where:
     return;
   }
 
-  // Defensive: ensure message starts with STX and ends with ETX
+  // Defensive: ensure the message starts with STX and ends in an ETX, or in the byte frame_end_at read as one
   const bool ends_in_etx = etx_garbled || static_cast<uint8_t>(buf[len - 1]) == ETX;
   if (too_short || static_cast<uint8_t>(buf[0]) != STX || !ends_in_etx) {
     char context[384];

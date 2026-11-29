@@ -52,6 +52,15 @@ Enforces [Error handling](../coding-standards/SKILL.md#c-style): a task that end
 
 Done when each end path has its listener call, and each pending state has a clearing end on every path.
 
+## Every wait for data has an end
+
+Enforces [Error handling](../coding-standards/SKILL.md#c-style): a state that waits for an input still moves on when the input never comes.
+
+1. List every wait the diff adds: a publish, a write or a step held back until some input has a value.
+2. For each input it waits on, name what ends the wait on every way that input's read can fail: no answer, NAK, timeout, retry give-up, a value the parser rejects. A failure path with no end is a finding. Example: a following fan published nothing at boot until its live state had a state, and a block ID that never read well kept it unpublished until reboot.
+
+Done when each wait lists its inputs, and each input names the end on every failure path.
+
 ## Every codegen path builds next to every platform
 
 Enforces the Config compile layer of [Tests](../coding-standards/SKILL.md#tests): a codegen path has a fixture that builds it.
@@ -78,6 +87,15 @@ Enforces [Error handling](../coding-standards/SKILL.md#c-style): a state that tu
 2. For each, follow its caller and check that the entities or state built from the earlier value are cleared, and that any timer armed from it is disarmed. Example: after live state began needing only some inputs, enabling a switch time whose time never read well made `compute()` return nullopt, and `recompute_()` returned early, leaving `not running` shown.
 
 Done when each listed function has its caller traced, and each stale display is reported with its `file:line`.
+
+## Every publish of a derived display uses its source
+
+Enforces [Error handling](../coding-standards/SKILL.md#c-style): an entity shows the value the code computed, never a value it replaces a moment later.
+
+1. For each entity the diff makes show a value derived from another source (a fan shown from its pair's running level), list every path that publishes it: the source's listener, its own reads, HA commands, boot.
+2. For each path that publishes before the source has answered, check that it publishes what the source will say, or keeps what it showed. Example: a following fan's running level came from the SET's read-back, but picking Automatic Time from HA published the command's "on" at once, and the read-back turned it off a second later.
+
+Done when each derived entity has its publish paths listed, and each path that shows a value the source later replaces is reported with its `file:line`.
 
 ## A published number fits its type
 

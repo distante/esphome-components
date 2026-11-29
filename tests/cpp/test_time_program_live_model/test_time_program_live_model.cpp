@@ -3,10 +3,13 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "sec_touch/time_program_live_model.h"
 
 using esphome::sec_touch::AUTOMATIC_TIME_LEVEL;
+using esphome::sec_touch::CLOCK_PROPERTY_ID;
+using esphome::sec_touch::FAN_LEVEL_IDS;
 using esphome::sec_touch::format_enabled_mask;
 using esphome::sec_touch::LATE_CLOCK_READ_MS;
 using esphome::sec_touch::LEVEL_NAMES;
@@ -16,6 +19,7 @@ using esphome::sec_touch::LIVE_STATE_NONE;
 using esphome::sec_touch::LIVE_STATE_NOT_RUNNING;
 using esphome::sec_touch::LiveState;
 using esphome::sec_touch::LiveStateModel;
+using esphome::sec_touch::MAX_NORMAL_LEVEL;
 using esphome::sec_touch::MS_PER_DAY;
 using esphome::sec_touch::MS_PER_HOUR;
 using esphome::sec_touch::MS_PER_MINUTE;
@@ -426,6 +430,38 @@ TEST_F(LiveStateModelTest, SwitchTimeSecondsCount) {
   expect_state(this->state(), switch_time_name(1), running(1), running(2), seconds(20));
 }
 
+TEST_F(LiveStateModelTest, TheRunningLevelValueIsTheLevelInEffect) {
+  this->ready(bit(1) | bit(2), "13:00:00");
+
+  EXPECT_EQ(this->state().running_level_value, LEVEL_OF[2]);
+}
+
+TEST_F(LiveStateModelTest, TheRunningLevelValueIsTheLevelOfYesterdaysLast) {
+  this->ready(bit(1) | bit(2), "07:00:00");
+
+  EXPECT_EQ(this->state().running_level_value, LEVEL_OF[2]);
+}
+
+TEST_F(LiveStateModelTest, NotRunningHasNoRunningLevelValue) {
+  this->ready(bit(1) | bit(2), "13:00:00");
+  this->pair_level(level_text(MAX_NORMAL_LEVEL));
+
+  EXPECT_EQ(this->state().running_level_value, std::nullopt);
+}
+
+TEST_F(LiveStateModelTest, NoneHasNoRunningLevelValue) {
+  this->ready(0, "13:00:00");
+
+  EXPECT_EQ(this->state().running_level_value, std::nullopt);
+}
+
+TEST_F(LiveStateModelTest, AConflictHasNoRunningLevelValue) {
+  this->time(4, "08:00:00");
+  this->ready(bit(1) | bit(4), "09:00:00");
+
+  EXPECT_EQ(this->state().running_level_value, std::nullopt);
+}
+
 // AC 9 and the cases table: a failed or unexpected input after a good read keeps its last good value.
 TEST_F(LiveStateModelTest, AnUnexpectedLevelKeepsTheLastGoodOne) {
   this->ready(bit(2), "13:00:00");
@@ -498,6 +534,59 @@ TEST(LiveStateModelBoot, AnotherPairsValueIsNotAnInput) {
   constexpr int OTHER_PAIR = PAIR + 1;
   LiveStateModel model{PAIR};
   EXPECT_FALSE(model.take_block_value(*time_program_slot(time_program_enabled_id(OTHER_PAIR)), mask_text(bit(1))));
+}
+
+// ----- first reads -----
+
+/// Every ID a pair's state reads: its block, the panel clock and its level ID.
+std::vector<int> input_ids(int pair) {
+  std::vector<int> ids{time_program_enabled_id(pair), CLOCK_PROPERTY_ID, FAN_LEVEL_IDS[pair - 1]};
+  for (int n = 1; n <= SWITCH_TIME_COUNT; n++) {
+    ids.push_back(time_program_time_id(pair, n));
+    ids.push_back(time_program_level_id(pair, n));
+  }
+  return ids;
+}
+
+TEST(FirstReads, EveryInputIsReadOnceWhenEachInputsFirstGetEnded) {
+  LiveStateModel model{PAIR};
+  const std::vector<int> ids = input_ids(PAIR);
+  for (std::size_t i = 0; i + 1 < ids.size(); i++) {
+    EXPECT_FALSE(model.note_read_ended(ids[i]));
+  }
+  EXPECT_FALSE(model.every_input_read_once());
+
+  EXPECT_TRUE(model.note_read_ended(ids.back()));
+  EXPECT_TRUE(model.every_input_read_once());
+}
+
+TEST(FirstReads, ASecondEndOfOneInputCountsOnce) {
+  LiveStateModel model{PAIR};
+  const std::vector<int> ids = input_ids(PAIR);
+  for (std::size_t i = 0; i + 1 < ids.size(); i++) {
+    model.note_read_ended(ids[i]);
+    model.note_read_ended(ids[i]);
+  }
+  EXPECT_FALSE(model.every_input_read_once());
+}
+
+TEST(FirstReads, AnotherPairsIdIsNoInput) {
+  LiveStateModel model{PAIR};
+  const std::vector<int> ids = input_ids(PAIR);
+  for (std::size_t i = 1; i < ids.size(); i++) {
+    model.note_read_ended(ids[i]);
+  }
+  EXPECT_FALSE(model.note_read_ended(time_program_enabled_id(PAIR + 1)));
+  EXPECT_FALSE(model.every_input_read_once());
+}
+
+TEST(FirstReads, OnlyTheLastFirstEndReportsTheChange) {
+  LiveStateModel model{PAIR};
+  for (int id : input_ids(PAIR)) {
+    model.note_read_ended(id);
+  }
+  EXPECT_FALSE(model.note_read_ended(CLOCK_PROPERTY_ID));
+  EXPECT_TRUE(model.every_input_read_once());
 }
 
 // ----- next_change_timestamp -----

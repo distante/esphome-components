@@ -33,6 +33,8 @@ TimeProgramLiveState::TimeProgramLiveState(SECTouchComponent *hub, int pair) : h
   // Only the panel clock: the panel date is clock_drift's.
   this->hub_->register_global_setting_string_listener(CLOCK_PROPERTY_ID,
                                                       [this](int, const std::string &raw) { this->on_clock_(raw); });
+  // Unanswered reads too: an input that never reads well must not keep the fan waiting for a state.
+  this->hub_->register_task_end_listener([this](const BaseTask &task, TaskEnd) { this->on_task_end_(task); });
 }
 
 void TimeProgramLiveState::loop() {
@@ -95,11 +97,22 @@ void TimeProgramLiveState::on_clock_(const std::string &raw) {
   this->recompute_();
 }
 
+void TimeProgramLiveState::on_task_end_(const BaseTask &task) {
+  if (task.get_task_type() != TaskType::GET_DATA || !this->model_.note_read_ended(task.property_id)) {
+    return;
+  }
+  ESP_LOGD(TAG, "Fan pair %d: every input read once", this->pair_);
+  this->recompute_();
+}
+
 void TimeProgramLiveState::recompute_() {
   const uint32_t now_ms = millis();
   auto state = this->model_.compute(now_ms);
   this->next_change_armed_ = false;
   this->next_change_waits_for_time_ = false;
+  if (this->state_listener_) {
+    this->state_listener_(state);
+  }
   if (!state.has_value()) {
     this->clear_entities_();
     return;

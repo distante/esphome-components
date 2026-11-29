@@ -85,6 +85,8 @@ struct LiveState {
   const char *next_level;
   /// Milliseconds from now to the next change, or nullopt when there is none.
   std::optional<uint32_t> ms_to_next_change;
+  /// The running level as a level value, or nullopt when `running_level` is a state word.
+  std::optional<int> running_level_value;
 };
 
 /// The panel clock, read from ID 2 and advanced with the caller's millisecond clock between reads.
@@ -173,6 +175,19 @@ class LiveStateModel {
     return true;
   }
 
+  /// Notes that a GET of `property_id` ended, answered or not. Returns true when that was the last of the pair's
+  /// inputs (its block, the panel clock and its level ID) to end once.
+  bool note_read_ended(int property_id) {
+    const std::optional<std::size_t> input = this->input_index(property_id);
+    if (!input.has_value() || this->every_input_read_once()) {
+      return false;
+    }
+    this->inputs_read_once_ |= static_cast<uint16_t>(1u << *input);
+    return this->every_input_read_once();
+  }
+  /// Whether a GET of each of the pair's inputs ended once: a state still missing then waits on a later poll.
+  bool every_input_read_once() const { return this->inputs_read_once_ == ALL_INPUTS_READ_ONCE; }
+
   /// The state at `now_ms`, or nullopt while an input the state needs was never read well: the pair level always;
   /// while running, also the clock, the mask, and each enabled switch time's time and level.
   std::optional<LiveState> compute(uint32_t now_ms) const {
@@ -215,12 +230,35 @@ class LiveStateModel {
     // Not ms_forward: a next change at now is the only one left, so its next turn is a full day away, not 0.
     const uint32_t wait = next_at > now ? static_cast<uint32_t>(next_at - now)
                                         : static_cast<uint32_t>(next_at) + MS_PER_DAY - static_cast<uint32_t>(now);
-    return LiveState{in_effect > 0 ? switch_time_name(in_effect) : LIVE_STATE_CONFLICT, this->level_name_of(in_effect),
-                     this->level_name_of(next), wait};
+    if (in_effect == 0) {
+      return LiveState{LIVE_STATE_CONFLICT, LIVE_STATE_CONFLICT, this->level_name_of(next), wait, std::nullopt};
+    }
+    return LiveState{switch_time_name(in_effect), this->level_name_of(in_effect), this->level_name_of(next), wait,
+                     this->levels_[in_effect - 1]};
   }
 
  protected:
   static constexpr int32_t NEVER_READ = -1;
+  /// A bit per input in inputs_read_once_: the block's indexes, then the panel clock, then the pair's level ID.
+  static constexpr std::size_t CLOCK_INPUT = TIME_PROGRAM_IDS_PER_PAIR;
+  static constexpr std::size_t PAIR_LEVEL_INPUT = CLOCK_INPUT + 1;
+  static constexpr uint16_t ALL_INPUTS_READ_ONCE = static_cast<uint16_t>((1u << (PAIR_LEVEL_INPUT + 1)) - 1);
+  static_assert(PAIR_LEVEL_INPUT < 16, "inputs_read_once_ holds a bit per input");
+
+  /// Which input `property_id` is, or nullopt when it is none of the pair's.
+  std::optional<std::size_t> input_index(int property_id) const {
+    if (property_id == CLOCK_PROPERTY_ID) {
+      return CLOCK_INPUT;
+    }
+    if (is_time_program_pair(this->pair_) && property_id == FAN_LEVEL_IDS[this->pair_ - 1]) {
+      return PAIR_LEVEL_INPUT;
+    }
+    const std::optional<TimeProgramSlot> slot = time_program_slot(property_id);
+    if (!slot.has_value() || slot->pair != this->pair_) {
+      return std::nullopt;
+    }
+    return time_program_block_index(*slot);
+  }
 
   static constexpr std::array<int32_t, SWITCH_TIME_COUNT> never_read_all() {
     std::array<int32_t, SWITCH_TIME_COUNT> inputs{};
@@ -309,6 +347,7 @@ class LiveStateModel {
   std::array<int32_t, SWITCH_TIME_COUNT> levels_{never_read_all()};
   int32_t pair_level_{NEVER_READ};
   PanelClock clock_;
+  uint16_t inputs_read_once_{0};
 };
 
 /// The `next_change` timestamp: the time source's `now_s` plus `ms_to_next_change`, rounded to the minute.

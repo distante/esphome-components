@@ -162,39 +162,31 @@ void SECTouchComponent::loop() {
     return;
   }
 
-  // Read bytes until ETX or UART buffer empties. Handles both starting a new
+  // Read bytes until the frame ends (frame_end_at) or the UART buffer empties. Handles both starting a new
   // message and continuing a partial message that spanned multiple loop() calls.
-  bool got_etx = false;
-  bool etx_garbled = false;
-  while (this->available()) {
-    uint8_t data;
+  const AwaitedFrame awaited = this->current_running_task_type == TaskType::NONE ? AwaitedFrame::AWAITED_NOTHING
+                               : this->get_acked_                                ? AwaitedFrame::AWAITED_DATA
+                                                                                 : AwaitedFrame::AWAITED_ACK;
+  FrameEnd end = FrameEnd::FRAME_OPEN;
+  uint8_t data = 0;
+  while (end == FrameEnd::FRAME_OPEN && this->available()) {
     this->read_byte(&data);
     this->store_data_to_incoming_message(data);
-    if (data == ETX) {
-      ESP_LOGD(TAG, "  Received ETX, processing message");
-      got_etx = true;
-      break;
-    }
-    // A flipped bit turns the ETX 0x0A into another byte, and no more bytes come: the frame would wait for the
-    // watchdog. After the panel's ACK of a GET, a byte ends the open frame as its garbled ETX when it is an STX,
-    // which a data frame never carries inside, or when the bytes before it end in a matching CRC.
-    if (this->get_acked_ && this->incoming_message.buffer_index > 0 &&
-        (data == STX ||
-         crc_matches_before_last_byte(this->incoming_message.buffer, this->incoming_message.buffer_index + 1))) {
-      ESP_LOGW(TAG_UART, "  [loop] Byte 0x%02X read as the frame's ETX (task=%s property_id=%d)", data,
-               EnumToString::TaskType(this->current_running_task_type), this->current_running_task_property_id_);
-      got_etx = true;
-      etx_garbled = true;
-      break;
-    }
+    end = frame_end_at(this->incoming_message.buffer, this->incoming_message.buffer_index + 1, data, awaited);
   }
 
-  if (!got_etx) {
+  if (end == FrameEnd::FRAME_OPEN) {
     ESP_LOGD(TAG, "  Partial message in buffer (%d bytes), waiting for more", this->incoming_message.buffer_index + 1);
     return;
   }
+  if (end == FrameEnd::FRAME_END_ETX) {
+    ESP_LOGD(TAG, "  Received ETX, processing message");
+  } else {
+    ESP_LOGW(TAG_UART, "  [loop] Byte 0x%02X read as the frame's ETX (task=%s property_id=%d)", data,
+             EnumToString::TaskType(this->current_running_task_type), this->current_running_task_property_id_);
+  }
 
-  this->process_data_of_current_incoming_message(etx_garbled);
+  this->process_data_of_current_incoming_message(end);
 }
 
 void SECTouchComponent::register_text_sensor(int id, text_sensor::TextSensor *sensor) {
@@ -621,7 +613,7 @@ std::string SECTouchComponent::extract_value_field(const char *buf, int len, con
   return std::string(&buf[tabs.tab2 + 1], len - tabs.tab2 - 2);  // -2 to skip ETX
 }
 
-void SECTouchComponent::process_data_of_current_incoming_message(bool etx_garbled) {
+void SECTouchComponent::process_data_of_current_incoming_message(FrameEnd end) {
   ESP_LOGD(TAG, "  [process_data] buffer: %s", this->incoming_message.buffer);
 
   /*
@@ -633,8 +625,9 @@ Now, we need to extract the parts of the message. It can be either:
 */
 
   // This is the ACK
-  if (this->incoming_message.buffer[0] == STX && this->incoming_message.buffer[1] == ACK &&
-      this->incoming_message.buffer[this->incoming_message.buffer_index] == ETX) {
+  if (end == FrameEnd::FRAME_END_GARBLED_ACK_ETX ||
+      (this->incoming_message.buffer[0] == STX && this->incoming_message.buffer[1] == ACK &&
+       this->incoming_message.buffer[this->incoming_message.buffer_index] == ETX)) {
     ESP_LOGD(TAG, "  Received ACK message");
     if (this->current_running_task_type == TaskType::GET_DATA) {
       // GET: ACK confirms the device received our request; the data response follows.
@@ -673,10 +666,14 @@ where:
   // Find the positions of the delimiters
   const char *buf = this->incoming_message.buffer;
   int len = this->incoming_message.buffer_index + 1;
+  const bool etx_garbled = end == FrameEnd::FRAME_END_GARBLED_DATA_ETX;
+  // A frame ended by a garbled ETX came after the panel's ACK of the GET, so it is the data frame however short: the
+  // checks below drop it like any malformed reply.
+  const bool too_short = len < DATA_MESSAGE_MIN_LEN && !etx_garbled;
 
   // During a GET, a frame too short for data is most likely the panel's ACK with a flipped bit, and the data
   // frame is still on the way. Leave the GET open: that frame or the watchdog ends it. Not ACKed (issue #50).
-  if (len < DATA_MESSAGE_MIN_LEN && this->current_running_task_type == TaskType::GET_DATA) {
+  if (too_short && this->current_running_task_type == TaskType::GET_DATA) {
     char context[384];
     this->describe_dropped_message(buf, len, "", context, sizeof(context));
     ESP_LOGW(TAG_UART, "  [process_data] Frame too short for data (%s). Waiting for the data frame", context);
@@ -686,7 +683,7 @@ where:
 
   // Defensive: ensure message starts with STX and ends with ETX
   const bool ends_in_etx = etx_garbled || static_cast<uint8_t>(buf[len - 1]) == ETX;
-  if (len < DATA_MESSAGE_MIN_LEN || static_cast<uint8_t>(buf[0]) != STX || !ends_in_etx) {
+  if (too_short || static_cast<uint8_t>(buf[0]) != STX || !ends_in_etx) {
     char context[384];
     this->describe_dropped_message(buf, len, "", context, sizeof(context));
     ESP_LOGE(TAG_UART, "  [process_data] Invalid message format (%s). Task Failed", context);

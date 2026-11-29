@@ -115,6 +115,12 @@ class SECTouchGetRetryTest : public SECTouchHubTest {
     return this->feed_noise(without_stx(data_frame(property_id, value)));
   }
 
+  /// The panel answers the GET in flight with its ACK, then a data frame with a bad CRC whose ETX arrives as an STX.
+  /// Returns what the hub sent meanwhile.
+  std::vector<uint8_t> panel_answers_bad_crc_ending_in_stx(int property_id, const std::string &value) {
+    return this->panel_answers(with_etx_as(data_frame_with_bad_crc(property_id, value), STX));
+  }
+
   std::vector<std::string> labels_;
 };
 
@@ -344,12 +350,10 @@ TEST_F(SECTouchGetRetryTest, AReplyWhoseEtxArrivesAsStxWithABadCrcIsAckedThenThe
   this->queue_label_reads({LABEL_1_ID});
   this->send_next_task();
 
-  EXPECT_EQ(this->panel_answers(with_etx_as(data_frame_with_bad_crc(LABEL_1_ID, "3"), STX)),
-            concat(ack_frame(), get_frame(LABEL_1_ID)));
+  EXPECT_EQ(this->panel_answers_bad_crc_ending_in_stx(LABEL_1_ID, "3"), concat(ack_frame(), get_frame(LABEL_1_ID)));
   EXPECT_TRUE(this->labels_.empty());
 }
 
-// Without a CRC nothing shows the frame is whole, so a frame ended by a garbled ETX is never routed unchecked.
 TEST_F(SECTouchGetRetryTest, AReplyWhoseEtxArrivesAsStxWithoutACrcIsAckedThenTheSameGetIsSentAgain) {
   this->hub_.set_optional_crc(true);
   this->queue_label_reads({LABEL_1_ID});
@@ -360,20 +364,108 @@ TEST_F(SECTouchGetRetryTest, AReplyWhoseEtxArrivesAsStxWithoutACrcIsAckedThenThe
   EXPECT_TRUE(this->labels_.empty());
 }
 
-TEST_F(SECTouchGetRetryTest, AReplyWhoseEtxArrivesAsAnotherByteAfterAMatchingCrcIsReadAckedAndTheNextTaskGoesOut) {
-  this->queue_label_reads({LABEL_1_ID, LABEL_2_ID});
+TEST_F(SECTouchGetRetryTest, AReplyTooShortForDataWhoseEtxArrivesAsStxIsAckedThenTheSameGetIsSentAgain) {
+  this->queue_label_reads({LABEL_1_ID});
   this->send_next_task();
 
-  EXPECT_EQ(this->panel_answers(with_etx_as(data_frame(LABEL_1_ID, "3"), ETX_AS_08)),
+  EXPECT_EQ(this->panel_answers(with_etx_as(frame("2" + tab + "17"), STX)), concat(ack_frame(), get_frame(LABEL_1_ID)));
+}
+
+TEST_F(SECTouchGetRetryTest, AReplyWhoseEtxArrivesAsStxAfterAFrameTooShortForDataIsAckedThenTheSameGetIsSentAgain) {
+  this->queue_label_reads({LABEL_1_ID});
+  this->send_next_task();
+  this->uart_.tx.clear();
+
+  this->uart_.push_rx(ack_frame());
+  this->uart_.push_rx(corrupted_ack());
+  this->uart_.push_rx(with_etx_as(data_frame_with_bad_crc(LABEL_1_ID, "3"), STX));
+  this->hub_.loop_times(4);
+
+  EXPECT_EQ(this->uart_.tx, concat(ack_frame(), get_frame(LABEL_1_ID)));
+}
+
+TEST_F(SECTouchGetRetryTest, AReplyLongerThanTheBufferWhoseEtxArrivesAsStxIsAckedThenTheSameGetIsSentAgain) {
+  this->queue_label_reads({LABEL_1_ID});
+  this->send_next_task();
+
+  EXPECT_EQ(this->panel_answers(with_etx_as(data_frame(LABEL_1_ID, std::string(FRAME_BUFFER_SIZE, '3')), STX)),
+            concat(ack_frame(), get_frame(LABEL_1_ID)));
+  EXPECT_TRUE(this->labels_.empty());
+}
+
+TEST_F(SECTouchGetRetryTest, AReplyWhoseEtxArrivesAsAnotherByteAfterAMatchingCrcIsReadAckedAndTheNextTaskGoesOut) {
+  this->queue_label_reads({LABEL_1_ID, LABEL_2_ID, LABEL_3_ID});
+  this->send_next_task();
+
+  EXPECT_EQ(this->panel_answers(with_etx_as(data_frame(LABEL_1_ID, "3"), etx_with_flipped_bit(1))),
             concat(ack_frame(), get_frame(LABEL_2_ID)));
+  EXPECT_EQ(this->panel_answers(with_etx_as(data_frame(LABEL_2_ID, "4"), etx_with_flipped_bit(6))),
+            concat(ack_frame(), get_frame(LABEL_3_ID)));
+  EXPECT_EQ(this->labels_,
+            (std::vector<std::string>{std::to_string(LABEL_1_ID) + "=3", std::to_string(LABEL_2_ID) + "=4"}));
+}
+
+TEST_F(SECTouchGetRetryTest, AReplyWhoseEtxArrivesGarbledOverTwoLoopCallsIsRead) {
+  this->queue_label_reads({LABEL_1_ID, LABEL_2_ID});
+  this->send_next_task();
+  const std::vector<uint8_t> reply = with_etx_as(data_frame(LABEL_1_ID, "3"), etx_with_flipped_bit(5));
+  const auto half = reply.begin() + static_cast<std::ptrdiff_t>(reply.size() / 2);
+  this->uart_.tx.clear();
+
+  this->uart_.push_rx(ack_frame());
+  this->uart_.push_rx(std::vector<uint8_t>(reply.begin(), half));
+  this->hub_.loop_times(2);
+  this->uart_.push_rx(std::vector<uint8_t>(half, reply.end()));
+  this->hub_.loop_times(2);
+
+  EXPECT_EQ(this->uart_.tx, concat(ack_frame(), get_frame(LABEL_2_ID)));
   EXPECT_EQ(this->labels_, std::vector<std::string>{std::to_string(LABEL_1_ID) + "=3"});
 }
 
-// Only the panel's ACK of a GET announces a data frame, so without it a 0x02 inside a frame ends nothing.
+TEST_F(SECTouchGetRetryTest, ADigitAfterACrcThatMatchesOnlyTheStartOfItsFieldEndsNoReply) {
+  this->queue_label_reads({LABEL_1_ID});
+  this->send_next_task();
+  std::vector<uint8_t> reply = data_frame(LABEL_1_ID, "3");
+  reply.insert(reply.end() - 1, '7');
+
+  EXPECT_EQ(this->panel_answers(reply), concat(ack_frame(), get_frame(LABEL_1_ID)));
+  EXPECT_TRUE(this->labels_.empty());
+}
+
+// Captured on the installed controller: the panel's ACK with its ETX arrived as 0x02, the GET of the clock's reply
+// right behind it.
+TEST_F(SECTouchGetRetryTest, AnAckWhoseEtxArrivesGarbledIsTheAckAndTheDataFrameRightAfterItAnswersTheGet) {
+  std::vector<std::string> clock;
+  this->hub_.register_global_setting_string_listener(CLOCK_PROPERTY_ID,
+                                                     [&clock](int, const std::string &raw) { clock.push_back(raw); });
+  this->hub_.register_global_setting_recursive_listener(SUMMER_VENTILATION_PROPERTY_ID, [](int, int) {});
+  this->hub_.add_global_setting_tasks_to_queue();
+  this->send_next_task();
+  ASSERT_EQ(this->uart_.tx, get_frame(CLOCK_PROPERTY_ID));
+  this->uart_.tx.clear();
+
+  this->uart_.push_rx({0x02, 0x06, 0x02, 0x02, 0x33, 0x32, 0x09, 0x32, 0x09, 0x31, 0x35, 0x3A,
+                       0x35, 0x37, 0x3A, 0x30, 0x31, 0x09, 0x35, 0x33, 0x37, 0x39, 0x34, 0x0A});
+  this->hub_.loop_times(3);
+
+  EXPECT_EQ(clock, std::vector<std::string>{"15:57:01"});
+  EXPECT_EQ(this->uart_.tx, concat(ack_frame(), get_frame(SUMMER_VENTILATION_PROPERTY_ID)));
+}
+
 TEST_F(SECTouchHubTest, AFrameWhoseEtxArrivesAsStxWithNoGetAckedStaysOpen) {
   const auto &seen = this->record_taps();
 
   this->uart_.push_rx(with_etx_as(data_frame(FAN_1_LEVEL_ID, "10"), STX));
+  this->hub_.loop_times(3);
+
+  EXPECT_TRUE(seen.empty());
+  EXPECT_TRUE(this->uart_.tx.empty());
+}
+
+TEST_F(SECTouchHubTest, AFrameWhoseEtxArrivesAsAnotherByteAfterAMatchingCrcWithNoGetAckedStaysOpen) {
+  const auto &seen = this->record_taps();
+
+  this->uart_.push_rx(with_etx_as(data_frame(FAN_1_LEVEL_ID, "10"), etx_with_flipped_bit(1)));
   this->hub_.loop_times(3);
 
   EXPECT_TRUE(seen.empty());
@@ -425,6 +517,17 @@ TEST_F(SECTouchGetRetryTest, ReplyWithALostStxDuringScanIsNotRetried) {
   EXPECT_EQ(this->hub_.get_last_scan_outcome(), ScanOutcome::SCAN_OUTCOME_TIMEOUT);
 }
 
+TEST_F(SECTouchGetRetryTest, AReplyWhoseEtxArrivesAsStxDuringScanIsNotRetried) {
+  this->hub_.enter_scan_mode();
+  this->hub_.add_discovery_get_task(FAN_1_LEVEL_ID);
+  this->hub_.add_discovery_get_task(UNANSWERED_PROPERTY_ID);
+  this->send_next_task();
+
+  EXPECT_EQ(this->panel_answers_bad_crc_ending_in_stx(FAN_1_LEVEL_ID, "10"),
+            concat(ack_frame(), get_frame(UNANSWERED_PROPERTY_ID)));
+  EXPECT_EQ(this->hub_.get_last_scan_outcome(), ScanOutcome::SCAN_OUTCOME_TIMEOUT);
+}
+
 // The sniffer's stop can end scan mode while a scan query is still in flight. Its late reply belongs to the scan.
 TEST_F(SECTouchGetRetryTest, MalformedReplyAfterScanStoppedIsNotRetried) {
   this->hub_.enter_scan_mode();
@@ -442,6 +545,15 @@ TEST_F(SECTouchGetRetryTest, ReplyWithALostStxAfterScanStoppedIsNotRetried) {
   this->hub_.exit_scan_mode();
 
   EXPECT_EQ(this->panel_answers_with_lost_stx(FAN_1_LEVEL_ID, "10"), ack_frame());
+}
+
+TEST_F(SECTouchGetRetryTest, AReplyWhoseEtxArrivesAsStxAfterScanStoppedIsNotRetried) {
+  this->hub_.enter_scan_mode();
+  this->hub_.add_discovery_get_task(FAN_1_LEVEL_ID);
+  this->send_next_task();
+  this->hub_.exit_scan_mode();
+
+  EXPECT_EQ(this->panel_answers_bad_crc_ending_in_stx(FAN_1_LEVEL_ID, "10"), ack_frame());
 }
 
 // Without a reply, the watchdog still ends the scan query, so polling goes on after the scan. Until then nothing
@@ -564,12 +676,10 @@ class SECTouchDropLogTest : public SECTouchGetRetryTest {
   static int task_end_claims() { return LogCapture::instance().count(task_end_name(TaskEnd::TASK_END_MALFORMED)); }
 };
 
-// Only an STX ends a frame whose CRC doesn't match: any other byte may be the frame's own, garbled. The frame stays
-// open, whole, until the watchdog.
 TEST_F(SECTouchDropLogTest, AReplyWhoseEtxArrivesAsAnotherByteAfterABadCrcStaysOpenUntilTheWatchdog) {
   this->queue_label_reads({LABEL_1_ID});
   this->send_next_task();
-  const std::vector<uint8_t> reply = with_etx_as(data_frame_with_bad_crc(LABEL_1_ID, "3"), ETX_AS_08);
+  const std::vector<uint8_t> reply = with_etx_as(data_frame_with_bad_crc(LABEL_1_ID, "3"), etx_with_flipped_bit(1));
 
   EXPECT_TRUE(this->panel_answers(reply).empty());
   this->hub_.age_task_past_watchdog();
@@ -596,6 +706,15 @@ TEST_F(SECTouchDropLogTest, ARetriedGetWhoseReplyLostItsStxLogsNoEnd) {
   EXPECT_EQ(task_end_claims(), 0);
 }
 
+TEST_F(SECTouchDropLogTest, ARetriedGetWhoseReplyEndedInStxLogsNoEnd) {
+  this->queue_label_reads({LABEL_1_ID});
+  this->send_next_task();
+
+  this->panel_answers_bad_crc_ending_in_stx(LABEL_1_ID, "3");
+
+  EXPECT_EQ(task_end_claims(), 0);
+}
+
 TEST_F(SECTouchDropLogTest, AGetGivingUpAfterTwoCrcFailuresLogsOneMalformedEnd) {
   this->queue_label_reads({LABEL_1_ID});
   this->send_next_task();
@@ -612,6 +731,16 @@ TEST_F(SECTouchDropLogTest, AGetGivingUpAfterTwoLostStxRepliesLogsOneMalformedEn
   this->panel_answers_with_lost_stx(LABEL_1_ID, "3");
 
   this->panel_answers_with_lost_stx(LABEL_1_ID, "3");
+
+  EXPECT_EQ(task_end_claims(), 1);
+}
+
+TEST_F(SECTouchDropLogTest, AGetGivingUpAfterTwoRepliesEndedInStxLogsOneMalformedEnd) {
+  this->queue_label_reads({LABEL_1_ID});
+  this->send_next_task();
+  this->panel_answers_bad_crc_ending_in_stx(LABEL_1_ID, "3");
+
+  this->panel_answers_bad_crc_ending_in_stx(LABEL_1_ID, "3");
 
   EXPECT_EQ(task_end_claims(), 1);
 }
@@ -639,6 +768,17 @@ TEST_F(SECTouchDropLogTest, ALateReplyWithALostStxAfterScanStoppedLogsNoEnd) {
   EXPECT_EQ(task_end_claims(), 0);
 }
 
+TEST_F(SECTouchDropLogTest, ALateReplyEndedInStxAfterScanStoppedLogsNoEnd) {
+  this->hub_.enter_scan_mode();
+  this->hub_.add_discovery_get_task(FAN_1_LEVEL_ID);
+  this->send_next_task();
+  this->hub_.exit_scan_mode();
+
+  this->panel_answers_bad_crc_ending_in_stx(FAN_1_LEVEL_ID, "10");
+
+  EXPECT_EQ(task_end_claims(), 0);
+}
+
 TEST_F(SECTouchDropLogTest, AScanQueryWhoseReplyLostItsStxLogsTheReasonAndOneMalformedEnd) {
   this->hub_.enter_scan_mode();
   this->hub_.add_discovery_get_task(FAN_1_LEVEL_ID);
@@ -647,6 +787,18 @@ TEST_F(SECTouchDropLogTest, AScanQueryWhoseReplyLostItsStxLogsTheReasonAndOneMal
   this->panel_answers_with_lost_stx(FAN_1_LEVEL_ID, "10");
 
   EXPECT_EQ(LogCapture::instance().count(data_message_check_reason(DataMessageCheck::DATA_STX_LOST)), 1);
+  EXPECT_EQ(task_end_claims(), 1);
+  EXPECT_EQ(LogCapture::instance().count(GET_RETRY_LOG_SUFFIX), 0);
+}
+
+TEST_F(SECTouchDropLogTest, AScanQueryWhoseReplyEndedInStxLogsTheReasonAndOneMalformedEnd) {
+  this->hub_.enter_scan_mode();
+  this->hub_.add_discovery_get_task(FAN_1_LEVEL_ID);
+  this->send_next_task();
+
+  this->panel_answers_bad_crc_ending_in_stx(FAN_1_LEVEL_ID, "10");
+
+  EXPECT_EQ(LogCapture::instance().count(data_message_check_reason(DataMessageCheck::DATA_CRC_MISMATCH)), 1);
   EXPECT_EQ(task_end_claims(), 1);
   EXPECT_EQ(LogCapture::instance().count(GET_RETRY_LOG_SUFFIX), 0);
 }
@@ -713,6 +865,15 @@ TEST_F(SECTouchTaskEndTest, ASecondReplyWithALostStxEndsItsGetAsMalformed) {
   EXPECT_EQ(this->ends_, std::vector<std::string>{end_of("GET", LABEL_1_ID, TaskEnd::TASK_END_MALFORMED)});
 }
 
+TEST_F(SECTouchTaskEndTest, ASecondReplyEndedInStxEndsItsGetAsMalformed) {
+  this->queue_label_reads({LABEL_1_ID, LABEL_2_ID});
+  this->send_next_task();
+  this->panel_answers_bad_crc_ending_in_stx(LABEL_1_ID, "3");
+
+  EXPECT_EQ(this->panel_answers_bad_crc_ending_in_stx(LABEL_1_ID, "3"), concat(ack_frame(), get_frame(LABEL_2_ID)));
+  EXPECT_EQ(this->ends_, std::vector<std::string>{end_of("GET", LABEL_1_ID, TaskEnd::TASK_END_MALFORMED)});
+}
+
 TEST_F(SECTouchTaskEndTest, AnAckWithALostStxLeavesItsGetOpen) {
   this->queue_label_reads({LABEL_1_ID});
   this->send_next_task();
@@ -732,6 +893,16 @@ TEST_F(SECTouchTaskEndTest, AnAckWithALostStxLeavesItsSetOpen) {
 
   EXPECT_TRUE(this->feed_noise(without_stx(ack_frame())).empty());
   EXPECT_EQ(this->hub_.current_running_task_type, TaskType::SET_DATA);
+}
+
+TEST_F(SECTouchTaskEndTest, AnAckWhoseEtxArrivesGarbledAnswersItsSet) {
+  this->hub_.add_set_task(SetDataTask::create(TaskTargetType::LEVEL, FAN_1_LEVEL_ID, "5"));
+  this->send_next_task();
+
+  this->uart_.push_rx(with_etx_as(ack_frame(), etx_with_flipped_bit(1)));
+  this->hub_.loop_times(2);
+
+  EXPECT_EQ(this->ends_, std::vector<std::string>{end_of("SET", FAN_1_LEVEL_ID, TaskEnd::TASK_END_ANSWERED)});
 }
 
 // Scan mode clears the queue: every discarded task, the one in flight first, ends as a timeout.

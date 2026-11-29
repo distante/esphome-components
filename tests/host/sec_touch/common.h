@@ -166,15 +166,11 @@ inline std::vector<uint8_t> without_stx(std::vector<uint8_t> f) {
   return f;
 }
 
-/// The frame's ETX as the controller received it, garbled to `last`, such as 0x02 (STX) or 0x08: 0x0A with one bit
-/// flipped.
+/// The frame's ETX as the controller received it, garbled to `last`.
 inline std::vector<uint8_t> with_etx_as(std::vector<uint8_t> f, uint8_t last) {
   f.back() = last;
   return f;
 }
-
-/// 0x0A, the ETX, with one bit flipped: not an STX, and no byte a data frame carries.
-constexpr uint8_t ETX_AS_08 = 0x08;
 
 /// Every log line written since the last clear(). One instance for the whole run: the logger can't drop a callback,
 /// and the build has one slot for it (tests/host/sec_touch/__init__.py).

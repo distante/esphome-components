@@ -206,12 +206,12 @@ class SECTouchComponent : public PollingComponent, public uart::UARTDevice {
   uint32_t time_programs_update_interval_ms_ = 0;
   uint32_t last_time_programs_update_ms_ = 0;
   int current_running_task_property_id_ = -1;
-  /// The panel ACKed the GET in flight (DATA_STX_LOST, and a garbled ETX).
+  /// The panel ACKed the GET in flight: its data frame is on the way.
   bool get_acked_{false};
   ScanOutcomeTracker scan_outcome_;
   bool optional_crc_{false};
-  /// `etx_garbled`: the frame's last byte stands for its ETX, garbled.
-  void process_data_of_current_incoming_message(bool etx_garbled);
+  /// `end`: how loop() saw the frame end (frame_end_at).
+  void process_data_of_current_incoming_message(FrameEnd end);
   std::string extract_value_field(const char *buf, int len, const DataMessageTabs &tabs);
   void describe_missing_fields(const char *buf, const DataMessageTabs &tabs, char *out, size_t out_size);
   void describe_dropped_message(const char *buf, int len, const char *details, char *out, size_t out_size);

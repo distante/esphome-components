@@ -165,6 +165,7 @@ void SECTouchComponent::loop() {
   // Read bytes until ETX or UART buffer empties. Handles both starting a new
   // message and continuing a partial message that spanned multiple loop() calls.
   bool got_etx = false;
+  bool etx_garbled = false;
   while (this->available()) {
     uint8_t data;
     this->read_byte(&data);
@@ -174,6 +175,18 @@ void SECTouchComponent::loop() {
       got_etx = true;
       break;
     }
+    // A flipped bit turns the ETX 0x0A into another byte, and no more bytes come: the frame would wait for the
+    // watchdog. After the panel's ACK of a GET, a byte ends the open frame as its garbled ETX when it is an STX,
+    // which a data frame never carries inside, or when the bytes before it end in a matching CRC.
+    if (this->get_acked_ && this->incoming_message.buffer_index > 0 &&
+        (data == STX ||
+         crc_matches_before_last_byte(this->incoming_message.buffer, this->incoming_message.buffer_index + 1))) {
+      ESP_LOGW(TAG_UART, "  [loop] Byte 0x%02X read as the frame's ETX (task=%s property_id=%d)", data,
+               EnumToString::TaskType(this->current_running_task_type), this->current_running_task_property_id_);
+      got_etx = true;
+      etx_garbled = true;
+      break;
+    }
   }
 
   if (!got_etx) {
@@ -181,7 +194,7 @@ void SECTouchComponent::loop() {
     return;
   }
 
-  this->process_data_of_current_incoming_message();
+  this->process_data_of_current_incoming_message(etx_garbled);
 }
 
 void SECTouchComponent::register_text_sensor(int id, text_sensor::TextSensor *sensor) {
@@ -608,7 +621,7 @@ std::string SECTouchComponent::extract_value_field(const char *buf, int len, con
   return std::string(&buf[tabs.tab2 + 1], len - tabs.tab2 - 2);  // -2 to skip ETX
 }
 
-void SECTouchComponent::process_data_of_current_incoming_message() {
+void SECTouchComponent::process_data_of_current_incoming_message(bool etx_garbled) {
   ESP_LOGD(TAG, "  [process_data] buffer: %s", this->incoming_message.buffer);
 
   /*
@@ -672,7 +685,8 @@ where:
   }
 
   // Defensive: ensure message starts with STX and ends with ETX
-  if (len < DATA_MESSAGE_MIN_LEN || static_cast<uint8_t>(buf[0]) != STX || static_cast<uint8_t>(buf[len - 1]) != ETX) {
+  const bool ends_in_etx = etx_garbled || static_cast<uint8_t>(buf[len - 1]) == ETX;
+  if (len < DATA_MESSAGE_MIN_LEN || static_cast<uint8_t>(buf[0]) != STX || !ends_in_etx) {
     char context[384];
     this->describe_dropped_message(buf, len, "", context, sizeof(context));
     ESP_LOGE(TAG_UART, "  [process_data] Invalid message format (%s). Task Failed", context);
@@ -681,7 +695,8 @@ where:
   }
 
   DataMessageTabs tabs = find_data_message_tabs(buf, len);
-  DataMessageCheck check = check_data_message(buf, len, tabs, this->optional_crc_);
+  // Only a matching CRC shows that a frame ended by a garbled ETX is whole, so it needs one.
+  DataMessageCheck check = check_data_message(buf, len, tabs, this->optional_crc_ && !etx_garbled);
   if (check == DataMessageCheck::DATA_MISSING_FIELDS) {
     char details[160];
     this->describe_missing_fields(buf, tabs, details, sizeof(details));

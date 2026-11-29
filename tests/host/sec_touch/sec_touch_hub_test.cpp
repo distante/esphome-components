@@ -331,6 +331,55 @@ TEST_F(SECTouchGetRetryTest, AReplyWithALostStxAfterAFrameTooShortForDataIsAcked
   EXPECT_EQ(this->feed_noise(without_stx(data_frame(LABEL_1_ID, "3"))), concat(ack_frame(), get_frame(LABEL_1_ID)));
 }
 
+TEST_F(SECTouchGetRetryTest, AReplyWhoseEtxArrivesAsStxIsReadAckedAndTheNextTaskGoesOut) {
+  this->queue_label_reads({LABEL_1_ID, LABEL_2_ID});
+  this->send_next_task();
+
+  EXPECT_EQ(this->panel_answers(with_etx_as(data_frame(LABEL_1_ID, "3"), STX)),
+            concat(ack_frame(), get_frame(LABEL_2_ID)));
+  EXPECT_EQ(this->labels_, std::vector<std::string>{std::to_string(LABEL_1_ID) + "=3"});
+}
+
+TEST_F(SECTouchGetRetryTest, AReplyWhoseEtxArrivesAsStxWithABadCrcIsAckedThenTheSameGetIsSentAgain) {
+  this->queue_label_reads({LABEL_1_ID});
+  this->send_next_task();
+
+  EXPECT_EQ(this->panel_answers(with_etx_as(data_frame_with_bad_crc(LABEL_1_ID, "3"), STX)),
+            concat(ack_frame(), get_frame(LABEL_1_ID)));
+  EXPECT_TRUE(this->labels_.empty());
+}
+
+// Without a CRC nothing shows the frame is whole, so a frame ended by a garbled ETX is never routed unchecked.
+TEST_F(SECTouchGetRetryTest, AReplyWhoseEtxArrivesAsStxWithoutACrcIsAckedThenTheSameGetIsSentAgain) {
+  this->hub_.set_optional_crc(true);
+  this->queue_label_reads({LABEL_1_ID});
+  this->send_next_task();
+
+  EXPECT_EQ(this->panel_answers(with_etx_as(frame_without_crc(LABEL_1_ID, "3"), STX)),
+            concat(ack_frame(), get_frame(LABEL_1_ID)));
+  EXPECT_TRUE(this->labels_.empty());
+}
+
+TEST_F(SECTouchGetRetryTest, AReplyWhoseEtxArrivesAsAnotherByteAfterAMatchingCrcIsReadAckedAndTheNextTaskGoesOut) {
+  this->queue_label_reads({LABEL_1_ID, LABEL_2_ID});
+  this->send_next_task();
+
+  EXPECT_EQ(this->panel_answers(with_etx_as(data_frame(LABEL_1_ID, "3"), ETX_AS_08)),
+            concat(ack_frame(), get_frame(LABEL_2_ID)));
+  EXPECT_EQ(this->labels_, std::vector<std::string>{std::to_string(LABEL_1_ID) + "=3"});
+}
+
+// Only the panel's ACK of a GET announces a data frame, so without it a 0x02 inside a frame ends nothing.
+TEST_F(SECTouchHubTest, AFrameWhoseEtxArrivesAsStxWithNoGetAckedStaysOpen) {
+  const auto &seen = this->record_taps();
+
+  this->uart_.push_rx(with_etx_as(data_frame(FAN_1_LEVEL_ID, "10"), STX));
+  this->hub_.loop_times(3);
+
+  EXPECT_TRUE(seen.empty());
+  EXPECT_TRUE(this->uart_.tx.empty());
+}
+
 // One retry per task, so a noisy line can't loop: the second bad reply ends the task and the next one goes out.
 TEST_F(SECTouchGetRetryTest, SecondMalformedReplyEndsTheTaskWithoutAThirdSend) {
   this->queue_label_reads({LABEL_1_ID, LABEL_2_ID});
@@ -514,6 +563,20 @@ class SECTouchDropLogTest : public SECTouchGetRetryTest {
   /// Lines that call a task ended as malformed.
   static int task_end_claims() { return LogCapture::instance().count(task_end_name(TaskEnd::TASK_END_MALFORMED)); }
 };
+
+// Only an STX ends a frame whose CRC doesn't match: any other byte may be the frame's own, garbled. The frame stays
+// open, whole, until the watchdog.
+TEST_F(SECTouchDropLogTest, AReplyWhoseEtxArrivesAsAnotherByteAfterABadCrcStaysOpenUntilTheWatchdog) {
+  this->queue_label_reads({LABEL_1_ID});
+  this->send_next_task();
+  const std::vector<uint8_t> reply = with_etx_as(data_frame_with_bad_crc(LABEL_1_ID, "3"), ETX_AS_08);
+
+  EXPECT_TRUE(this->panel_answers(reply).empty());
+  this->hub_.age_task_past_watchdog();
+  this->hub_.loop();
+
+  EXPECT_EQ(LogCapture::instance().count("partial buffer (" + std::to_string(reply.size()) + " bytes"), 1);
+}
 
 TEST_F(SECTouchDropLogTest, ARetriedGetWhoseReplyFailedTheCrcLogsNoEnd) {
   this->queue_label_reads({LABEL_1_ID});

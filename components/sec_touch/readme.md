@@ -1035,6 +1035,22 @@ Buffer: 
 
 ---
 
+:bulb: A reply's `[ETX]` (`0x0A`) can arrive garbled by one flipped bit, such as `0x02` (the `[STX]`) or `0x08`. No more bytes follow.
+
+After the panel's `ACK` of a GET, a byte inside the open frame ends that frame as its garbled `[ETX]` when:
+
+| The byte | The frame before it | Result |
+|---|---|---|
+| `[STX]` | CRC matches | Used and ACKed |
+| `[STX]` | CRC wrong or missing | Handled like a [CRC mismatch](#bulb-optional-crc-optional_crc): `ACK`, then the GET once more |
+| Any other | CRC matches | Used and ACKed |
+| Any other | CRC wrong or missing | Not ended: the byte may be the frame's own, garbled. The watchdog ends the GET |
+
+- A frame ended this way needs its CRC field even with `optional_crc: true`: only the CRC shows that it is whole.
+- The CRC is written without leading zeros, so a CRC field still missing digits never matches.
+
+---
+
 ### SET Request Message
 The structure of the SET Message is as follows  (special chars added manually):
 ```log

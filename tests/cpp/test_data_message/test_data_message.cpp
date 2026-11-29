@@ -6,6 +6,7 @@
 #include "sec_touch/data_message.h"
 
 using esphome::sec_touch::check_data_message;
+using esphome::sec_touch::crc_matches_before_last_byte;
 using esphome::sec_touch::data_message_check_reason;
 using esphome::sec_touch::DataMessageCheck;
 using esphome::sec_touch::find_data_message_tabs;
@@ -93,6 +94,34 @@ TEST(DataMessageCheckReason, NamesEachRejection) {
 TEST(DataMessageCheckReason, IsEmptyForRoutedMessages) {
   EXPECT_STREQ(data_message_check_reason(DataMessageCheck::DATA_ROUTE), "");
   EXPECT_STREQ(data_message_check_reason(DataMessageCheck::DATA_ROUTE_UNCHECKED), "");
+}
+
+namespace {
+
+// [STX]body followed by `last` where the ETX belongs.
+bool crc_matches_before(const std::string &body, char last) {
+  std::string msg = wire_message(body);
+  msg.back() = last;
+  return crc_matches_before_last_byte(msg.data(), static_cast<int>(msg.size()));
+}
+
+constexpr char ETX_AS_08 = 0x08;  // 0x0A with one bit flipped
+
+}  // namespace
+
+TEST(CrcMatchesBeforeLastByte, MatchesWhenTheWholeCrcCameBeforeIt) { EXPECT_TRUE(crc_matches_before(GOOD, ETX_AS_08)); }
+
+TEST(CrcMatchesBeforeLastByte, DoesNotMatchWhileTheLastByteIsTheCrcsLastDigit) {
+  EXPECT_FALSE(crc_matches_before(GOOD.substr(0, GOOD.size() - 1), GOOD.back()));
+}
+
+TEST(CrcMatchesBeforeLastByte, DoesNotMatchAWrongCrc) { EXPECT_FALSE(crc_matches_before(CORRUPTED, ETX_AS_08)); }
+
+TEST(CrcMatchesBeforeLastByte, DoesNotMatchWithoutACrcField) { EXPECT_FALSE(crc_matches_before(NO_CRC, ETX_AS_08)); }
+
+// A TAB flips to 0x08 as well: that byte comes long before the CRC.
+TEST(CrcMatchesBeforeLastByte, DoesNotMatchATabThatArrivedAs08) {
+  EXPECT_FALSE(crc_matches_before("32\t173", ETX_AS_08));
 }
 
 int main(int argc, char **argv) {

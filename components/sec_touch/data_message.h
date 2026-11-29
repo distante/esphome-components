@@ -81,7 +81,8 @@ inline DataMessageTabs find_data_message_tabs(const char *buf, int len) {
 }
 
 /// Decides whether a data message is routed. `buf` holds the whole message, STX at `buf[0]` to ETX at
-/// `buf[len - 1]`. `optional_crc` only matters when the CRC field is missing: a CRC that is there is always checked.
+/// `buf[len - 1]`, which is never read: an STX that stands for the ETX checks the same. `optional_crc` only matters
+/// when the CRC field is missing: a CRC that is there is always checked.
 inline DataMessageCheck check_data_message(const char *buf, int len, const DataMessageTabs &tabs, bool optional_crc) {
   if (tabs.tab1 == -1 || tabs.tab2 == -1) {
     return DataMessageCheck::DATA_MISSING_FIELDS;
@@ -98,6 +99,13 @@ inline DataMessageCheck check_data_message(const char *buf, int len, const DataM
     return DataMessageCheck::DATA_CRC_NOT_A_NUMBER;
   }
   return DataMessageCheck::DATA_ROUTE;
+}
+
+/// Whether `buf[0..len - 1)` is a whole data message with a matching CRC, so `buf[len - 1]` stands where its ETX
+/// belongs. Never true one digit early: the CRC is written without leading zeros, so a field still missing digits
+/// is a smaller number.
+inline bool crc_matches_before_last_byte(const char *buf, int len) {
+  return check_data_message(buf, len, find_data_message_tabs(buf, len), false) == DataMessageCheck::DATA_ROUTE;
 }
 
 /// Why a data message was rejected, for logs. Empty for the two checks that route the message.

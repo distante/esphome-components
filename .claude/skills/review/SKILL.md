@@ -118,7 +118,7 @@ Done when each such value names its range and the type's step at that range, and
 
 Enforces [Error handling](../coding-standards/SKILL.md#c-style) and [Reuse existing definitions](../coding-standards/SKILL.md#reuse-existing-definitions): an entity publishes only a value the protocol defines, read by the one strict parser for it.
 
-1. For each listener the diff adds or changes that publishes a property's value, check that it reads the raw string with the strict parsers of `known_property_meaning.h` and `time_program_codec.h` and their name tables. A decision on the hub's `atoi` int or a hand-written range is a finding. Example: the summer switch took an `atoi` of 0 as on, so `"0B00"` and `"abc"` showed on, and the fan's range check took `"3x"` as level 3 (#162).
+1. For each listener the diff adds or changes that publishes a property's value, check that it reads the raw string with the strict parsers of `known_property_meaning.h` and `time_program_codec.h` and their name tables. A decision on an `atoi` of the raw value or a hand-written range is a finding. Example: the summer switch took an `atoi` of 0 as on, so `"0B00"` and `"abc"` showed on, and the fan's range check took `"3x"` as level 3 (#162).
 2. For each such listener, check that a test feeds it a value its parser rejects.
 
 Done when each publishing listener names its parser, and each `atoi` decision, hand-written range or untested rejection is reported with its `file:line`.

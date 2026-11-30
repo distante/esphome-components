@@ -2,15 +2,11 @@
 
 from pathlib import Path
 
-from esphome import loader
+from esphome.components import sec_touch
+from esphome.components.sec_touch.header_reader import HeaderReader
+from esphome.components.sec_touch.select import MODE_OPTIONS
 
-REPO = Path(__file__).resolve().parents[2]
-SEC_TOUCH = REPO / "components" / "sec_touch"
-# Makes esphome.components.sec_touch resolve to this repo, like external_components does.
-loader.install_meta_finder(REPO / "components")
-
-from esphome.components.sec_touch.header_reader import HeaderReader  # noqa: E402
-from esphome.components.sec_touch.select import MODE_OPTIONS  # noqa: E402
+SEC_TOUCH = Path(sec_touch.__file__).parent
 
 
 def fan_display_string(name: str) -> str:

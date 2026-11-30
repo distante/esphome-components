@@ -23,8 +23,7 @@ class SummerVentilationSwitchTest : public ::testing::Test {
   void panel_answers(const std::string &raw) {
     this->hub_.add_global_setting_tasks_to_queue();
     this->hub_.loop();
-    this->uart_.push_rx(concat(ack_frame(), data_frame(SUMMER_VENTILATION_PROPERTY_ID, raw)));
-    this->hub_.loop_times(3);
+    answer_get_in_flight(this->hub_, this->uart_, SUMMER_VENTILATION_PROPERTY_ID, raw);
   }
 
   FakeUART uart_;

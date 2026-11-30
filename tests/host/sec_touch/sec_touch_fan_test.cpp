@@ -102,8 +102,7 @@ class SecTouchFanValueTest : public SecTouchFanTest {
 
   void panel_answers(int property_id, const std::string &raw) {
     this->send_next_task();
-    this->uart_.push_rx(concat(ack_frame(), data_frame(property_id, raw)));
-    this->hub_.loop_times(3);
+    answer_get_in_flight(this->hub_, this->uart_, property_id, raw);
   }
 
   void panel_answers_level(const std::string &raw) {

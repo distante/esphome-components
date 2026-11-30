@@ -154,6 +154,12 @@ class TestableSECTouch : public SECTouchComponent {
   void age_task_past_watchdog() { this->task_start_time_ = millis() - (TASK_TIMEOUT_MS + 1); }
 };
 
+/// The panel answers the GET in flight: its ACK, then `raw` for `property_id`, and the hub reads both.
+inline void answer_get_in_flight(TestableSECTouch &hub, FakeUART &uart, int property_id, const std::string &raw) {
+  uart.push_rx(concat(ack_frame(), data_frame(property_id, raw)));
+  hub.loop_times(3);
+}
+
 /// `[STX][NAK][ETX]`: the panel refuses a request.
 inline std::vector<uint8_t> nak_frame() { return frame(std::string(1, static_cast<char>(NAK))); }
 

@@ -434,7 +434,7 @@ Two modes are available:
 
 Results are shown on the [sniffer page](#sniffer-page), every captured ID included, registered ones too. Scans are started and stopped there.
 
-> **Note:** The sniffer runs on ESP32 only. It reserves its memory once at boot: about 27 KB of heap, as measured on a real controller. Nothing is allocated per discovered ID, so a scan does not grow it. To compare heap sensors before and after enabling the sniffer, take both readings a few minutes after boot: the minimum free heap drops by 13–16 KB within the first minute whether the sniffer runs or not.
+> **Note:** The sniffer runs on ESP32 only. It reserves its memory once at boot: about 12 KB of heap at the default [`raw_value_pool_bytes`](#example), computed from the block sizes (8 KB of records, the raw value pool, 2 KB of history), plus 6.5 KB of static memory for the component itself ([measured](https://github.com/distante/esphome-components/issues/164#issuecomment-7286250220)). Nothing is allocated per discovered ID, so a scan does not grow it. To compare heap sensors before and after enabling the sniffer, take both readings a few minutes after boot: the minimum free heap drops by 13–16 KB within the first minute whether the sniffer runs or not.
 
 ### Example
 
@@ -444,7 +444,15 @@ web_server_base:   # or web_server:
 sec_touch_sniffer:
 ```
 
-`id` and `sec_touch_id` are optional: the sniffer uses the only `sec_touch` hub. It has no other options.
+`id` and `sec_touch_id` are optional: the sniffer uses the only `sec_touch` hub.
+
+| Option | Default | What it does |
+|---|---|---|
+| `raw_value_pool_bytes` | `2048` | Bytes for every ID's current raw value, packed together. 1 up to 15104 (every ID at its longest value). The default is a few times what a [full scan of a real panel](../../.specs/sniffer.md#memory-caps) needs. |
+
+When a value doesn't fit, the sniffer keeps the ID's previous value, logs a warning, and the page marks the ID with a red `!`. Raise `raw_value_pool_bytes` and reflash. Each byte comes out of the heap the rest of the firmware (the API, Wi-Fi) shares.
+
+> **With `bluetooth_proxy`:** the sniffer and the API share a tight heap. Under many API reconnects in a row, the controller can still run out of memory and restart ([results](https://github.com/distante/esphome-components/issues/164#issuecomment-7288036155)). The sniffer is a development tool: turn it off when you're not mapping IDs, or lower `raw_value_pool_bytes`.
 
 When a scan has queried all its IDs, polling resumes automatically. If a property ID does not respond within 2 seconds the scan retries it once. If it times out again the ID is skipped and a warning is logged.
 

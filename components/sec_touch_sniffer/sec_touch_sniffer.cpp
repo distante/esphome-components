@@ -28,8 +28,8 @@ static uint32_t uptime_s() { return static_cast<uint32_t>(millis_64() / MS_PER_S
 SecTouchSniffer::SecTouchSniffer(SECTouchComponent *parent) : parent_(parent) {}
 
 void SecTouchSniffer::setup() {
-  if (!this->store_.allocate(/*with_history=*/true)) {
-    ESP_LOGE(TAG, "Not enough heap for the property records");
+  if (!this->store_.allocate(this->raw_value_pool_bytes_, /*with_history=*/true)) {
+    ESP_LOGE(TAG, "Could not allocate the property records (raw value pool %zu bytes)", this->raw_value_pool_bytes_);
     this->mark_failed();
     return;
   }
@@ -52,6 +52,7 @@ void SecTouchSniffer::setup() {
 
 void SecTouchSniffer::dump_config() {
   ESP_LOGCONFIG(TAG, "SEC-Touch-Sniffer:");
+  ESP_LOGCONFIG(TAG, "  Raw value pool: %zu bytes", this->store_.raw_pool_bytes());
   ESP_LOGCONFIG(TAG, "  History: %s", this->store_.history().is_allocated() ? "on" : "off");
 }
 
@@ -420,6 +421,15 @@ void SecTouchSniffer::on_message_(int command_id, int property_id, const std::st
   if (result == RecordResult::RECORD_REJECTED) {
     ESP_LOGW(TAG, "property_id %d: raw value of %zu bytes not recorded (cap %zu)", property_id, raw_value.size(),
              RAW_VALUE_CAP);
+    return;
+  }
+  if (result == RecordResult::RECORD_POOL_FULL) {
+    ESP_LOGW(TAG, "property_id %d: raw value of %zu bytes not recorded, %s (%zu bytes); raise raw_value_pool_bytes",
+             property_id, raw_value.size(), RAW_VALUE_POOL_FULL_LOG_TEXT, this->store_.raw_pool_bytes());
+    return;
+  }
+  // Warned when the flag went on: the panel re-sends polled values every few seconds.
+  if (result == RecordResult::RECORD_STILL_POOL_FULL) {
     return;
   }
   if (result == RecordResult::RECORD_UNCHANGED) {

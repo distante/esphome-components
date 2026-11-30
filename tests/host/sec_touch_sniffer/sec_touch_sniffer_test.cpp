@@ -95,8 +95,9 @@ struct SnifferRig {
   TestableSECTouch hub;
   TestableSniffer sniffer{&hub};
 
-  SnifferRig() {
+  explicit SnifferRig(size_t raw_value_pool_bytes = RAW_VALUE_POOL_MAX_BYTES) {
     this->hub.set_uart_parent(&this->uart);
+    this->sniffer.set_raw_value_pool_bytes(raw_value_pool_bytes);
     this->sniffer.setup();
   }
 
@@ -196,6 +197,35 @@ TEST(SecTouchSnifferTest, RecordsARegisteredPropertyTheHubSends) {
   rig.receive(REGISTERED_ID, "3");
 
   EXPECT_EQ(rig.sniffer.store().raw_value(REGISTERED_ID), "3");
+}
+
+TEST(SecTouchSnifferTest, AValueTooBigForTheConfiguredPoolIsFlaggedNotStored) {
+  SnifferRig rig(/*raw_value_pool_bytes=*/1);
+  rig.receive(UNREGISTERED_ID, "1");
+
+  rig.receive(NEXT_UNREGISTERED_ID, "2");
+
+  EXPECT_EQ(rig.sniffer.store().raw_value(UNREGISTERED_ID), "1");
+  EXPECT_FALSE(rig.sniffer.store().has_raw_value(NEXT_UNREGISTERED_ID));
+  EXPECT_TRUE(rig.sniffer.store().is_pool_full(NEXT_UNREGISTERED_ID));
+}
+
+TEST(SecTouchSnifferTest, WarnsOnceEachTimeAValueStopsFittingThePool) {
+  SnifferRig rig(/*raw_value_pool_bytes=*/1);
+  rig.receive(UNREGISTERED_ID, "1");
+  LogCapture::instance().clear();
+
+  for (int i = 0; i < 3; i++) {
+    rig.receive(UNREGISTERED_ID, "12");
+  }
+
+  EXPECT_EQ(LogCapture::instance().count(RAW_VALUE_POOL_FULL_LOG_TEXT), 1);
+  EXPECT_EQ(LogCapture::instance().count(" changed ("), 0);
+
+  rig.receive(UNREGISTERED_ID, "1");
+  rig.receive(UNREGISTERED_ID, "12");
+
+  EXPECT_EQ(LogCapture::instance().count(RAW_VALUE_POOL_FULL_LOG_TEXT), 2);
 }
 
 // Always on: the page is always compiled in, and its records list each property's previous values.

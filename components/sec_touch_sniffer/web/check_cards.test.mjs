@@ -11,10 +11,10 @@ const [LABEL_1, LABEL_2] = CATALOGUE.labelIds;
 const [ENABLED_1, ENABLED_2] = CATALOGUE.timeProgramEnabledIds;
 const [TIME_1_1, TIME_1_2, TIME_2_1, TIME_2_2] = CATALOGUE.timeProgramTimeIds;
 const [LEVEL_1_1, LEVEL_1_2, LEVEL_2_1, LEVEL_2_2] = CATALOGUE.timeProgramLevelIds;
-const NOT_SEEN_AT = (id) => ({ id, raw: null, meaning: null });
+const NOT_SEEN_AT = (id, poolFull = false) => ({ id, raw: null, meaning: null, poolFull });
 
 /** A row as rowsOf() gives it, only the fields the cards read. */
-const row = (id, raw, registered = false) => ({ id, raw, registered });
+const row = (id, raw, registered = false, poolFull = false) => ({ id, raw, registered, poolFull });
 
 const named = (text) => ({ text, unexpected: false });
 
@@ -25,14 +25,14 @@ test("one card per fan, in fan order, with its level and label", () => {
     {
       fan: 1,
       registered: false,
-      level: { id: LEVEL_1, raw: "7", meaning: named("Burst") },
-      label: { id: LABEL_1, raw: "02  ", meaning: named("Küche") },
+      level: { id: LEVEL_1, raw: "7", meaning: named("Burst"), poolFull: false },
+      label: { id: LABEL_1, raw: "02  ", meaning: named("Küche"), poolFull: false },
     },
     {
       fan: 2,
       registered: false,
-      level: { id: LEVEL_2, raw: "0", meaning: named("off") },
-      label: { id: LABEL_2, raw: "1", meaning: named("Bad") },
+      level: { id: LEVEL_2, raw: "0", meaning: named("off"), poolFull: false },
+      label: { id: LABEL_2, raw: "1", meaning: named("Bad"), poolFull: false },
     },
   ]);
 });
@@ -52,35 +52,35 @@ test("each fan card has its pair's time program: the enabled mask and switch tim
 
   assert.deepEqual(cards.fans.map((card) => card.timeProgram), [
     {
-      enabled: { id: ENABLED_1, raw: "03", meaning: named(`1${names.separator}2${names.suffix}`) },
+      enabled: { id: ENABLED_1, raw: "03", meaning: named(`1${names.separator}2${names.suffix}`), poolFull: false },
       switchTimes: [
         {
           switchTime: 1,
-          time: { id: TIME_1_1, raw: "08:30:00", meaning: named("08:30:00") },
-          level: { id: LEVEL_1_1, raw: "3", meaning: named(CATALOGUE.levelNames[3]) },
+          time: { id: TIME_1_1, raw: "08:30:00", meaning: named("08:30:00"), poolFull: false },
+          level: { id: LEVEL_1_1, raw: "3", meaning: named(CATALOGUE.levelNames[3]), poolFull: false },
           enabled: named(SWITCH_TIME_ENABLED),
         },
         {
           switchTime: 2,
-          time: { id: TIME_1_2, raw: "22:00:00  ", meaning: named("22:00:00") },
-          level: { id: LEVEL_1_2, raw: "0", meaning: named(CATALOGUE.levelNames[0]) },
+          time: { id: TIME_1_2, raw: "22:00:00  ", meaning: named("22:00:00"), poolFull: false },
+          level: { id: LEVEL_1_2, raw: "0", meaning: named(CATALOGUE.levelNames[0]), poolFull: false },
           enabled: named(SWITCH_TIME_ENABLED),
         },
       ],
     },
     {
-      enabled: { id: ENABLED_2, raw: "00", meaning: named(names.none) },
+      enabled: { id: ENABLED_2, raw: "00", meaning: named(names.none), poolFull: false },
       switchTimes: [
         {
           switchTime: 1,
-          time: { id: TIME_2_1, raw: "06:00:00", meaning: named("06:00:00") },
+          time: { id: TIME_2_1, raw: "06:00:00", meaning: named("06:00:00"), poolFull: false },
           level: NOT_SEEN_AT(LEVEL_2_1),
           enabled: named(SWITCH_TIME_NOT_ENABLED),
         },
         {
           switchTime: 2,
           time: NOT_SEEN_AT(TIME_2_2),
-          level: { id: LEVEL_2_2, raw: "7", meaning: named(CATALOGUE.levelNames[7]) },
+          level: { id: LEVEL_2_2, raw: "7", meaning: named(CATALOGUE.levelNames[7]), poolFull: false },
           enabled: named(SWITCH_TIME_NOT_ENABLED),
         },
       ],
@@ -129,9 +129,15 @@ test("the global card holds summer ventilation, date and clock, each with meanin
   ]);
 
   assert.deepEqual(cards.global, [
-    { name: "summer ventilation", id: CATALOGUE.summerVentilationId, raw: "0A00", meaning: named("on") },
-    { name: "date", id: CATALOGUE.dateId, raw: "16.11.26 ", meaning: named("16.11.26") },
-    { name: "clock", id: CATALOGUE.clockId, raw: "13:47:00", meaning: named("13:47:00") },
+    {
+      name: "summer ventilation",
+      id: CATALOGUE.summerVentilationId,
+      raw: "0A00",
+      meaning: named("on"),
+      poolFull: false,
+    },
+    { name: "date", id: CATALOGUE.dateId, raw: "16.11.26 ", meaning: named("16.11.26"), poolFull: false },
+    { name: "clock", id: CATALOGUE.clockId, raw: "13:47:00", meaning: named("13:47:00"), poolFull: false },
   ]);
 });
 
@@ -145,9 +151,23 @@ test("a value matching no entry is unexpected", () => {
 test("a known property with no row or no value yet is not seen: no raw, no meaning", () => {
   const cards = checkCards(CATALOGUE, [row(LABEL_1, null)]);
 
-  assert.deepEqual(cards.fans[0].level, { id: LEVEL_1, raw: null, meaning: null });
-  assert.deepEqual(cards.fans[0].label, { id: LABEL_1, raw: null, meaning: null });
-  assert.deepEqual(cards.global[2], { name: "clock", id: CATALOGUE.clockId, raw: null, meaning: null });
+  assert.deepEqual(cards.fans[0].level, NOT_SEEN_AT(LEVEL_1));
+  assert.deepEqual(cards.fans[0].label, NOT_SEEN_AT(LABEL_1));
+  assert.deepEqual(cards.global[2], { name: "clock", ...NOT_SEEN_AT(CATALOGUE.clockId) });
+});
+
+test("a known property whose latest value the device could not store says so on its card", () => {
+  const cards = checkCards(CATALOGUE, [
+    row(LEVEL_1, "7", false, true),
+    row(LABEL_1, "02  "),
+    row(TIME_1_1, null, false, true),
+    row(CATALOGUE.clockId, "13:47:00", false, true),
+  ]);
+
+  assert.equal(cards.fans[0].level.poolFull, true);
+  assert.equal(cards.fans[0].label.poolFull, false);
+  assert.deepEqual(cards.fans[0].timeProgram.switchTimes[0].time, NOT_SEEN_AT(TIME_1_1, true));
+  assert.equal(cards.global[2].poolFull, true);
 });
 
 test("unknown rows are ignored", () => {

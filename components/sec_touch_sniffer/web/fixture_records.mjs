@@ -26,6 +26,7 @@ export function deviceRecord(id, raw, { seenAt = SEEN_AT, ...fields } = {}) {
     status: raw === null ? "nak" : "ok",
     status_at: seenAt,
     reg: false,
+    pool_full: false,
     hist: raw === null ? [] : [[seenAt, raw]],
     ...fields,
   };

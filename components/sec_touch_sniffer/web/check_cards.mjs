@@ -9,12 +9,14 @@ import { knownMeaning, switchTimeEnabled } from "./known_meaning.mjs";
  * @param {object} catalogue the CATALOGUE of catalogue.mjs
  * @param {Map<number, object>} rowsById the rows by ID
  * @param {number} id a known property ID
- * @returns {{id: number, raw: string | null, meaning: {text: string, unexpected: boolean} | null}} the property;
- *   `raw` and `meaning` are null while it has no value (not seen)
+ * @returns {{id: number, raw: string | null, meaning: {text: string, unexpected: boolean} | null, poolFull: boolean}}
+ *   the property; `raw` and `meaning` are null while it has no value (not seen); `poolFull` is the row's
+ *   `poolFull`, true while its latest value did not fit the raw value pool
  */
 function knownProperty(catalogue, rowsById, id) {
-  const raw = rowsById.get(id)?.raw ?? null;
-  return { id, raw, meaning: knownMeaning(catalogue, id, raw) };
+  const row = rowsById.get(id);
+  const raw = row?.raw ?? null;
+  return { id, raw, meaning: knownMeaning(catalogue, id, raw), poolFull: row?.poolFull === true };
 }
 
 /**
@@ -23,7 +25,7 @@ function knownProperty(catalogue, rowsById, id) {
  * @param {number} pair the pair's index, 0 for fan pair 1
  * @returns {{enabled: object, switchTimes: object[]}} the pair's time program: its enabled mask, and per switch time
  *   in order `{switchTime, time, level, enabled}`, `switchTime` counted from 1, `enabled` as switchTimeEnabled()
- *   gives it. Each other property is `{id, raw, meaning}`.
+ *   gives it. Each other property is `{id, raw, meaning, poolFull}`.
  */
 function timeProgram(catalogue, rowsById, pair) {
   const count = catalogue.switchTimeCount;
@@ -43,11 +45,11 @@ function timeProgram(catalogue, rowsById, pair) {
 
 /**
  * @param {object} catalogue the CATALOGUE of catalogue.mjs
- * @param {object[]} rows the rows of rowsOf() (records.mjs); only `id`, `raw` and `registered` are read
+ * @param {object[]} rows the rows of rowsOf() (records.mjs); only `id`, `raw`, `registered` and `poolFull` are read
  * @returns {{fans: object[], global: object[]}} `fans`: per fan in fan order,
  *   `{fan, registered, level, label, timeProgram}`, a fan registered when the hub registered its level or label,
  *   `timeProgram` as timeProgram() gives it; `global`: summer ventilation, date and clock as `{name, ...property}`.
- *   Each property is `{id, raw, meaning}`, see knownProperty().
+ *   Each property is `{id, raw, meaning, poolFull}`, see knownProperty().
  */
 export function checkCards(catalogue, rows) {
   const rowsById = new Map(rows.map((row) => [row.id, row]));

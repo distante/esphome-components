@@ -100,11 +100,13 @@ One **property record** per property ID:
 | query status + `status_at` | `unqueried` / `ok` / `nak` / `timeout` |
 | history | previous raw values with the time each was first seen |
 | registered flag | read from the hub when data is served, **not stored** |
+| `pool_full` | the latest value did not fit the raw value pool, so the raw value is the previous one ([Memory caps](#memory-caps)) |
 
 - **Change:** the raw bytes differ. A different command id alone is not a change.
 - **Query status** is set only by the sniffer's own scan queries, in either goal. Passive messages never touch it. `timeout` means no answer after the retry; `nak` means the panel refused the ID.
 - A **failure** updates status and `status_at` only. The last good value, history and `change_count` stay, and failures never enter the history.
 - A record that only ever failed has no raw value, empty history, and unset `first_seen` / `last_seen` / `last_changed`.
+- A new ID whose only values hit a full raw value pool has no raw value either ([Memory caps](#memory-caps), "Pool full").
 - **Timestamps** are device uptime. No RTC is needed: the page renders wall time as `browser_now - (uptime_now - t)`. The sniffer does not use `time:`.
 - Records carry **no known flag**: the page derives it from the catalogue module.
 
@@ -138,22 +140,29 @@ Decided in [Where does the known-property catalogue live, and how does the page 
 
 Decided in [What are the sniffer's memory caps?](https://github.com/distante/esphome-components/issues/31), sized against [measured heap](https://github.com/distante/esphome-components/issues/30#issuecomment-6911212958) on a real controller (BLE proxy, `web_server`, ESP-IDF 5.5.6): ~57 KB min free, ~31 KB largest free block.
 
-**Budget:** ~27 KB, allocated once in `setup()`. No per-ID allocations and no single block over 16 KB. All caps are named constants in the header, not YAML options.
+**Budget:** ~12 KB of heap, computed from the block sizes below at `DEFAULT_RAW_VALUE_POOL_BYTES` (not measured), allocated once in `setup()`, plus 6.5 KB of static DRAM ([measured](https://github.com/distante/esphome-components/issues/164#issuecomment-7286250220): 6 528 B, of which 6 456 B are the `SecTouchSniffer` object, which ESPHome places in static storage, not on the heap; it holds the static rows below, the store's per-ID history counts (296 B), the scan state, and the message, body, MAC, boot id and locks). No per-ID allocations and no single block over 16 KB. All caps are named constants in the header, not YAML options, except the raw value pool's size: the optional `raw_value_pool_bytes` ([Configuration](#configuration)). The raw values had a fixed 59 B slot per ID (~15 KB) until that left too little heap for the API under reconnect load ([#164](https://github.com/distante/esphome-components/issues/164)).
+
+**Measured with the pool** ([results](https://github.com/distante/esphome-components/issues/164#issuecomment-7288036155)): under that reconnect load, a controller with `bluetooth_proxy` still crashed in 2 of 6 runs; without `bluetooth_proxy`, or without the sniffer, in 0 of 6.
 
 | What | Cap | Cost |
 |---|---|---|
 | Property IDs | 256 slots, indexed by ID 0–255 | — |
-| Record fields | 4 × u32 uptime **seconds**, u32 `change_count`, u32 `seq` (for the page's deltas), cmd, status, raw length, flags (32 B) | 256 × 32 B = 8 KB (one block) |
-| Raw value | 59 B, never truncated | 256 × 59 B ≈ 15 KB (one block) |
+| Record fields | 4 × u32 uptime **seconds**, u32 `change_count`, u32 `seq` (for the page's deltas), cmd, status, raw length, flags, the raw value's offset in the raw value pool (32 B) | 256 × 32 B = 8 KB (one block) |
+| Raw value | 59 B, never truncated; the current values packed end to end in one pool | `raw_value_pool_bytes`: default `DEFAULT_RAW_VALUE_POOL_BYTES` (`components/sec_touch_sniffer/__init__.py`), at most `RAW_VALUE_POOL_MAX_BYTES` (256 × 59 B ≈ 15 KB, every ID at its longest) (one block) |
 | History | 2 KB pool, depth 8 per ID (current value included) | 2 KB |
-| Serving scratch | binary record copy ≤ ~540 B + 256 B JSON chunk | ~800 B, static |
-| Write probe result | ID, value and original (≤ 15 B each), verdict, restore, 32 steps × {kind, outcome, value ≤ 15 B, at} | ~900 B, static |
-| Pending request and running scan | the pending ID set and the running scan's ID set, 256-bit sets (32 B each), plus a value ≤ 15 B | ~80 B, static |
+| Serving scratch | binary record copy (`RecordSnapshot`: fields, raw value, history) + JSON chunk writer (`JSON_CHUNK_BYTES` buffer) | 544 B + 288 B ≈ 830 B, static |
+| Write probe result | ID, value and original, verdict, restore, `PROBE_STEP_CAP` steps × {kind, outcome, value, at} (72 B each); every value is stored up to `RAW_VALUE_CAP`. Two copies: the live result in the running probe, and the copy served to the page | 2 520 B (the probe, with its live result) + 2 440 B (served copy) ≈ 5 KB, static |
+| Pending request and running scan | the pending start (`PendingRun`: a `ScanRun` and a `ProbeValue`), the running scan (`scan_run_`, a `ScanRun`) and the probe GET's answer (`probe_read_`, a `ProbeValue`). A `ScanRun` holds a 256-bit ID set (32 B); a `ProbeValue` holds a value up to `RAW_VALUE_CAP` | 104 B + 36 B + 60 B ≈ 200 B, static |
 
-- **Probe steps:** 32 slots, sized in [How do the decisions become the updated sniffer spec, and how is it sliced?](https://github.com/distante/esphome-components/issues/101). Steps past the 32nd are not recorded. The sequence still runs to its end, and the verdict and restore are worked out as usual.
+- **Probe steps:** `PROBE_STEP_CAP` slots, sized in [How do the decisions become the updated sniffer spec, and how is it sliced?](https://github.com/distante/esphome-components/issues/101). Steps past the last slot are not recorded. The sequence still runs to its end, and the verdict and restore are worked out as usual.
 - **IDs above 255** are dropped, counted (`dropped` in the data JSON) and logged once. A discover range above 255 is a 400 ([contract](#devicepage-contract)).
 - **Timestamps** are stored as u32 uptime seconds (good for 136 years) and sent to the page as ms (`s × 1000`).
-- **Raw cap 59 B** is everything the hub's 64 B frame buffer (`IncomingMessage::buffer`, `FRAME_BUFFER_SIZE`) can deliver: the hub routes a frame with empty command and property IDs and no CRC, so only STX, two TABs and ETX surround the value. The cap is derived from `FRAME_BUFFER_SIZE`, the constant the buffer is declared with, so they can't drift. The longest raw value seen so far is 17 B.
+- **Raw cap 59 B** is everything the hub's 64 B frame buffer (`IncomingMessage::buffer`, `FRAME_BUFFER_SIZE`) can deliver: the hub routes a frame with empty command and property IDs and no CRC, so only STX, two TABs and ETX surround the value. The cap is derived from `FRAME_BUFFER_SIZE`, the constant the buffer is declared with, so they can't drift.
+- **Raw value pool:** each record keeps its value's offset in the pool among its 32 B fields. A value of the same length is overwritten in place; any other leaves a gap that one memmove of ≤ the pool closes, and goes to the end.
+  - A discover-scan export from a real panel (2026-11-29, [measured](https://github.com/distante/esphome-components/issues/164#issuecomment-7286250220)) holds 176 IDs with 598 B of values, the longest 17 B. `DEFAULT_RAW_VALUE_POOL_BYTES` is a few times that.
+  - **Pool full:** a value that does not fit is not stored. The record keeps its previous value, its change count and history; `seq` moves, and the record gets `pool_full` ([contract](#devicepage-contract)) until a value of it is stored, its stored value arrives again, or the records are cleared. The device logs a warning once each time a record's flag goes on.
+    - On a seen record, `cmd` and `last` move too.
+    - A new ID whose value never fit is served like a record that only failed: `raw`, `cmd`, `first`, `last` and `changed` are `null`, and `pool_full` is `true`.
 - **History pool:** one 2 KB array of variable-length entries `{id, len, t, bytes}` (~12 B typical, ~170 entries). It holds **previous values only**; the current value lives in the record and its time is `last_changed`.
   - An ID keeps at most 7 previous values. Inserting another drops that ID's oldest.
   - When the pool is full, drop the oldest entry of the ID with the most entries, so a fast-changing ID (the clock, ID 2) can't push out the history of rare IDs.
@@ -173,6 +182,7 @@ sec_touch_sniffer:
 
 - **Entry point:** a top-level `sec_touch_sniffer:` block, its `CONFIG_SCHEMA` in `components/sec_touch_sniffer/__init__.py`. Single instance (no `MULTI_CONF`): the page has one `/sniffer` URL.
 - **IDs, both optional:** `id` is `cv.GenerateID()`, since nothing references the sniffer. `sec_touch_id` is `cv.GenerateID(CONF_SEC_TOUCH_ID): cv.use_id(SECTouchComponent)`, so the only hub is picked automatically. A bare `sec_touch_sniffer:` is a full config.
+- **One optional key**, `raw_value_pool_bytes`: the raw value pool's size in bytes ([Memory caps](#memory-caps)), default `DEFAULT_RAW_VALUE_POOL_BYTES` (`components/sec_touch_sniffer/__init__.py`), from 1 to `RAW_VALUE_POOL_MAX_BYTES`. Codegen reads the bound from `property_slots.h`. Raising it needs a reflash but no source change.
 - **No other keys.** The goal, the scan and the discover range all live on the page. No `cv.invalid` keys for retired options.
 - **HTTP server required:** final validation fails without `web_server_base` loaded, with "add `web_server_base:` (or `web_server:`)". The page is always compiled in.
 - **ESP32 only**: any other target is a config error.
@@ -221,11 +231,13 @@ Decided in [What should the sniffer HTML page look like and do?](https://github.
 - **One card per fan**: the level meaning in large type, the raw `id = value` under it, then the label meaning and its raw value, then the pair's time-program table ([Time programs](time-programs.md#known-property-catalogue)). A `registered` badge marks fans this YAML uses (`reg`).
 - **One Global card**: summer ventilation, date and clock, each with meaning and raw value.
 - An unexpected value shows in red as `unexpected value x`. A known property with no value yet shows as not seen.
+- A property whose record has `pool_full` gets the red `!` of [Discover](#discover), with the same tooltip.
 
 ### Discover
 
 Today's page minus known properties, plus [experiments](#experiments).
 - **ID map**: a 16×16 grid of IDs 0–255 with **known IDs as blank gaps**; a "show known" checkbox (off by default, [stored per browser](#browser-storage)) shows them greyed with their value, and their meaning in the tooltip, still outside the filters, feed and experiments. Each cell shows its ID and the start of its trimmed raw value, coloured by guessed type or by scan status (user's choice). A cell flashes on change. A ring shows the open experiment's candidate state: **orange** = candidate, **green** = corroborated; the legend shows both. The scan cursor is outlined while a scan runs. A never-seen ID has a white cell with a dashed border, so it does not look like an `unqueried` one. The grid fills the width left of the side column and sizes its rows to the window height, so all 256 cells fit without scrolling.
+- **Pool full**: a cell whose record has `pool_full` shows a red `!` in its corner, a known ID's cell under "show known" too; the drawer (and the `!`'s tooltip) says the latest value was not stored and to raise `raw_value_pool_bytes`.
 - **Drawer** (click a cell): raw value (trimmed, with a marker when it was padded on the wire), type, query status, change count, last change, history (newest first) and a note field.
 - **Change feed**: recent changes across unknown IDs (`time ID old → new`), newest first. Clicking an entry selects its ID.
 - **Per-ID mute**: a drawer button removes the ID from the feed and from experiments (a muted ID is never a candidate); its cell still updates.
@@ -260,6 +272,7 @@ Decided in [What makes an ID a candidate in an experiment, and when is it corrob
 - **Full range** = the discover range at the experiment's **first capture**, stored with it. Changing the from–to input later doesn't change it.
 - A capture is stored when its run completes (`done`) and stores, for each **queried** ID, its query status and raw value. A run that is stopped (by the user or another tab) stores **nothing**. When `boot` changes (a reboot or Clear data), the page **abandons** a capture in flight and stores nothing, even though the device's scan goes on after a clear. Either way the label stays in the input, so pressing Capture again retries it.
 - A start refused with 409 stores nothing; a 200 means the next finished run is this page's own.
+- **Known limitation:** a capture, and so the experiments, read a `pool_full` record's previous raw value, and a `pool_full` new ID as no value. They don't consult `pool_full` ([Memory caps](#memory-caps)).
 - **Labels** are the same label after trimming outer whitespace, ignoring case. The page shows the first spelling used.
 - A **timeline** under the candidate cards lists the captures newest first: label, time, "full" or "N IDs" (a narrowed capture gets a hollow dot), and **delete**. Deleting is also how a mistyped label is fixed: delete it and capture again.
 
@@ -314,8 +327,8 @@ Decided in [What do sniffer exports record with two goals?](https://github.com/d
 **The same in both goals:** a dump of every record in the browser copy, known properties included, **except muted IDs**. The page filters what you see; the export keeps the data. Everything is built by the page from browser storage.
 
 - **"include muted IDs"** checkbox beside the export buttons, **off by default**, applying to the whole export. Off: muted IDs are left out of records (JSON and CSV) and capture entries. On: they are included there, with a `muted` flag per JSON record and a `muted` CSV column. Candidates and disqualified are derived with mutes applied either way, so a muted ID is never in them.
-- **JSON**: the full record per ID (raw value, guessed type, registered flag, **`known`**, **`meaning`**, query status, change count, first seen and last changed as uptime ms and wall time, history with wall times, stale flag, note), plus device uptime, the `scan` object at export time (so `goal`, `from`, `to`, `ids`) and a top-level **`experiments`** array.
-- **CSV**: one row per ID: `id, raw, guessed_type, registered, known, meaning, status, change_count, first_seen, last_changed, note` (plus `muted` when included). A header row plus one row per ID. Goal, range, experiments and write probes are JSON only; probe results reach the CSV through `note`.
+- **JSON**: the full record per ID (raw value, guessed type, registered flag, **`known`**, **`meaning`**, query status, change count, first seen and last changed as uptime ms and wall time, history with wall times, stale flag, `pool_full`, note), plus device uptime, the `scan` object at export time (so `goal`, `from`, `to`, `ids`) and a top-level **`experiments`** array.
+- **CSV**: one row per ID: `id, raw, guessed_type, registered, known, meaning, status, change_count, first_seen, last_changed, pool_full, note` (plus `muted` when included). A header row plus one row per ID. Goal, range, experiments and write probes are JSON only; probe results reach the CSV through `note`.
 - **`known`**: true/false, from the catalogue module.
 - **`meaning`**: the expected meaning when a known property's value matches, `unexpected value x` when it doesn't (the same text as the check cards), and `null` (JSON) / empty (CSV) for unknown properties and for known ones with no value yet. History entries get no meanings.
 
@@ -380,8 +393,8 @@ Decided in [What is the contract between the device and the page?](https://githu
 **Concurrency and RAM.** Handlers run on the httpd task while the main loop writes records.
 - A mutex (ESPHome's `Mutex`, a FreeRTOS mutex on ESP32) guards the record store. The main loop and the httpd task's clear both write the records, so every read or write of them takes it, the main loop's reads included. The scan fields the handler reads (scanning flag, goal, range and position) are separate atomics, so a poll that races a scan step can show them out of step; the next poll corrects it.
 - A mutex guards the `probe` object and the pending request. The handler copies `probe` under it, releases it, then formats the copy. The scan's ID list is read under the same mutex.
-- Per record, the handler copies the record **in binary** (fields, raw value and its history entries, ≤ ~540 B) into static scratch under the lock, releases the lock, then formats JSON into a ~256 B chunk buffer and sends it with `httpd_resp_send_chunk` on the raw request. It sets status, content type and `Access-Control-Allow-Origin` itself and ends with the empty chunk.
-- Peak RAM ~800 B, no heap growth per request, independent of escaping. The query string is parsed in place, not through the server's heap-allocated parameters.
+- Per record, the handler copies the record **in binary** (fields, raw value and its history entries) into static scratch under the lock, releases the lock, then formats JSON into a chunk buffer and sends it with `httpd_resp_send_chunk` on the raw request. It sets status, content type and `Access-Control-Allow-Origin` itself and ends with the empty chunk.
+- Peak RAM is the serving scratch of [Memory caps](#memory-caps), no heap growth per request, independent of escaping. The query string is parsed in place, not through the server's heap-allocated parameters.
 - A response is not an atomic snapshot. A record changed mid-response is caught by the next poll through `seq`.
 
 **JSON shape** (compact keys):
@@ -397,7 +410,7 @@ Decided in [What is the contract between the device and the page?](https://githu
     {"id": 5, "cmd": 32, "raw": "0100",
      "first": 1000, "last": 5000, "changed": 3000,
      "changes": 1, "status": "ok", "status_at": 4000,
-     "reg": false,
+     "reg": false, "pool_full": false,
      "hist": [[3000, "0100"], [1000, "0000"]]}
   ]
 }
@@ -408,6 +421,7 @@ Decided in [What is the contract between the device and the page?](https://githu
 - `status` is `unqueried`, `ok`, `nak` or `timeout`; `status_at` is `null` while `unqueried`.
 - `hist` holds `[first seen, raw value]` pairs, newest first. The newest is the current value (`raw`, time `changed`); the rest come from the history pool.
 - `reg` is read from the hub when served. It feeds only the badge on check's fan cards.
+- `pool_full`: the latest value did not fit the raw value pool, so `raw` is the previous one (or `null` for a new ID). A stored copy without it reads as `false`.
 - `dropped` counts messages for IDs above 255.
 - **`scan` is always present.**
   - `goal`: the running scan's goal, or the last scan's while idle; `"discover"` before any run.
@@ -504,7 +518,7 @@ Ships as **v2.0.0** (major: the sniffer's `text_sensor` platform is gone, and in
 
 **Readme** (sniffer section), rewritten around the goals and the `sec_touch_sniffer:` block:
 - The two goals, the `/sniffer` URL and the `web_server_base` requirement.
-- Memory cost: ~27 KB.
+- Memory cost: the [Memory caps](#memory-caps) budget.
 - Without `web_server: auth:`, the page, scan start/stop and **write probes** are **open on the LAN**: anyone on the network can write values to the panel's unknown properties. The readme advises `web_server: auth:` while the sniffer is enabled; it is not required.
 - During captive-portal AP fallback, the portal claims every GET, so the page may be unreachable.
 - Experiments and write probes, in a short how-to.
@@ -530,20 +544,21 @@ Ships as **v2.0.0** (major: the sniffer's `text_sensor` platform is gone, and in
 
 ## Acceptance criteria
 
-1. In passive mode every data message is recorded, known and registered IDs included; existing controls are unaffected.
+1. In passive mode every data message is recorded, known and registered IDs included, except a value with no room in the raw value pool, which flags the record instead ([Memory caps](#memory-caps), criterion 18); existing controls are unaffected.
 2. A discover start with `from`/`to` stops polling and listener updates and queries that range minus every known ID, from `from`; each queried record gets `ok`, `nak` or `timeout`. Without `from`/`to` or `ids` the range is 1–255.
 3. A check start queries exactly the known IDs (1, 2, 48, 78–83, 101–166, 173–178) in ascending order, registered ones included, and ignores `from`/`to`.
 4. Stopping mid-scan resumes polling immediately; the next start begins at the goal's first ID. A completed scan resumes polling automatically and sets `done`.
 5. A scan, probe or restore start while any of them runs is a 409 that starts nothing; two simultaneous starts never both get 200. A stop while idle, or during a probe or restore, is a 200 no-op. A bad, partial or non-numeric range, one above 255, a malformed, over-cap or over-255 `ids` list, or `ids` together with `from`/`to` is a 400 that starts nothing. `scan` is always present with `goal`, `from`, `to`, `ids`, `next` and `done` as specified.
-6. A raw value change bumps `change_count`, `last_changed` and `seq`, and the previous value enters the history; a repeated identical message only updates `last_seen`.
+6. A raw value change bumps `change_count`, `last_changed` and `seq`, and the previous value enters the history, unless the new value has no room in the raw value pool ([Memory caps](#memory-caps), criterion 18); a repeated identical message only updates `last_seen`, `seq` and the command id, and clears `pool_full`.
 7. An ID above 255 is dropped and counted. A bare `sec_touch_sniffer:` with `web_server_base:` is valid; without an HTTP server, on a non-ESP32 target, or as a second instance it is a config error. Any `text_sensor: - platform: sec_touch_sniffer` entry fails with the migration message.
 8. The catalogue header is the only definition of the known IDs, level names, label names and `0A00`/`0800`; the component builds against it and the page's catalogue module is generated from it at build time.
 9. Check shows one card per fan and a Global card with meaning and raw value; a non-matching value shows as `unexpected value x` in red; registered fans carry the badge.
 10. Discover shows no known ID in the map (unless "show known" is ticked, then greyed and outside the filters), feed, filters or experiments. The mark is gone: no `mark.mjs`, no mark box, no "changed since mark" list, ring or filter, and no `mark`/`mark_raw` in the export.
 11. JSON and CSV exports carry `known` and `meaning` per record and are identical in both goals; the JSON carries `scan.goal`, `scan.ids` and `experiments` with captures, candidates, disqualified and probes as specified. Muted IDs are absent from records and capture entries unless "include muted IDs" is ticked, then present and flagged `muted`; they are never candidates or disqualified. "JSON: only the open experiment" narrows `experiments` only, and names the JSON file after the open experiment ([File names](#export)).
 12. A value with control or non-ASCII bytes round-trips byte-exact through JSON `\u00XX` escaping into the export, in records, capture entries and probe steps.
-13. **Heap check**, on the maintainer's controller in a single boot: record heap free, largest block and min free before and after a discover scan that finds new IDs, a check scan, a narrowed capture and a write probe, with the page open plus a second web client, and through an OTA update. If min free drops under ~20 KB, shrink the history pool first.
+13. **Heap check**, on the maintainer's controller in a single boot: record heap free, largest block and min free before and after a discover scan that finds new IDs, a check scan, a narrowed capture and a write probe, with the page open plus a second web client, and through an OTA update. If min free drops under ~20 KB, lower `raw_value_pool_bytes` first, then shrink the history pool. With `bluetooth_proxy`, reconnect load can still crash the controller ([Memory caps](#memory-caps)).
 14. A discover start with `ids` queries exactly the listed unknown IDs in ascending order, a duplicate once, and reports them in `scan.ids`. A capture is stored only when its run completes, with an entry per queried ID; a stopped run stores nothing, and a capture abandoned on a `boot` change stores nothing. Experiments survive Clear data.
 15. Candidacy follows the walk, round-trip, consistency and corroboration rules and is recomputed from the stored captures, so deleting a capture can bring a disqualified ID back. A muted ID is never a candidate. A capture is full while the experiment has no candidates, when "full rescan" is pressed or with over 100 candidates, and otherwise queries only the current candidates.
 16. A write probe of an unknown ID GETs the original, SETs the value (retrying a timed-out SET once), reads back for up to ~5 s and reports `writable`, `not writable`, `unclear` or `nothing written` with every step in `probe`. It restores unless the last read-back is the original, retries a failed restore once, and reports `restore: failed` with an ERROR log when that fails too. Regular polling is paused for the whole probe and resumes after it. Outside scan mode the hub's unchecked SET queues nothing.
 17. `/sniffer/probe` and `/sniffer/restore` reject with 400 a value over 15 bytes or one that holds NUL, TAB, STX or ETX, and an ID outside 0–255 or known; a blank observed value is accepted. The page offers a write probe only on a corroborated candidate and only with values observed for it in the experiment's captures; the result is appended to the ID's note, and a probe the device no longer reports after a reboot shows as interrupted with a restore button. A 409 shows "busy: <what runs>"; while the device reports a run, the scan button is Stop during a scan or capture and disabled during a probe or restore, and Capture and every Write probe and restore button are disabled.
+18. `raw_value_pool_bytes` is optional, defaults to `DEFAULT_RAW_VALUE_POOL_BYTES` and accepts 1 to `RAW_VALUE_POOL_MAX_BYTES`; any other value is a config error. A value with no room in the pool is not stored: the record keeps its previous value (a new ID has none) and gets `pool_full` until a value of it is stored, its stored value arrives again, or the records are cleared ([Memory caps](#memory-caps)). A `pool_full` record shows the red `!` in Discover (a known ID's cell under "show known" too) and in Check, its drawer and tooltip name `raw_value_pool_bytes`, and both exports carry `pool_full`. The device logs one warning each time the flag goes on, none while it stays on.

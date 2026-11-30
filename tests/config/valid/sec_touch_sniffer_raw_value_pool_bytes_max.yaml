@@ -1,0 +1,37 @@
+# The sniffer with the largest raw value pool, RAW_VALUE_POOL_MAX_BYTES. The wifi credentials are placeholders: the
+# build never connects.
+
+esphome:
+  name: sec-touch-sniffer-pool-max
+
+esp32:
+  board: esp32dev
+
+logger:
+  # Compiles every ESP_LOG* call, so the compile test sees -Wformat warnings.
+  level: VERY_VERBOSE
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_sniffer]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server_base:
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  id: sec_touch_component
+  uart_id: sec_touch_uart
+
+sec_touch_sniffer:
+  raw_value_pool_bytes: 15104

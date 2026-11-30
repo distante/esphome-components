@@ -123,8 +123,8 @@ The sniffer keeps every value byte-exact as the panel sent it, and its page expo
    export.
 4. Press **Export JSON** (`sec_touch_sniffer.json`: the full record per ID with history, wall
    times and notes, plus device uptime and scan state) or **Export CSV**
-   (`sec_touch_sniffer.csv`: one row per ID with `id, raw, guessed_type, registered, status,
-   change_count, first_seen, last_changed, note`).
+   (`sec_touch_sniffer.csv`: one row per ID; its columns are listed in the sniffer spec's
+   [Export](../../.specs/sniffer.md#export) section).
 
 In the JSON, each raw value is a string with one code point per byte, so parsing it gives
 the exact bytes back. Unlike the log capture this report used, nothing is dropped under

@@ -434,7 +434,7 @@ Two modes are available:
 
 Results are shown on the [sniffer page](#sniffer-page), every captured ID included, registered ones too. Scans are started and stopped there.
 
-> **Note:** The sniffer runs on ESP32 only. It reserves its memory once at boot: about 12 KB of heap at the default `raw_value_pool_bytes`, computed from the block sizes (8 KB of records, 2 KB of current values, 2 KB of history), plus about 6.5 KB for the component itself. Nothing is allocated per discovered ID, so a scan does not grow it. To compare heap sensors before and after enabling the sniffer, take both readings a few minutes after boot: the minimum free heap drops by 13–16 KB within the first minute whether the sniffer runs or not.
+> **Note:** The sniffer runs on ESP32 only. It reserves its memory once at boot: about 12 KB of heap at the default [`raw_value_pool_bytes`](#example), computed from the block sizes (8 KB of records, the raw value pool, 2 KB of history), plus 6.5 KB of static memory for the component itself ([measured](https://github.com/distante/esphome-components/issues/164#issuecomment-7286250220)). Nothing is allocated per discovered ID, so a scan does not grow it. To compare heap sensors before and after enabling the sniffer, take both readings a few minutes after boot: the minimum free heap drops by 13–16 KB within the first minute whether the sniffer runs or not.
 
 ### Example
 

@@ -34,7 +34,7 @@ const DATE = FIXTURE_CATALOGUE.dateId;
 /** Unknown ID 9 as the device sends it in /sniffer/data: `\u00XX` per control or non-ASCII byte. */
 const ESCAPED_RECORD_JSON = String.raw`{"id": 9, "cmd": 32, "raw": "\u0001Aé, \"x\"", "first": 2000, "last": 2000,
   "changed": 2000, "changes": 0, "status": "unqueried", "status_at": null, "reg": false,
-  "hist": [[2000, "\u0001Aé, \"x\""]]}`;
+  "pool_full": false, "hist": [[2000, "\u0001Aé, \"x\""]]}`;
 
 /** 5 and 9 are unknown; of the known ones, the level LEVEL matches, OTHER_LEVEL does not, and DATE only ever failed. */
 function copyFromDevice() {

@@ -11,6 +11,7 @@ import { knownMeaning, switchTimeEnabled } from "./known_meaning.mjs";
  * @param {number} id a known property ID
  * @returns {{id: number, raw: string | null, meaning: {text: string, unexpected: boolean} | null, poolFull: boolean}}
  *   the property; `raw` and `meaning` are null while it has no value (not seen); `poolFull` is the row's
+ *   `poolFull`, true while its latest value did not fit the raw value pool
  */
 function knownProperty(catalogue, rowsById, id) {
   const row = rowsById.get(id);

@@ -1,4 +1,4 @@
-# expect-error: must be at most
+# expect-error: must be at most 15104
 
 # raw_value_pool_bytes above every ID at its longest value (RAW_VALUE_POOL_MAX_BYTES), one byte over.
 

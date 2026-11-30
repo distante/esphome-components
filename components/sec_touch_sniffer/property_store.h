@@ -162,6 +162,7 @@ class PropertyStore {
   bool has_raw_value(int id) const { return (this->fields_[id].flags & FLAG_SEEN) != 0; }
   /// False while the query status is `unqueried`.
   bool is_queried(int id) const { return (this->fields_[id].flags & FLAG_QUERIED) != 0; }
+  bool is_pool_full(int id) const { return (this->fields_[id].flags & FLAG_POOL_FULL) != 0; }
   std::string_view raw_value(int id) const {
     const PropertyFields &f = this->fields_[id];
     return std::string_view(this->raw_.get() + f.raw_offset, f.raw_len);
@@ -180,7 +181,7 @@ class PropertyStore {
   /// overwritten in place; any other moves to the end of the pool.
   void store_raw_(int id, std::string_view raw) {
     PropertyFields &f = this->fields_[id];
-    if ((f.flags & FLAG_SEEN) != 0 && f.raw_len == raw.size()) {
+    if (f.raw_len == raw.size()) {
       std::memcpy(this->raw_.get() + f.raw_offset, raw.data(), raw.size());
       return;
     }

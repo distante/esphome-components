@@ -97,6 +97,15 @@ Enforces [Error handling](../coding-standards/SKILL.md#c-style): an entity shows
 
 Done when each derived entity has its publish paths listed, and each path that shows a value the source later replaces is reported with its `file:line`.
 
+## A derived display follows each of its inputs
+
+Enforces [Error handling](../coding-standards/SKILL.md#c-style): an entity shows the value the code computes from its inputs now, never one an input has since replaced.
+
+1. For each display the diff derives from more than its entity's own published state (an entity that updates only on another entity's publish, such as the mode text and mode select on the fan's state callback), list every input the derived value reads.
+2. For each input, check that a change of that input alone, with the others unchanged, reaches the display. Example: the mode text read the pair's level, but only the fan's publish refreshed it, so a pair going from Not Connected to off kept showing "Not Connected": the fan's on, speed and preset didn't change, so it never published (#162).
+
+Done when each derived display has its inputs listed, and each input whose change alone doesn't reach it is reported with its `file:line`.
+
 ## A published number fits its type
 
 Enforces [Error handling](../coding-standards/SKILL.md#c-style): an entity shows the value the code computed.

@@ -284,7 +284,6 @@ TEST(KnownPropertyMeaning, SummerVentilationMatchesTheRawOnAndOffStrings) {
   EXPECT_TRUE(means_name(known_property_meaning(SUMMER_VENTILATION_PROPERTY_ID, " 0A00   "), on_name));
 }
 
-// Numbers such as 0 and 800 are not the raw values.
 TEST(KnownPropertyMeaning, SummerVentilationOtherValuesAreUnexpected) {
   EXPECT_TRUE(is_unexpected(known_property_meaning(SUMMER_VENTILATION_PROPERTY_ID, "0"), "0"));
   EXPECT_TRUE(is_unexpected(known_property_meaning(SUMMER_VENTILATION_PROPERTY_ID, "800"), "800"));

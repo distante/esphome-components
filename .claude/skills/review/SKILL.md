@@ -190,8 +190,18 @@ Enforces the "Facts match their source" bullet of [Docs and PR text](../coding-s
 
 1. Recount every count, total and size the text states (writes per call, entities per pair, IDs per block) from the parts it lists elsewhere. Example: a spec's "2 of 16 writes failed" while its own write order sends 5 times, 5 levels and one mask: 11 SETs.
 2. Look up every config key the text calls optional, recommended or required in its schema: the component's `__init__.py`, or the vendored ESPHome under `esphome/`. Example: "ideally with `relation: child`" while ESPHome 2026.11.0 has `relation` as `cv.Required`.
+3. Open every source the text cites for a fact (an issue, a comment, a capture, a log) and find the fact in it. Example: a spec cited #164 for "176 IDs, 598 B" and a 6.5 KB static figure, while no #164 comment held either number.
 
-Done when each stated number has its recount and each key its schema line, and each mismatch is reported with its `file:line` and the source it contradicts.
+Done when each stated number has its recount, each key its schema line and each cited fact its place in the source, and each mismatch is reported with its `file:line` and the source it contradicts.
+
+## A spec's criteria hold after a behaviour change
+
+Enforces the "Facts match their source" bullet of [Docs and PR text](../coding-standards/SKILL.md#docs-and-pr-text) for the specs in `.specs/`: the code is the source of what a spec's criteria and rules state.
+
+1. For each behaviour the diff changes or adds in a component that a spec in `.specs/` describes, read that spec's acceptance criteria and rules, untouched sections included, and check that each still holds. Example: the sniffer's packed raw values could leave a value unstored, while AC 1 still said "every data message is recorded" and AC 6 said every change enters the history.
+2. Check that each new behaviour (a config key, a flag, a page mark, a log) has a criterion.
+
+Done when each changed behaviour lists the criteria it touches, and each criterion that no longer holds, or new behaviour without one, is reported with its `file:line`.
 
 ## Every doc names an ID's current readers
 

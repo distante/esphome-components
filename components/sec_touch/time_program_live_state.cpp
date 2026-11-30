@@ -74,8 +74,7 @@ void TimeProgramLiveState::on_block_value_(int id, const std::string &raw) {
     return;
   }
   if (!this->model_.take_block_value(*slot, raw)) {
-    ESP_LOGW(TAG, "Fan pair %d property_id %d: unexpected value '%s', keeping the last good one", this->pair_, id,
-             raw.c_str());
+    log_unknown_value(TAG, id, raw);
   }
   this->recompute_();
 }
@@ -85,14 +84,14 @@ void TimeProgramLiveState::on_pair_level_(const std::string &raw) {
     return;
   }
   if (!this->model_.take_pair_level(raw)) {
-    ESP_LOGW(TAG, "Fan pair %d level: unexpected value '%s', keeping the last good one", this->pair_, raw.c_str());
+    log_unknown_value(TAG, FAN_LEVEL_IDS[this->pair_ - 1], raw);
   }
   this->recompute_();
 }
 
 void TimeProgramLiveState::on_clock_(const std::string &raw) {
   if (!this->model_.take_clock(raw, millis())) {
-    ESP_LOGW(TAG, "Panel clock: unexpected value '%s', keeping the last good one", raw.c_str());
+    log_unknown_value(TAG, CLOCK_PROPERTY_ID, raw);
   }
   this->recompute_();
 }

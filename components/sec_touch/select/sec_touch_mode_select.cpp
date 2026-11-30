@@ -32,8 +32,7 @@ void SecTouchModeSelect::sync_from_fan_() {
       this->publish_state(MODE_TEXT_OFF);
       return;
     case ModeText::NOT_CONNECTED:
-      // NOT_CONNECTED_LEVEL is a sentinel, not a mode. Selects can only publish strings
-      // from their option list, so leave the previous value untouched.
+      this->publish_state(MODE_TEXT_NOT_CONNECTED);
       return;
     case ModeText::PRESET:
       break;
@@ -50,6 +49,13 @@ void SecTouchModeSelect::sync_from_fan_() {
 void SecTouchModeSelect::control(const std::string &value) {
   if (this->fan_ == nullptr) {
     ESP_LOGW(TAG, "control(%s) called but no fan resolved", value.c_str());
+    return;
+  }
+
+  // Not Connected is what the panel reports for an empty slot, not a mode to set: the select shows what it showed.
+  if (value == MODE_TEXT_NOT_CONNECTED) {
+    ESP_LOGW(TAG, "%s is not a mode to set for level_id %d", MODE_TEXT_NOT_CONNECTED, this->level_id_);
+    this->sync_from_fan_();
     return;
   }
 

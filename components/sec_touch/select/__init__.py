@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from esphome.components import select
 import esphome.config_validation as cv
 import esphome.codegen as cg
@@ -11,6 +13,7 @@ from .. import (
     FAN_LEVEL_IDS,
     sec_touch_fans,
 )
+from ..header_reader import HeaderReader
 
 DEPENDENCIES = ["sec_touch"]
 
@@ -20,16 +23,27 @@ SecTouchModeSelect = sec_touch_ns.class_(
 
 CONF_MODE_SELECT = "mode_select"
 
-# Order mirrors fan/_fan_mode.cpp FanModeList; "Off" is the additional first option.
-MODE_OPTIONS = [
-    "Off",
-    "Normal",
-    "Burst",
-    "Automatic Humidity",
-    "Automatic CO2",
-    "Automatic Time",
-    "Sleep",
-]
+
+def _mode_options() -> list[str]:
+    """The options, read from the C++ headers: Off, the presets in fan/_fan_mode.cpp FanModeList order, then Not
+    Connected, which only the panel sets."""
+    reader = HeaderReader()
+    reader.read(Path(__file__).parent.parent / "fan_level.h")
+    reader.read(Path(__file__).parent.parent / "fan" / "fan_display.h")
+    names = [
+        "MODE_TEXT_OFF",
+        "NORMAL_PRESET_NAME",
+        "BURST_NAME",
+        "AUTOMATIC_HUMIDITY_NAME",
+        "AUTOMATIC_CO2_NAME",
+        "AUTOMATIC_TIME_NAME",
+        "SLEEP_NAME",
+        "MODE_TEXT_NOT_CONNECTED",
+    ]
+    return [reader.get(reader.strings, name) for name in names]
+
+
+MODE_OPTIONS = _mode_options()
 
 CONFIG_SCHEMA = cv.All(
     cv.COMPONENT_SCHEMA.extend(FAN_PAIR_SCHEMA).extend(

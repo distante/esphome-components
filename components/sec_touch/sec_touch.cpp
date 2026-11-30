@@ -36,6 +36,10 @@ void push_global_setting_once(std::vector<int> &ids, int id) {
 static const char *const TAG = "sec_touch";
 static const char *const TAG_UART = "sec_touch.uart";
 
+void log_unknown_value(const char *tag, int property_id, const std::string &raw) {
+  ESP_LOGW(tag, "property_id %d value '%s': %s", property_id, raw.c_str(), UNKNOWN_VALUE_LOG_SUFFIX);
+}
+
 SECTouchComponent::SECTouchComponent() {}
 
 void SECTouchComponent::setup() {
@@ -224,8 +228,7 @@ esphome::optional<SecTouchFan *> SECTouchComponent::get_fan(int level_id) {
   return esphome::optional<SecTouchFan *>{};
 }
 
-void SECTouchComponent::notify_update_listeners(int command_id, int property_id, int new_value,
-                                                const std::string &raw_value) {
+void SECTouchComponent::notify_update_listeners(int command_id, int property_id, const std::string &raw_value) {
   ESP_LOGV(TAG, "notify_update_listeners command_id=%d property_id=%d", command_id, property_id);
 
   Route route = this->message_router_.dispatch(command_id, property_id, raw_value, this->scan_mode_active_,
@@ -246,13 +249,13 @@ void SECTouchComponent::notify_update_listeners(int command_id, int property_id,
   auto recursives = this->recursive_update_listeners.equal_range(property_id);
   for (auto it = recursives.first; it != recursives.second; ++it) {
     ESP_LOGV(TAG, "recursive_update_listener found for property_id %d", property_id);
-    it->second(property_id, new_value);
+    it->second(property_id, raw_value);
   }
 
   auto manuals = this->manual_update_listeners.equal_range(property_id);
   for (auto it = manuals.first; it != manuals.second; ++it) {
     ESP_LOGD(TAG, "manual_update_listener found for property_id %d", property_id);
-    it->second(property_id, new_value);
+    it->second(property_id, raw_value);
   }
 }
 
@@ -342,22 +345,16 @@ void SECTouchComponent::add_global_setting_tasks_to_queue() {
   }
 }
 
-void SECTouchComponent::register_recursive_update_listener(int property_id, UpdateCallbackListener listener) {
+void SECTouchComponent::register_recursive_update_listener(int property_id, StringUpdateCallbackListener listener) {
   ESP_LOGD(TAG, "register_recursive_update_listener for property_id %d", property_id);
   this->recursive_update_listeners.emplace(property_id, std::move(listener));
   push_once(this->fan_level_property_ids_, property_id);
 }
 
-void SECTouchComponent::register_manual_update_listener(int property_id, UpdateCallbackListener listener) {
+void SECTouchComponent::register_manual_update_listener(int property_id, StringUpdateCallbackListener listener) {
   ESP_LOGD(TAG, "register_manual_update_listener for property_id %d", property_id);
   this->manual_update_listeners.emplace(property_id, std::move(listener));
   push_once(this->fan_label_property_ids_, property_id);
-}
-
-void SECTouchComponent::register_global_setting_recursive_listener(int property_id, UpdateCallbackListener listener) {
-  ESP_LOGD(TAG, "register_global_setting_recursive_listener for property_id %d", property_id);
-  this->recursive_update_listeners.emplace(property_id, std::move(listener));
-  push_global_setting_once(this->global_setting_property_ids_, property_id);
 }
 
 void SECTouchComponent::register_global_setting_string_listener(int property_id,
@@ -718,14 +715,13 @@ where:
   int command_id = atoi(std::string(&buf[1], tabs.tab1 - 1).c_str());
   int property_id = atoi(std::string(&buf[tabs.tab1 + 1], tabs.tab2 - tabs.tab1 - 1).c_str());
   std::string raw_value = this->extract_value_field(buf, len, tabs);
-  int value = atoi(raw_value.c_str());
   int crc = (tabs.tab3 != -1) ? atoi(std::string(&buf[tabs.tab3 + 1], len - tabs.tab3 - 2).c_str()) : -1;
 
-  ESP_LOGD(TAG, "  [process_data] command_id: %d, property_id: %d, value: %d (raw '%s'), crc: %d", command_id,
-           property_id, value, raw_value.c_str(), crc);
+  ESP_LOGD(TAG, "  [process_data] command_id: %d, property_id: %d, value: '%s', crc: %d", command_id, property_id,
+           raw_value.c_str(), crc);
 
   // Notify listeners
-  this->notify_update_listeners(command_id, property_id, value, raw_value);
+  this->notify_update_listeners(command_id, property_id, raw_value);
 
   this->cleanup_after_task_complete(TaskEnd::TASK_END_ANSWERED);
   this->send_ack_message();  // Send ACK back

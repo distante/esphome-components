@@ -393,6 +393,21 @@ fan:
     follow_time_program: false   # optional, default true
 ```
 
+## Unknown values
+
+Each entity reads the value exactly as the panel sent it. A value it doesn't know (`abc`, `3x`, `0B00`, a level outside the table, a clock with trailing characters) changes nothing: the entity keeps its last good state and logs a warning that names the property ID and the value. Before its first good value, the entity has no state.
+
+| Entity | Known values |
+|---|---|
+| Fan, mode text, mode select | a [level](#fan-pair-level-special-values) 0–11 or 255 |
+| Fan label | a number in the label table (`NAME_MAPPING` in `protocol_ids.h`) |
+| Summer ventilation switch | `0A00` (on) and `0800` (off) |
+| Clock drift sensor | date exactly `DD.MM.YY`, clock exactly `HH:MM:SS` |
+| Time program: time, level, enabled | the [meaning rules](../../.specs/time-programs.md#known-property-catalogue) |
+| Time program live state | its inputs, by the same rules ([cases](../../.specs/time-programs.md#live-state)) |
+
+A pair at level 255 has no fan: the fan shows off, the mode text and the mode select show `Not Connected`. Picking `Not Connected` in the mode select writes nothing.
+
 ## Logging
 
 Each component uses a distinct log tag. You can suppress noisy tags without hiding everything by adding a `logger` block to your YAML:

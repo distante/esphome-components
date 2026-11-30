@@ -155,8 +155,6 @@ class TimeProgramTime : public datetime::TimeEntity {
   TimeProgramTime(TimeProgram *program, int switch_time);
   /// Publishes a time read from the panel.
   void publish_time(uint8_t hour, uint8_t minute, uint8_t second);
-  /// Leaves the entity with no state, as after an unexpected value.
-  void clear_state();
 
  protected:
   void control(const datetime::TimeCall &call) override;
@@ -168,7 +166,6 @@ class TimeProgramTime : public datetime::TimeEntity {
 class TimeProgramLevelSelect : public select::Select {
  public:
   TimeProgramLevelSelect(TimeProgram *program, int switch_time);
-  void clear_state();
 
  protected:
   void control(size_t index) override;

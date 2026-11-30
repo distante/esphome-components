@@ -191,7 +191,7 @@ TEST(SecTouchSnifferTest, RecordsAPropertyTheHubSends) {
 
 TEST(SecTouchSnifferTest, RecordsARegisteredPropertyTheHubSends) {
   SnifferRig rig;
-  rig.hub.register_manual_update_listener(REGISTERED_ID, [](int, int) {});
+  rig.hub.register_manual_update_listener(REGISTERED_ID, [](int, const std::string &) {});
   ASSERT_TRUE(rig.hub.is_property_registered(REGISTERED_ID));
 
   rig.receive(REGISTERED_ID, "3");
@@ -347,7 +347,7 @@ TEST(SecTouchSnifferTest, AWriteEndingDuringTheRetryWaitQueuesNoExtraScanQuery) 
 TEST(SecTouchSnifferTest, ACheckScanQueriesExactlyTheKnownIdsInAscendingOrder) {
   SnifferRig rig;
   // Registered IDs are known, so check queries them too.
-  rig.hub.register_manual_update_listener(REGISTERED_ID, [](int, int) {});
+  rig.hub.register_manual_update_listener(REGISTERED_ID, [](int, const std::string &) {});
   rig.start_scan(CHECK_RUN);
 
   rig.answer_every_scan_query();

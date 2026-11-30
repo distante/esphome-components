@@ -20,6 +20,12 @@ namespace sec_touch {
 class SecTouchFan;
 class TimeProgram;
 
+/// Ends the warning log_unknown_value() writes.
+constexpr const char *UNKNOWN_VALUE_LOG_SUFFIX = "unknown value, keeping the last good state";
+/// Warns, under `tag`, that `raw`, the value of `property_id`, is none the entity knows: it publishes nothing and keeps
+/// its last good state.
+void log_unknown_value(const char *tag, int property_id, const std::string &raw);
+
 class SECTouchComponent : public PollingComponent, public uart::UARTDevice {
  public:
   SECTouchComponent();
@@ -33,7 +39,7 @@ class SECTouchComponent : public PollingComponent, public uart::UARTDevice {
   /**
    * Use this for things that need to be updated on each loop
    */
-  void register_recursive_update_listener(int property_id, UpdateCallbackListener listener);
+  void register_recursive_update_listener(int property_id, StringUpdateCallbackListener listener);
 
   /**
    * Use this for things that need to be updated when manually requested
@@ -41,19 +47,13 @@ class SECTouchComponent : public PollingComponent, public uart::UARTDevice {
    *
    * It is call one time on setup and then it is up to the user to call it
    */
-  void register_manual_update_listener(int property_id, UpdateCallbackListener listener);
+  void register_manual_update_listener(int property_id, StringUpdateCallbackListener listener);
 
   /**
    * Use this for global controller settings (not per-fan) that should be polled
    * at the configured `global_settings_update_interval` cadence — independent
    * from the fan-level recursive polling. The poll asks the panel date (ID 1) right
    * before the panel clock (ID 2), whatever the registration order.
-   */
-  void register_global_setting_recursive_listener(int property_id, UpdateCallbackListener listener);
-
-  /**
-   * Same polling cadence as `register_global_setting_recursive_listener`, but the
-   * listener gets the raw value string instead of its atoi result.
    */
   void register_global_setting_string_listener(int property_id, StringUpdateCallbackListener listener);
 
@@ -137,10 +137,10 @@ class SECTouchComponent : public PollingComponent, public uart::UARTDevice {
   std::unique_ptr<BaseTask> in_flight_task_;
 
   // Several listeners may share one property ID; each poll list holds an ID once.
-  std::multimap<int, UpdateCallbackListener> recursive_update_listeners;
+  std::multimap<int, StringUpdateCallbackListener> recursive_update_listeners;
   std::vector<int> fan_level_property_ids_;
 
-  std::multimap<int, UpdateCallbackListener> manual_update_listeners;
+  std::multimap<int, StringUpdateCallbackListener> manual_update_listeners;
   std::vector<int> fan_label_property_ids_;
 
   std::vector<int> global_setting_property_ids_;
@@ -163,7 +163,7 @@ class SECTouchComponent : public PollingComponent, public uart::UARTDevice {
   /// Per fan pair, by pair - 1: its time program, or nullptr when it isn't listed.
   std::array<TimeProgram *, TIME_PROGRAM_PAIR_COUNT> time_programs_{};
 
-  void notify_update_listeners(int command_id, int property_id, int new_value, const std::string &raw_value);
+  void notify_update_listeners(int command_id, int property_id, const std::string &raw_value);
   TaskType current_running_task_type = TaskType::NONE;
 
   void process_task_queue();

@@ -73,8 +73,8 @@ class SECTouchGetRetryTest : public SECTouchHubTest {
   /// Queues a label GET for each of `ids`. Each label's listener records "<property_id>=<value>" in labels_.
   void queue_label_reads(const std::vector<int> &ids) {
     for (int id : ids) {
-      this->hub_.register_manual_update_listener(id, [this](int property_id, int value) {
-        this->labels_.push_back(std::to_string(property_id) + "=" + std::to_string(value));
+      this->hub_.register_manual_update_listener(id, [this](int property_id, const std::string &value) {
+        this->labels_.push_back(std::to_string(property_id) + "=" + value);
       });
     }
     this->hub_.add_manual_tasks_to_queue();
@@ -439,7 +439,7 @@ class SECTouchClockGetTest : public SECTouchGetRetryTest {
     SECTouchGetRetryTest::SetUp();
     this->hub_.register_global_setting_string_listener(
         CLOCK_PROPERTY_ID, [this](int, const std::string &raw) { this->clock_.push_back(raw); });
-    this->hub_.register_global_setting_recursive_listener(SUMMER_VENTILATION_PROPERTY_ID, [](int, int) {});
+    this->hub_.register_global_setting_string_listener(SUMMER_VENTILATION_PROPERTY_ID, [](int, const std::string &) {});
     this->hub_.add_global_setting_tasks_to_queue();
     this->send_next_task();
     ASSERT_EQ(this->uart_.tx, get_frame(CLOCK_PROPERTY_ID));
@@ -681,7 +681,7 @@ TEST_F(SECTouchGetRetryTest, TwoListenersOnOneIdBothGetItsValueFromOneGet) {
 // entity registered the clock, and a setting after it, before anything registered the date.
 TEST_F(SECTouchGetRetryTest, TheDateIsPolledRightBeforeTheClockWhateverTheRegistrationOrder) {
   this->hub_.register_global_setting_string_listener(CLOCK_PROPERTY_ID, [](int, const std::string &) {});
-  this->hub_.register_global_setting_recursive_listener(SUMMER_VENTILATION_PROPERTY_ID, [](int, int) {});
+  this->hub_.register_global_setting_string_listener(SUMMER_VENTILATION_PROPERTY_ID, [](int, const std::string &) {});
   this->hub_.register_global_setting_string_listener(DATE_PROPERTY_ID, [](int, const std::string &) {});
   this->hub_.add_global_setting_tasks_to_queue();
   this->send_next_task();

@@ -63,9 +63,10 @@ void SecTouchModeSelect::control(const std::string &value) {
     return;
   }
 
-  // The slot has no fan: a mode written there would do nothing.
+  // The pair has no fan, so no mode applies.
   if (this->fan_->mode_text() == ModeText::NOT_CONNECTED) {
-    ESP_LOGW(TAG, "level_id %d is %s: %s not written", this->level_id_, MODE_TEXT_NOT_CONNECTED, value.c_str());
+    ESP_LOGW(TAG, "level_id %d is %s: mode %s %s", this->level_id_, MODE_TEXT_NOT_CONNECTED, value.c_str(),
+             MODE_NOT_WRITTEN_LOG_SUFFIX);
     return;
   }
 

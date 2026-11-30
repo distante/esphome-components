@@ -407,11 +407,13 @@ TEST_F(TimeProgramTest, AnUnexpectedFreshMaskWritesNothing) {
 TEST_F(TimeProgramTest, AnUnexpectedLevelKeepsTheLastGoodLevel) {
   this->panel_replies(data_frame(LEVEL_ID, "2"));
   ASSERT_EQ(this->level_.active_index(), 2u);
+  LogCapture::instance().clear();
 
   EXPECT_EQ(this->panel_replies(data_frame(LEVEL_ID, std::to_string(AUTOMATIC_TIME_LEVEL))), ack_frame());
 
   ASSERT_TRUE(this->level_.has_state());
   EXPECT_EQ(this->level_.active_index(), 2u);
+  EXPECT_EQ(LogCapture::instance().count(UNKNOWN_VALUE_LOG_SUFFIX), 1);
   EXPECT_TRUE(this->send_next_task().empty());
 }
 
@@ -423,12 +425,14 @@ TEST_F(TimeProgramTest, AnUnexpectedLevelBeforeAGoodOneLeavesTheSelectWithoutSta
 
 TEST_F(TimeProgramTest, AnUnexpectedTimeKeepsTheLastGoodTime) {
   this->panel_replies(data_frame(TIME_ID, "08:30:00"));
+  LogCapture::instance().clear();
 
   this->panel_replies(data_frame(TIME_ID, "24:00:00"));
 
   ASSERT_TRUE(this->time_.has_state());
   EXPECT_EQ(this->time_.hour, 8);
   EXPECT_EQ(this->time_.minute, 30);
+  EXPECT_EQ(LogCapture::instance().count(UNKNOWN_VALUE_LOG_SUFFIX), 1);
 }
 
 TEST_F(TimeProgramTest, AnUnexpectedTimeBeforeAGoodOneLeavesTheTimeWithoutState) {

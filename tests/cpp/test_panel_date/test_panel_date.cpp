@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "sec_touch/entity_value.h"
+#include "sec_touch/panel_date.h"
 
 using esphome::sec_touch::parse_panel_date;
 

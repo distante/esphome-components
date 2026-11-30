@@ -8,7 +8,7 @@
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/time/real_time_clock.h"
 #include "esphome/core/component.h"
-#include "../entity_value.h"
+#include "../panel_date.h"
 #include "../sec_touch.h"
 
 namespace esphome {

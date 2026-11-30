@@ -9,6 +9,9 @@ namespace sec_touch {
 
 class SecTouchFan;
 
+/// Ends the warning for a mode picked while the pair is Not Connected.
+constexpr const char *MODE_NOT_WRITTEN_LOG_SUFFIX = "not written, the pair has no fan";
+
 class SecTouchModeSelect : public Component, public select::Select {
   static const char *const TAG;
 

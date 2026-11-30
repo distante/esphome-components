@@ -80,11 +80,12 @@ void TimeProgramLiveState::on_block_value_(int id, const std::string &raw) {
 }
 
 void TimeProgramLiveState::on_pair_level_(const std::string &raw) {
-  if (this->is_stale_echo_(FAN_LEVEL_IDS[this->pair_ - 1])) {
+  const int level_id = FAN_LEVEL_IDS[this->pair_ - 1];
+  if (this->is_stale_echo_(level_id)) {
     return;
   }
   if (!this->model_.take_pair_level(raw)) {
-    log_unknown_value(TAG, FAN_LEVEL_IDS[this->pair_ - 1], raw);
+    log_unknown_value(TAG, level_id, raw);
   }
   this->recompute_();
 }

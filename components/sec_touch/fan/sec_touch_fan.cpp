@@ -16,6 +16,7 @@ SecTouchFan::SecTouchFan(SECTouchComponent *parent, int level_id, int label_id)
     : level_id(level_id), label_id(label_id), parent(parent) {
   this->add_on_state_callback([this]() {
     this->shown_once_ = true;
+    this->published_mode_text_ = this->mode_text();
     this->update_label_mode();
   });
 
@@ -110,8 +111,9 @@ void SecTouchFan::show_device_level_() {
   const bool needs_status_publish = shown.on != this->state || shown.speed != this->speed;
   this->state = shown.on;
   this->speed = shown.speed;
+  const bool needs_mode_publish = this->mode_text() != this->published_mode_text_;
 
-  if (!needs_status_publish && !needs_preset_publish) {
+  if (!needs_status_publish && !needs_preset_publish && !needs_mode_publish) {
     auto log_p = this->get_preset_mode();
     ESP_LOGV(TAG, "No update needed for fan with property_id %d level=%d (state %d) (speed %d)(preset %s)",
              this->level_id, level, this->state, this->speed, log_p.empty() ? "Unknown" : log_p.c_str());

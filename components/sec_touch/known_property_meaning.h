@@ -313,13 +313,14 @@ constexpr int MAX_SECOND = SECONDS_PER_MINUTE - 1;
 /// `HH:MM:SS`
 constexpr std::size_t SWITCH_TIME_TIME_LENGTH = TWO_DIGIT_FIELDS_LENGTH;
 
-/// Whether `trimmed` is exactly `HH:MM:SS`, HH 00-MAX_HOUR, MM 00-MAX_MINUTE and SS 00-MAX_SECOND.
-constexpr bool is_switch_time_time(std::string_view trimmed) {
+/// `trimmed` read as exactly `HH:MM:SS`, HH 00-MAX_HOUR, MM 00-MAX_MINUTE and SS 00-MAX_SECOND, or nullopt when it
+/// is not.
+constexpr std::optional<TwoDigitFields> switch_time_fields(std::string_view trimmed) {
   const std::optional<TwoDigitFields> time = two_digit_fields(trimmed, ':');
-  if (!time.has_value()) {
-    return false;
+  if (!time.has_value() || time->first > MAX_HOUR || time->second > MAX_MINUTE || time->third > MAX_SECOND) {
+    return std::nullopt;
   }
-  return time->first <= MAX_HOUR && time->second <= MAX_MINUTE && time->third <= MAX_SECOND;
+  return time;
 }
 
 }  // namespace known_property_detail
@@ -383,7 +384,7 @@ inline std::optional<KnownMeaning> known_property_meaning(int id, std::string_vi
     return known_property_detail::enabled_mask_meaning(trimmed);
   }
   if (contains(TIME_PROGRAM_TIME_IDS, id)) {
-    if (!known_property_detail::is_switch_time_time(trimmed)) {
+    if (!known_property_detail::switch_time_fields(trimmed).has_value()) {
       return KnownMeaning{MeaningKind::UNEXPECTED, trimmed};
     }
     return KnownMeaning{MeaningKind::AS_SENT, trimmed};

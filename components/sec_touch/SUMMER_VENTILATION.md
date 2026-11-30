@@ -20,9 +20,9 @@ The controller sends and expects the value as a raw string:
 Consistent across all four captures. No other property changed reliably between states.
 
 > **Important:** listeners get the raw string, and the switch reads it strictly: only
-> `0A00`/`0800` change its state ([Unknown values](readme.md#unknown-values)). A SET
-> **must** send the full `0A00`/`0800` string: a number such as `0`/`800` is silently
-> ignored by the device.
+> the two values above change its state ([Unknown values](readme.md#unknown-values)). A SET
+> **must** send one of the two values above as the full string: a number such as `0`/`800`
+> is silently ignored by the device.
 
 ---
 

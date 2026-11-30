@@ -395,7 +395,7 @@ fan:
 
 ## Unknown values
 
-Each entity reads the value exactly as the panel sent it. A value it doesn't know (`abc`, `3x`, `0B00`, a level outside the table, a clock with trailing characters) changes nothing: the entity keeps its last good state and logs a warning that names the property ID and the value. Before its first good value, the entity stays in its initial state: the mode text and the mode select follow the fan, which starts off.
+Each entity reads the value exactly as the panel sent it. A value it doesn't know (`abc`, `3x`, `0B00`, a level outside the table, a clock with trailing characters) changes nothing: the entity keeps its last good state and logs a warning that names the property ID and the value. Before its first good value, the entity stays in its initial state. The fan publishes nothing until its first good level, so the mode text has no state; the mode select shows `Off` from setup.
 
 | Entity | Known values |
 |---|---|
@@ -406,7 +406,7 @@ Each entity reads the value exactly as the panel sent it. A value it doesn't kno
 | Time program: time, level, enabled | the [meaning rules](../../.specs/time-programs.md#known-property-catalogue) |
 | Time program live state | its inputs, by the same rules ([cases](../../.specs/time-programs.md#live-state)) |
 
-A pair at level 255 has no fan:
+A [Not Connected](#fan-pair-level-special-values) pair has no fan:
 
 | Entity | Shows | A command |
 |---|---|---|

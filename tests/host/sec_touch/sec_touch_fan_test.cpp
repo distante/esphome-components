@@ -162,6 +162,7 @@ TEST_F(SecTouchFanValueTest, ANotConnectedPairShowsNotConnectedWithTheFanOff) {
 TEST_F(SecTouchFanValueTest, WhileNotConnectedTheModeSelectWritesNothing) {
   this->panel_answers_level(std::to_string(NOT_CONNECTED_LEVEL));
   this->uart_.tx.clear();
+  LogCapture::instance().clear();
 
   this->mode_select_.make_call().set_option(NORMAL_PRESET_NAME).perform();
   this->send_next_task();
@@ -169,6 +170,7 @@ TEST_F(SecTouchFanValueTest, WhileNotConnectedTheModeSelectWritesNothing) {
   EXPECT_TRUE(this->uart_.tx.empty());
   EXPECT_FALSE(this->fan_.state);
   EXPECT_FALSE(this->mode_select_.has_state());
+  EXPECT_EQ(LogCapture::instance().count(MODE_NOT_WRITTEN_LOG_SUFFIX), 1);
 }
 
 TEST_F(SecTouchFanValueTest, TheModeSelectShowsAgainOnceThePairHasAFan) {
@@ -177,6 +179,27 @@ TEST_F(SecTouchFanValueTest, TheModeSelectShowsAgainOnceThePairHasAFan) {
   this->panel_answers_level(std::to_string(GOOD_LEVEL));
 
   this->expect_on_at_the_good_level();
+}
+
+TEST_F(SecTouchFanValueTest, ANotConnectedPairThatTurnsOffShowsOff) {
+  this->panel_answers_level(std::to_string(NOT_CONNECTED_LEVEL));
+
+  this->panel_answers_level(std::to_string(OFF_LEVEL));
+
+  EXPECT_FALSE(this->fan_.state);
+  EXPECT_EQ(this->mode_text_.get_state(), MODE_TEXT_OFF);
+  EXPECT_EQ(std::string(this->mode_select_.current_option()), MODE_TEXT_OFF);
+}
+
+TEST_F(SecTouchFanValueTest, AnOffPairThatWasNotConnectedShowsOffAgain) {
+  this->panel_answers_level(std::to_string(OFF_LEVEL));
+  this->panel_answers_level(std::to_string(NOT_CONNECTED_LEVEL));
+
+  this->panel_answers_level(std::to_string(OFF_LEVEL));
+
+  EXPECT_FALSE(this->fan_.state);
+  EXPECT_EQ(this->mode_text_.get_state(), MODE_TEXT_OFF);
+  EXPECT_EQ(std::string(this->mode_select_.current_option()), MODE_TEXT_OFF);
 }
 
 TEST_P(SecTouchFanUnknownLabelTest, KeepsTheLastGoodLabelAndWarns) {

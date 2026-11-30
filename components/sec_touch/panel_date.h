@@ -1,7 +1,7 @@
 #pragma once
 
-// Plain C++, no ESPHome includes: how an entity reads a raw value that has no meaning rule of its own in
-// known_property_meaning.h. Built on the host by tests/cpp/test_entity_value.
+// Plain C++, no ESPHome includes: how the clock drift sensor reads the panel date, which has no meaning rule of its
+// own in known_property_meaning.h. Built on the host by tests/cpp/test_panel_date.
 
 #include <cstdint>
 #include <optional>

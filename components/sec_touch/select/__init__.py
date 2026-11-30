@@ -25,8 +25,7 @@ CONF_MODE_SELECT = "mode_select"
 
 
 def _mode_options() -> list[str]:
-    """The options, read from the C++ headers: Off, the presets in fan/_fan_mode.cpp FanModeList order, then Not
-    Connected, which only the panel sets."""
+    """The options, read from the C++ headers: Off, then the presets in fan/_fan_mode.cpp FanModeList order."""
     reader = HeaderReader()
     reader.read(Path(__file__).parent.parent / "fan_level.h")
     reader.read(Path(__file__).parent.parent / "fan" / "fan_display.h")
@@ -38,7 +37,6 @@ def _mode_options() -> list[str]:
         "AUTOMATIC_CO2_NAME",
         "AUTOMATIC_TIME_NAME",
         "SLEEP_NAME",
-        "MODE_TEXT_NOT_CONNECTED",
     ]
     return [reader.get(reader.strings, name) for name in names]
 

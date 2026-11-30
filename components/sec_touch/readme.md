@@ -406,7 +406,13 @@ Each entity reads the value exactly as the panel sent it. A value it doesn't kno
 | Time program: time, level, enabled | the [meaning rules](../../.specs/time-programs.md#known-property-catalogue) |
 | Time program live state | its inputs, by the same rules ([cases](../../.specs/time-programs.md#live-state)) |
 
-A pair at level 255 has no fan: the fan shows off, the mode text and the mode select show `Not Connected`. Picking `Not Connected` in the mode select writes nothing.
+A pair at level 255 has no fan:
+
+| Entity | Shows | A command |
+|---|---|---|
+| Fan | off | goes to the panel as usual |
+| Mode text | `Not Connected` | — |
+| Mode select | no option (HA: unknown) | writes nothing, logs a warning |
 
 ## Logging
 

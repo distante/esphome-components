@@ -24,6 +24,8 @@ class SecTouchModeSelect : public Component, public select::Select {
  protected:
   void control(const std::string &value) override;
   void sync_from_fan_();
+  /// Shows no option: while the pair is Not Connected no mode applies.
+  void clear_state_();
 
   SECTouchComponent *parent_;
   int level_id_;

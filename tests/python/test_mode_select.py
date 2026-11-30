@@ -19,9 +19,12 @@ def fan_display_string(name: str) -> str:
     return reader.get(reader.strings, name)
 
 
-def test_the_options_hold_the_off_and_not_connected_mode_texts() -> None:
+def test_the_options_hold_the_off_mode_text() -> None:
     assert fan_display_string("MODE_TEXT_OFF") in MODE_OPTIONS
-    assert fan_display_string("MODE_TEXT_NOT_CONNECTED") in MODE_OPTIONS
+
+
+def test_not_connected_is_no_option() -> None:
+    assert fan_display_string("MODE_TEXT_NOT_CONNECTED") not in MODE_OPTIONS
 
 
 def test_no_option_is_listed_twice() -> None:

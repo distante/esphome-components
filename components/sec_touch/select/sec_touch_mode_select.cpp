@@ -1,5 +1,6 @@
 #include "sec_touch_mode_select.h"
 #include "../fan/sec_touch_fan.h"
+#include "esphome/core/controller_registry.h"
 #include "esphome/core/log.h"
 
 namespace esphome {
@@ -32,7 +33,7 @@ void SecTouchModeSelect::sync_from_fan_() {
       this->publish_state(MODE_TEXT_OFF);
       return;
     case ModeText::NOT_CONNECTED:
-      this->publish_state(MODE_TEXT_NOT_CONNECTED);
+      this->clear_state_();
       return;
     case ModeText::PRESET:
       break;
@@ -46,16 +47,25 @@ void SecTouchModeSelect::sync_from_fan_() {
   this->publish_state(preset);
 }
 
+void SecTouchModeSelect::clear_state_() {
+  if (!this->has_state()) {
+    return;
+  }
+  this->set_has_state(false);
+#if defined(USE_CONTROLLER_REGISTRY)
+  ControllerRegistry::notify_select_update(this);
+#endif
+}
+
 void SecTouchModeSelect::control(const std::string &value) {
   if (this->fan_ == nullptr) {
     ESP_LOGW(TAG, "control(%s) called but no fan resolved", value.c_str());
     return;
   }
 
-  // Not Connected is what the panel reports for an empty slot, not a mode to set: the select shows what it showed.
-  if (value == MODE_TEXT_NOT_CONNECTED) {
-    ESP_LOGW(TAG, "%s is not a mode to set for level_id %d", MODE_TEXT_NOT_CONNECTED, this->level_id_);
-    this->sync_from_fan_();
+  // The slot has no fan: a mode written there would do nothing.
+  if (this->fan_->mode_text() == ModeText::NOT_CONNECTED) {
+    ESP_LOGW(TAG, "level_id %d is %s: %s not written", this->level_id_, MODE_TEXT_NOT_CONNECTED, value.c_str());
     return;
   }
 

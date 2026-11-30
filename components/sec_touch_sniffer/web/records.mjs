@@ -154,7 +154,7 @@ const isReadableRecord = (record, key) =>
   STATUSES.includes(record.status) &&
   typeof record.changes === "number" &&
   typeof record.reg === "boolean" &&
-  // Absent in a copy stored before the device sent it.
+  // A stored copy may lack it.
   (record.pool_full === undefined || typeof record.pool_full === "boolean") &&
   Array.isArray(record.hist) &&
   record.hist.every(isHistoryEntry);

@@ -263,6 +263,7 @@ TEST(PropertyStore, ANewValueThatDoesNotFitThePoolIsFlaggedNotStored) {
   EXPECT_EQ(store.fields(OTHER_PROPERTY_ID).seq, store.seq());
   EXPECT_EQ(raw_of(store, PROPERTY_ID), "0100");
   EXPECT_FALSE(pool_full(store, PROPERTY_ID));
+  EXPECT_EQ(store.dropped(), 0u);
 }
 
 TEST(PropertyStore, AGrowingValueThatDoesNotFitKeepsThePreviousValueAndIsFlagged) {
@@ -317,6 +318,36 @@ TEST(PropertyStore, TheFlagClearsWhenTheStoredValueComesBack) {
   EXPECT_FALSE(pool_full(store, PROPERTY_ID));
 }
 
+TEST(PropertyStore, AnotherValueThatDoesNotFitWhileFlaggedIsStillPoolFull) {
+  PropertyStore store = store_with_pool(4);
+  record(store, PROPERTY_ID, "0100", 1);
+  ASSERT_EQ(record(store, OTHER_PROPERTY_ID, "1", 2), RecordResult::RECORD_POOL_FULL);
+
+  EXPECT_EQ(record(store, OTHER_PROPERTY_ID, "2", 3), RecordResult::RECORD_STILL_POOL_FULL);
+
+  EXPECT_TRUE(pool_full(store, OTHER_PROPERTY_ID));
+  EXPECT_FALSE(store.has_raw_value(OTHER_PROPERTY_ID));
+}
+
+TEST(PropertyStore, AfterAStoredValueClearsTheFlagAValueThatDoesNotFitSetsItAgain) {
+  PropertyStore store = store_with_pool(4);
+  record(store, PROPERTY_ID, "0100", 1);
+  ASSERT_EQ(record(store, OTHER_PROPERTY_ID, "1", 2), RecordResult::RECORD_POOL_FULL);
+  record(store, PROPERTY_ID, "010", 3);
+  ASSERT_EQ(record(store, OTHER_PROPERTY_ID, "1", 4), RecordResult::RECORD_NEW);
+
+  EXPECT_EQ(record(store, OTHER_PROPERTY_ID, "12", 5), RecordResult::RECORD_POOL_FULL);
+}
+
+TEST(PropertyStore, AfterTheStoredValueComesBackAValueThatDoesNotFitSetsTheFlagAgain) {
+  PropertyStore store = store_with_pool(2);
+  record(store, PROPERTY_ID, "01", 1);
+  ASSERT_EQ(record(store, PROPERTY_ID, "010", 2), RecordResult::RECORD_POOL_FULL);
+  ASSERT_EQ(record(store, PROPERTY_ID, "01", 3), RecordResult::RECORD_UNCHANGED);
+
+  EXPECT_EQ(record(store, PROPERTY_ID, "010", 4), RecordResult::RECORD_POOL_FULL);
+}
+
 TEST(PropertyStore, ChangingAValuesLengthKeepsEveryOtherValueIntact) {
   PropertyStore store = store_with_pool(16);
   record(store, PROPERTY_ID, "a", 1);
@@ -343,6 +374,37 @@ TEST(PropertyStore, AShrinkingValueFreesItsBytesForAnotherId) {
   EXPECT_EQ(record(store, OTHER_PROPERTY_ID, "1", 3), RecordResult::RECORD_NEW);
   EXPECT_EQ(raw_of(store, PROPERTY_ID), "010");
   EXPECT_EQ(raw_of(store, OTHER_PROPERTY_ID), "1");
+}
+
+TEST(PropertyStore, ANewIdFlaggedPoolFullIsStoredAsNewOnceThereIsRoom) {
+  PropertyStore store = store_with_pool(4);
+  record(store, PROPERTY_ID, "0100", 1);
+  ASSERT_EQ(record(store, OTHER_PROPERTY_ID, "1", 2), RecordResult::RECORD_POOL_FULL);
+  record(store, PROPERTY_ID, "010", 3);
+
+  EXPECT_EQ(record(store, OTHER_PROPERTY_ID, "1", 4), RecordResult::RECORD_NEW);
+
+  EXPECT_FALSE(pool_full(store, OTHER_PROPERTY_ID));
+  EXPECT_EQ(raw_of(store, OTHER_PROPERTY_ID), "1");
+  EXPECT_EQ(store.fields(OTHER_PROPERTY_ID).first_seen_s, 4u);
+}
+
+TEST(PropertyStore, AnEmptyValueBetweenTwoOthersSurvivesTheirMovesAndCanGrow) {
+  PropertyStore store = store_with_pool(16);
+  record(store, PROPERTY_ID, "aaa", 1);
+  record(store, OTHER_PROPERTY_ID, "", 1);
+  record(store, THIRD_PROPERTY_ID, "bb", 1);
+
+  record(store, PROPERTY_ID, "a", 2);
+
+  EXPECT_EQ(raw_of(store, OTHER_PROPERTY_ID), "");
+  EXPECT_EQ(raw_of(store, THIRD_PROPERTY_ID), "bb");
+
+  record(store, OTHER_PROPERTY_ID, "zzz", 3);
+
+  EXPECT_EQ(raw_of(store, PROPERTY_ID), "a");
+  EXPECT_EQ(raw_of(store, OTHER_PROPERTY_ID), "zzz");
+  EXPECT_EQ(raw_of(store, THIRD_PROPERTY_ID), "bb");
 }
 
 TEST(PropertyStore, AClearEmptiesThePoolAndTheFlags) {

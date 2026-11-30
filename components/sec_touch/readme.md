@@ -434,7 +434,7 @@ Two modes are available:
 
 Results are shown on the [sniffer page](#sniffer-page), every captured ID included, registered ones too. Scans are started and stopped there.
 
-> **Note:** The sniffer runs on ESP32 only. It reserves its memory once at boot: about 12 KB of heap at the default `raw_value_pool_bytes` (8 KB of records, 2 KB of current values, 2 KB of history), plus about 6.5 KB for the component itself. Nothing is allocated per discovered ID, so a scan does not grow it. To compare heap sensors before and after enabling the sniffer, take both readings a few minutes after boot: the minimum free heap drops by 13–16 KB within the first minute whether the sniffer runs or not.
+> **Note:** The sniffer runs on ESP32 only. It reserves its memory once at boot: about 12 KB of heap at the default `raw_value_pool_bytes`, computed from the block sizes (8 KB of records, 2 KB of current values, 2 KB of history), plus about 6.5 KB for the component itself. Nothing is allocated per discovered ID, so a scan does not grow it. To compare heap sensors before and after enabling the sniffer, take both readings a few minutes after boot: the minimum free heap drops by 13–16 KB within the first minute whether the sniffer runs or not.
 
 ### Example
 
@@ -448,7 +448,7 @@ sec_touch_sniffer:
 
 | Option | Default | What it does |
 |---|---|---|
-| `raw_value_pool_bytes` | `2048` | Bytes for every ID's current raw value, packed together. 1 up to 15104 (every ID at its longest value). A full discover scan of a real panel needed 598 B. |
+| `raw_value_pool_bytes` | `2048` | Bytes for every ID's current raw value, packed together. 1 up to 15104 (every ID at its longest value). The default is a few times what a [full scan of a real panel](../../.specs/sniffer.md#memory-caps) needs. |
 
 When a value doesn't fit, the sniffer keeps the ID's previous value, logs a warning, and the page marks the ID with a red `!`. Raise `raw_value_pool_bytes` and reflash. Each byte comes out of the heap the rest of the firmware (the API, Wi-Fi) shares.
 

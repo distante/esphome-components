@@ -18,7 +18,7 @@ WEB_SERVER_BASE = web_server_base.DOMAIN
 WEB_PAGE_CLIENTS = 2
 
 CONF_RAW_VALUE_POOL_BYTES = "raw_value_pool_bytes"
-# About 3.4 times the 598 B a full discover scan of a real panel stored (176 IDs, longest 17 B).
+# A few times what a full discover scan of a real panel stores: .specs/sniffer.md, "Memory caps".
 DEFAULT_RAW_VALUE_POOL_BYTES = 2048
 
 

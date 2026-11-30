@@ -100,11 +100,13 @@ One **property record** per property ID:
 | query status + `status_at` | `unqueried` / `ok` / `nak` / `timeout` |
 | history | previous raw values with the time each was first seen |
 | registered flag | read from the hub when data is served, **not stored** |
+| `pool_full` | the latest value did not fit the raw value pool, so the raw value is the previous one ([Memory caps](#memory-caps)) |
 
 - **Change:** the raw bytes differ. A different command id alone is not a change.
 - **Query status** is set only by the sniffer's own scan queries, in either goal. Passive messages never touch it. `timeout` means no answer after the retry; `nak` means the panel refused the ID.
 - A **failure** updates status and `status_at` only. The last good value, history and `change_count` stay, and failures never enter the history.
 - A record that only ever failed has no raw value, empty history, and unset `first_seen` / `last_seen` / `last_changed`.
+- A new ID whose only values hit a full raw value pool has no raw value either: it is served with `raw` `null` and `pool_full` `true`.
 - **Timestamps** are device uptime. No RTC is needed: the page renders wall time as `browser_now - (uptime_now - t)`. The sniffer does not use `time:`.
 - Records carry **no known flag**: the page derives it from the catalogue module.
 
@@ -138,13 +140,13 @@ Decided in [Where does the known-property catalogue live, and how does the page 
 
 Decided in [What are the sniffer's memory caps?](https://github.com/distante/esphome-components/issues/31), sized against [measured heap](https://github.com/distante/esphome-components/issues/30#issuecomment-6911212958) on a real controller (BLE proxy, `web_server`, ESP-IDF 5.5.6): ~57 KB min free, ~31 KB largest free block.
 
-**Budget:** ~12 KB of heap at the default raw value pool, allocated once in `setup()`, plus the component object (~6.5 KB, static). No per-ID allocations and no single block over 16 KB. All caps are named constants in the header, not YAML options, except the raw value pool's size: the optional `raw_value_pool_bytes` ([Configuration](#configuration)). The raw values had a fixed 59 B slot per ID (~15 KB) until that left too little heap for the API under reconnect load ([#164](https://github.com/distante/esphome-components/issues/164)).
+**Budget:** ~12 KB of heap at the default raw value pool (computed from the block sizes, not measured), allocated once in `setup()`, plus the component object (~6.5 KB, static). No per-ID allocations and no single block over 16 KB. All caps are named constants in the header, not YAML options, except the raw value pool's size: the optional `raw_value_pool_bytes` ([Configuration](#configuration)). The raw values had a fixed 59 B slot per ID (~15 KB) until that left too little heap for the API under reconnect load ([#164](https://github.com/distante/esphome-components/issues/164)).
 
 | What | Cap | Cost |
 |---|---|---|
 | Property IDs | 256 slots, indexed by ID 0–255 | — |
-| Record fields | 4 × u32 uptime **seconds**, u32 `change_count`, u32 `seq` (for the page's deltas), cmd, status, raw length, flags (32 B) | 256 × 32 B = 8 KB (one block) |
-| Raw value | 59 B, never truncated; the current values packed end to end in one pool | `raw_value_pool_bytes`: default 2 KB, at most `RAW_VALUE_POOL_MAX_BYTES` (256 × 59 B ≈ 15 KB, every ID at its longest) (one block) |
+| Record fields | 4 × u32 uptime **seconds**, u32 `change_count`, u32 `seq` (for the page's deltas), cmd, status, raw length, flags, the raw value's offset in the raw value pool (32 B) | 256 × 32 B = 8 KB (one block) |
+| Raw value | 59 B, never truncated; the current values packed end to end in one pool | `raw_value_pool_bytes`: default `DEFAULT_RAW_VALUE_POOL_BYTES` (`components/sec_touch_sniffer/__init__.py`), at most `RAW_VALUE_POOL_MAX_BYTES` (256 × 59 B ≈ 15 KB, every ID at its longest) (one block) |
 | History | 2 KB pool, depth 8 per ID (current value included) | 2 KB |
 | Serving scratch | binary record copy ≤ ~540 B + 256 B JSON chunk | ~800 B, static |
 | Write probe result | ID, value and original (≤ 15 B each), verdict, restore, 32 steps × {kind, outcome, value ≤ 15 B, at} | ~900 B, static |
@@ -153,10 +155,10 @@ Decided in [What are the sniffer's memory caps?](https://github.com/distante/esp
 - **Probe steps:** 32 slots, sized in [How do the decisions become the updated sniffer spec, and how is it sliced?](https://github.com/distante/esphome-components/issues/101). Steps past the 32nd are not recorded. The sequence still runs to its end, and the verdict and restore are worked out as usual.
 - **IDs above 255** are dropped, counted (`dropped` in the data JSON) and logged once. A discover range above 255 is a 400 ([contract](#devicepage-contract)).
 - **Timestamps** are stored as u32 uptime seconds (good for 136 years) and sent to the page as ms (`s × 1000`).
-- **Raw cap 59 B** is everything the hub's 64 B frame buffer (`IncomingMessage::buffer`, `FRAME_BUFFER_SIZE`) can deliver: the hub routes a frame with empty command and property IDs and no CRC, so only STX, two TABs and ETX surround the value. The cap is derived from `FRAME_BUFFER_SIZE`, the constant the buffer is declared with, so they can't drift. The longest raw value seen so far is 17 B.
-- **Raw value pool:** each record keeps its value's offset in the pool, in the 32 B fields' padding. A value of the same length is overwritten in place; any other leaves a gap that one memmove of ≤ the pool closes, and goes to the end.
-  - A full discover scan of a real panel stored 176 IDs with 598 B of values, the longest 17 B; the default is about 3.4 times that.
-  - **Pool full:** a value that does not fit is not stored. The record keeps its previous value (a new ID stays without one), its change count and history; `last_seen` and `seq` move, and the record gets `pool_full` ([contract](#devicepage-contract)) until a value of it is stored again or it is cleared. The device logs a warning once each time a record's flag goes on.
+- **Raw cap 59 B** is everything the hub's 64 B frame buffer (`IncomingMessage::buffer`, `FRAME_BUFFER_SIZE`) can deliver: the hub routes a frame with empty command and property IDs and no CRC, so only STX, two TABs and ETX surround the value. The cap is derived from `FRAME_BUFFER_SIZE`, the constant the buffer is declared with, so they can't drift.
+- **Raw value pool:** each record keeps its value's offset in the pool among its 32 B fields. A value of the same length is overwritten in place; any other leaves a gap that one memmove of ≤ the pool closes, and goes to the end.
+  - A discover-scan export from a real panel (2026-11-29, [#164](https://github.com/distante/esphome-components/issues/164)) holds 176 IDs with 598 B of values, the longest 17 B. `DEFAULT_RAW_VALUE_POOL_BYTES` is a few times that.
+  - **Pool full:** a value that does not fit is not stored. The record keeps its previous value (a new ID stays without one), its change count and history; `last_seen` and `seq` move, and the record gets `pool_full` ([contract](#devicepage-contract)) until a value of it is stored, its stored value arrives again, or the records are cleared. The device logs a warning once each time a record's flag goes on.
 - **History pool:** one 2 KB array of variable-length entries `{id, len, t, bytes}` (~12 B typical, ~170 entries). It holds **previous values only**; the current value lives in the record and its time is `last_changed`.
   - An ID keeps at most 7 previous values. Inserting another drops that ID's oldest.
   - When the pool is full, drop the oldest entry of the ID with the most entries, so a fast-changing ID (the clock, ID 2) can't push out the history of rare IDs.
@@ -176,7 +178,7 @@ sec_touch_sniffer:
 
 - **Entry point:** a top-level `sec_touch_sniffer:` block, its `CONFIG_SCHEMA` in `components/sec_touch_sniffer/__init__.py`. Single instance (no `MULTI_CONF`): the page has one `/sniffer` URL.
 - **IDs, both optional:** `id` is `cv.GenerateID()`, since nothing references the sniffer. `sec_touch_id` is `cv.GenerateID(CONF_SEC_TOUCH_ID): cv.use_id(SECTouchComponent)`, so the only hub is picked automatically. A bare `sec_touch_sniffer:` is a full config.
-- **One optional key**, `raw_value_pool_bytes`: the raw value pool's size in bytes ([Memory caps](#memory-caps)), default 2048, from 1 to `RAW_VALUE_POOL_MAX_BYTES`. Codegen reads the bound from `property_slots.h`. Raising it needs a reflash but no source change.
+- **One optional key**, `raw_value_pool_bytes`: the raw value pool's size in bytes ([Memory caps](#memory-caps)), default `DEFAULT_RAW_VALUE_POOL_BYTES` (`components/sec_touch_sniffer/__init__.py`), from 1 to `RAW_VALUE_POOL_MAX_BYTES`. Codegen reads the bound from `property_slots.h`. Raising it needs a reflash but no source change.
 - **No other keys.** The goal, the scan and the discover range all live on the page. No `cv.invalid` keys for retired options.
 - **HTTP server required:** final validation fails without `web_server_base` loaded, with "add `web_server_base:` (or `web_server:`)". The page is always compiled in.
 - **ESP32 only**: any other target is a config error.
@@ -225,12 +227,13 @@ Decided in [What should the sniffer HTML page look like and do?](https://github.
 - **One card per fan**: the level meaning in large type, the raw `id = value` under it, then the label meaning and its raw value, then the pair's time-program table ([Time programs](time-programs.md#known-property-catalogue)). A `registered` badge marks fans this YAML uses (`reg`).
 - **One Global card**: summer ventilation, date and clock, each with meaning and raw value.
 - An unexpected value shows in red as `unexpected value x`. A known property with no value yet shows as not seen.
+- A property whose record has `pool_full` gets the red `!` of [Discover](#discover), with the same tooltip.
 
 ### Discover
 
 Today's page minus known properties, plus [experiments](#experiments).
 - **ID map**: a 16×16 grid of IDs 0–255 with **known IDs as blank gaps**; a "show known" checkbox (off by default, [stored per browser](#browser-storage)) shows them greyed with their value, and their meaning in the tooltip, still outside the filters, feed and experiments. Each cell shows its ID and the start of its trimmed raw value, coloured by guessed type or by scan status (user's choice). A cell flashes on change. A ring shows the open experiment's candidate state: **orange** = candidate, **green** = corroborated; the legend shows both. The scan cursor is outlined while a scan runs. A never-seen ID has a white cell with a dashed border, so it does not look like an `unqueried` one. The grid fills the width left of the side column and sizes its rows to the window height, so all 256 cells fit without scrolling.
-- **Pool full**: a cell whose record has `pool_full` shows a red `!` in its corner; the drawer says the latest value was not stored and to raise `raw_value_pool_bytes`.
+- **Pool full**: a cell whose record has `pool_full` shows a red `!` in its corner, a known ID's cell under "show known" too; the drawer (and the `!`'s tooltip) says the latest value was not stored and to raise `raw_value_pool_bytes`.
 - **Drawer** (click a cell): raw value (trimmed, with a marker when it was padded on the wire), type, query status, change count, last change, history (newest first) and a note field.
 - **Change feed**: recent changes across unknown IDs (`time ID old → new`), newest first. Clicking an entry selects its ID.
 - **Per-ID mute**: a drawer button removes the ID from the feed and from experiments (a muted ID is never a candidate); its cell still updates.
@@ -265,6 +268,7 @@ Decided in [What makes an ID a candidate in an experiment, and when is it corrob
 - **Full range** = the discover range at the experiment's **first capture**, stored with it. Changing the from–to input later doesn't change it.
 - A capture is stored when its run completes (`done`) and stores, for each **queried** ID, its query status and raw value. A run that is stopped (by the user or another tab) stores **nothing**. When `boot` changes (a reboot or Clear data), the page **abandons** a capture in flight and stores nothing, even though the device's scan goes on after a clear. Either way the label stays in the input, so pressing Capture again retries it.
 - A start refused with 409 stores nothing; a 200 means the next finished run is this page's own.
+- **Known limitation:** a capture, and so the experiments, read a `pool_full` record's previous raw value, and a `pool_full` new ID as no value. They don't consult `pool_full` ([Memory caps](#memory-caps)).
 - **Labels** are the same label after trimming outer whitespace, ignoring case. The page shows the first spelling used.
 - A **timeline** under the candidate cards lists the captures newest first: label, time, "full" or "N IDs" (a narrowed capture gets a hollow dot), and **delete**. Deleting is also how a mistyped label is fixed: delete it and capture again.
 
@@ -413,7 +417,7 @@ Decided in [What is the contract between the device and the page?](https://githu
 - `status` is `unqueried`, `ok`, `nak` or `timeout`; `status_at` is `null` while `unqueried`.
 - `hist` holds `[first seen, raw value]` pairs, newest first. The newest is the current value (`raw`, time `changed`); the rest come from the history pool.
 - `reg` is read from the hub when served. It feeds only the badge on check's fan cards.
-- `pool_full`: the latest value did not fit the raw value pool, so `raw` is the previous one (or `null` for a new ID). A copy stored before the page knew it reads as `false`.
+- `pool_full`: the latest value did not fit the raw value pool, so `raw` is the previous one (or `null` for a new ID). A stored copy without it reads as `false`.
 - `dropped` counts messages for IDs above 255.
 - **`scan` is always present.**
   - `goal`: the running scan's goal, or the last scan's while idle; `"discover"` before any run.
@@ -510,7 +514,7 @@ Ships as **v2.0.0** (major: the sniffer's `text_sensor` platform is gone, and in
 
 **Readme** (sniffer section), rewritten around the goals and the `sec_touch_sniffer:` block:
 - The two goals, the `/sniffer` URL and the `web_server_base` requirement.
-- Memory cost: ~12 KB of heap at the default raw value pool, plus ~6.5 KB static.
+- Memory cost: ~12 KB of heap at the default raw value pool (computed), plus ~6.5 KB static.
 - Without `web_server: auth:`, the page, scan start/stop and **write probes** are **open on the LAN**: anyone on the network can write values to the panel's unknown properties. The readme advises `web_server: auth:` while the sniffer is enabled; it is not required.
 - During captive-portal AP fallback, the portal claims every GET, so the page may be unreachable.
 - Experiments and write probes, in a short how-to.

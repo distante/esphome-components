@@ -29,8 +29,11 @@ enum class RecordResult : uint8_t {
   /// Not stored: the store is not allocated, or the value is longer than RAW_VALUE_CAP, which the hub's frame buffer
   /// can't deliver.
   RECORD_REJECTED,
-  /// Not stored: the raw value pool has no room for it. The record keeps its previous value and gets FLAG_POOL_FULL.
+  /// Not stored: the raw value pool has no room for it. The record keeps its previous value and FLAG_POOL_FULL goes on
+  /// with this message.
   RECORD_POOL_FULL,
+  /// Not stored, as RECORD_POOL_FULL, but FLAG_POOL_FULL was already on.
+  RECORD_STILL_POOL_FULL,
 };
 
 /// A property record's fixed-size fields. Times are device uptime in seconds.
@@ -50,7 +53,7 @@ struct PropertyFields {
   /// Where the raw value starts in the raw value pool.
   uint16_t raw_offset;
 };
-static_assert(sizeof(PropertyFields) == 8 * sizeof(uint32_t), "raw_offset sits in what was padding");
+static_assert(sizeof(PropertyFields) == 8 * sizeof(uint32_t), "raw_offset keeps PropertyFields at 32 B");
 
 /// One property record per ID 0..MAX_PROPERTY_ID, in two blocks allocated once: the fields, and the raw value pool,
 /// which packs the current values end to end. The history pool is a third block, allocated only on request.
@@ -58,7 +61,8 @@ class PropertyStore {
  public:
   static constexpr uint8_t FLAG_SEEN = 1 << 0;
   static constexpr uint8_t FLAG_QUERIED = 1 << 1;
-  /// The latest value did not fit the raw value pool. Cleared once a value of the record is stored again.
+  /// The latest value did not fit the raw value pool. Cleared once a value of the record is stored, the stored value
+  /// arrives again, or the store is cleared.
   static constexpr uint8_t FLAG_POOL_FULL = 1 << 2;
 
   /// Allocates the record blocks, a raw value pool of `raw_pool_bytes`, and the history pool when `with_history`.
@@ -107,6 +111,9 @@ class PropertyStore {
     }
     const size_t freed = seen ? f.raw_len : 0;
     if (this->raw_used_ - freed + raw.size() > this->raw_pool_bytes_) {
+      if ((f.flags & FLAG_POOL_FULL) != 0) {
+        return RecordResult::RECORD_STILL_POOL_FULL;
+      }
       f.flags |= FLAG_POOL_FULL;
       return RecordResult::RECORD_POOL_FULL;
     }

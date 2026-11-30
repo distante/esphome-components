@@ -29,7 +29,7 @@ SecTouchSniffer::SecTouchSniffer(SECTouchComponent *parent) : parent_(parent) {}
 
 void SecTouchSniffer::setup() {
   if (!this->store_.allocate(this->raw_value_pool_bytes_, /*with_history=*/true)) {
-    ESP_LOGE(TAG, "Not enough heap for the property records");
+    ESP_LOGE(TAG, "Could not allocate the property records (raw value pool %zu bytes)", this->raw_value_pool_bytes_);
     this->mark_failed();
     return;
   }
@@ -402,12 +402,8 @@ void SecTouchSniffer::on_message_(int command_id, int property_id, const std::st
   // Read under the lock too: the httpd task's clear also writes the store.
   uint32_t dropped = 0;
   uint32_t change_count = 0;
-  bool was_pool_full = false;
   {
     LockGuard guard(this->store_lock_);
-    if (property_id >= 0 && property_id <= MAX_PROPERTY_ID && this->store_.is_allocated()) {
-      was_pool_full = (this->store_.fields(property_id).flags & PropertyStore::FLAG_POOL_FULL) != 0;
-    }
     result = this->store_.record_message(command_id, property_id, raw_value, now_s);
     dropped = this->store_.dropped();
     if (result == RecordResult::RECORD_CHANGED) {
@@ -428,13 +424,14 @@ void SecTouchSniffer::on_message_(int command_id, int property_id, const std::st
     return;
   }
   if (result == RecordResult::RECORD_POOL_FULL) {
-    // Once per record until a value of it fits again: the panel re-sends polled values every few seconds.
-    if (!was_pool_full) {
-      ESP_LOGW(TAG,
-               "property_id %d: raw value of %zu bytes not recorded, the raw value pool (%zu bytes) is full; raise "
-               "raw_value_pool_bytes",
-               property_id, raw_value.size(), this->store_.raw_pool_bytes());
-    }
+    ESP_LOGW(TAG,
+             "property_id %d: raw value of %zu bytes not recorded, the raw value pool (%zu bytes) is full; raise "
+             "raw_value_pool_bytes",
+             property_id, raw_value.size(), this->store_.raw_pool_bytes());
+    return;
+  }
+  // Warned when the flag went on: the panel re-sends polled values every few seconds.
+  if (result == RecordResult::RECORD_STILL_POOL_FULL) {
     return;
   }
   if (result == RecordResult::RECORD_UNCHANGED) {

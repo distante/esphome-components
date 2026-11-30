@@ -46,6 +46,7 @@
     background:#d33; }
   /* An ID whose latest value the device could not store: a mark in the other corner. */
   .cell .pool-full { position:absolute; top:0; left:2px; font-size:10px; font-weight:700; color:var(--bad); }
+  .card .pool-full { margin-left:4px; font-weight:700; color:var(--bad); }
   .cell code { font-size:10px; max-width:100%; overflow:hidden; white-space:nowrap; }
   .cell.unseen { background:#fff; border:1px dashed #bbb; }
   /* A known property: discover leaves a gap, check shows it. */
@@ -911,11 +912,17 @@ function meaningView(meaning, size = "") {
 
 const registeredBadge = () => el("span", { class: "badge", title: REGISTERED_TITLE }, "registered");
 
-const rawView = (property) => el("span", { class: "mute" }, `${property.id} = `, el("code", {}, shown(property.raw)));
+/** The mark on a cell or card property whose latest value the device could not store. */
+const poolFullMark = () => el("span", { class: "pool-full", title: POOL_FULL_TEXT }, "!");
+
+const rawView = (property) =>
+  el("span", { class: "mute" }, `${property.id} = `, el("code", {}, shown(property.raw)),
+    property.poolFull ? poolFullMark() : null);
 
 /** A time-program cell: the property's meaning, with its ID and raw value as the tooltip. */
 const timeProgramCell = (property) =>
-  el("td", { title: `${property.id} = ${shown(property.raw)}` }, meaningView(property.meaning));
+  el("td", { title: `${property.id} = ${shown(property.raw)}` }, meaningView(property.meaning),
+    property.poolFull ? poolFullMark() : null);
 
 /** A fan card's time-program table: the enabled mask, then per switch time its time, level and enabled bit. */
 function timeProgramView(program) {
@@ -962,7 +969,7 @@ function renderGrid(rowsById, visible, statuses) {
     const cell = cells[id];
     const row = rowsById.get(id);
     if (KNOWN_ID_SET.has(id)) {
-      renderKnownCell(cell, id, row?.raw ?? null);
+      renderKnownCell(cell, id, row);
       continue;
     }
     cell.replaceChildren(el("span", { class: "mute" }, String(id)));
@@ -977,7 +984,7 @@ function renderGrid(rowsById, visible, statuses) {
       cell.append(el("span", { class: "note-dot", title: "has a note" }));
     }
     if (row?.poolFull) {
-      cell.append(el("span", { class: "pool-full", title: POOL_FULL_TEXT }, "!"));
+      cell.append(poolFullMark());
     }
     cell.classList.toggle("stale", Boolean(row?.stale));
     cell.classList.toggle("dim", Boolean(row) && !visible.has(id));
@@ -996,7 +1003,7 @@ function renderGrid(rowsById, visible, statuses) {
 }
 
 /** A known ID's cell: a gap, or under "show known" grey with its value. Never dimmed, ringed or flashed. */
-function renderKnownCell(cell, id, raw) {
+function renderKnownCell(cell, id, row) {
   cell.classList.toggle("gone", !showKnown);
   cell.classList.toggle("known", showKnown);
   if (!showKnown) {
@@ -1004,9 +1011,13 @@ function renderKnownCell(cell, id, raw) {
     cell.title = `${id}: ${KNOWN_GAP_TEXT}`;
     return;
   }
+  const raw = row?.raw ?? null;
   cell.replaceChildren(el("span", {}, String(id)));
   if (raw !== null) {
     cell.append(el("code", {}, shown(raw).slice(0, CELL_CHARS)));
+  }
+  if (row?.poolFull) {
+    cell.append(poolFullMark());
   }
   cell.title = knownCellTitle(CATALOGUE, id, raw);
 }

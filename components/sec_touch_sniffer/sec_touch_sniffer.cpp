@@ -28,7 +28,7 @@ static uint32_t uptime_s() { return static_cast<uint32_t>(millis_64() / MS_PER_S
 SecTouchSniffer::SecTouchSniffer(SECTouchComponent *parent) : parent_(parent) {}
 
 void SecTouchSniffer::setup() {
-  if (!this->store_.allocate(/*with_history=*/true)) {
+  if (!this->store_.allocate(this->raw_value_pool_bytes_, /*with_history=*/true)) {
     ESP_LOGE(TAG, "Not enough heap for the property records");
     this->mark_failed();
     return;
@@ -52,6 +52,7 @@ void SecTouchSniffer::setup() {
 
 void SecTouchSniffer::dump_config() {
   ESP_LOGCONFIG(TAG, "SEC-Touch-Sniffer:");
+  ESP_LOGCONFIG(TAG, "  Raw value pool: %zu bytes", this->store_.raw_pool_bytes());
   ESP_LOGCONFIG(TAG, "  History: %s", this->store_.history().is_allocated() ? "on" : "off");
 }
 
@@ -401,8 +402,12 @@ void SecTouchSniffer::on_message_(int command_id, int property_id, const std::st
   // Read under the lock too: the httpd task's clear also writes the store.
   uint32_t dropped = 0;
   uint32_t change_count = 0;
+  bool was_pool_full = false;
   {
     LockGuard guard(this->store_lock_);
+    if (property_id >= 0 && property_id <= MAX_PROPERTY_ID && this->store_.is_allocated()) {
+      was_pool_full = (this->store_.fields(property_id).flags & PropertyStore::FLAG_POOL_FULL) != 0;
+    }
     result = this->store_.record_message(command_id, property_id, raw_value, now_s);
     dropped = this->store_.dropped();
     if (result == RecordResult::RECORD_CHANGED) {
@@ -420,6 +425,16 @@ void SecTouchSniffer::on_message_(int command_id, int property_id, const std::st
   if (result == RecordResult::RECORD_REJECTED) {
     ESP_LOGW(TAG, "property_id %d: raw value of %zu bytes not recorded (cap %zu)", property_id, raw_value.size(),
              RAW_VALUE_CAP);
+    return;
+  }
+  if (result == RecordResult::RECORD_POOL_FULL) {
+    // Once per record until a value of it fits again: the panel re-sends polled values every few seconds.
+    if (!was_pool_full) {
+      ESP_LOGW(TAG,
+               "property_id %d: raw value of %zu bytes not recorded, the raw value pool (%zu bytes) is full; raise "
+               "raw_value_pool_bytes",
+               property_id, raw_value.size(), this->store_.raw_pool_bytes());
+    }
     return;
   }
   if (result == RecordResult::RECORD_UNCHANGED) {

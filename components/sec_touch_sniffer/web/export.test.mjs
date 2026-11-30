@@ -76,8 +76,21 @@ test("the JSON export holds the device, its uptime and scan at export time, and 
       { raw: "0100", uptime_ms: 1000, wall: iso(1000) },
     ],
     stale: false,
+    pool_full: false,
     note: "Fan level?",
   });
+});
+
+test("the exports say which records' latest value did not fit the device's raw value pool", () => {
+  const records = [deviceRecord(5, "0100", { pool_full: true })];
+  const copy = applyResponse(emptyCopy(), deviceResponse(records), BROWSER_NOW_MS).copy;
+
+  const json = JSON.parse(exportJson(FIXTURE_CATALOGUE, copy, {}, NO_EXPERIMENTS, BROWSER_NOW_MS));
+  const csv = exportCsv(FIXTURE_CATALOGUE, copy, {}, NO_EXPERIMENTS).split("\r\n");
+
+  assert.equal(byId(json, 5).pool_full, true);
+  assert.match(csv[0], /,last_changed,pool_full,note$/);
+  assert.match(csv[1], /,true,""$/);
 });
 
 test("a stored copy the device has not confirmed this page load exports no uptime", () => {
@@ -124,12 +137,12 @@ test("the CSV export has one row per ID in ID order, raw value, meaning and note
   const csv = exportCsv(FIXTURE_CATALOGUE, copyFromDevice(), { 9: 'says "hi"' }, NO_EXPERIMENTS);
 
   assert.deepEqual(csv.split("\r\n"), [
-    "id,raw,guessed_type,registered,known,meaning,status,change_count,first_seen,last_changed,note",
-    `5,"0080",padded int,false,false,"",ok,1,${iso(1000)},${iso(7000)},""`,
-    `9,"\u0001Aé, ""x""",text,false,false,"",unqueried,0,${iso(2000)},${iso(2000)},"says ""hi"""`,
-    `${LEVEL},"7",int,true,true,"Burst",ok,0,${iso(2000)},${iso(2000)},""`,
-    `${OTHER_LEVEL},"99 ",int,false,true,"unexpected value 99",ok,0,${iso(2000)},${iso(2000)},""`,
-    `${DATE},"",,false,true,"",nak,0,,,""`,
+    "id,raw,guessed_type,registered,known,meaning,status,change_count,first_seen,last_changed,pool_full,note",
+    `5,"0080",padded int,false,false,"",ok,1,${iso(1000)},${iso(7000)},false,""`,
+    `9,"\u0001Aé, ""x""",text,false,false,"",unqueried,0,${iso(2000)},${iso(2000)},false,"says ""hi"""`,
+    `${LEVEL},"7",int,true,true,"Burst",ok,0,${iso(2000)},${iso(2000)},false,""`,
+    `${OTHER_LEVEL},"99 ",int,false,true,"unexpected value 99",ok,0,${iso(2000)},${iso(2000)},false,""`,
+    `${DATE},"",,false,true,"",nak,0,,,false,""`,
   ]);
 });
 

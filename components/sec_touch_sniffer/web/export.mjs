@@ -99,6 +99,7 @@ export function exportJson(catalogue, copy, notes, options, browserNowMs) {
     last_changed: { uptime_ms: row.changedUptimeMs, wall: isoOf(row.changedAtMs) },
     history: row.history.map((entry) => ({ raw: entry.raw, uptime_ms: entry.uptimeMs, wall: isoOf(entry.atMs) })),
     stale: row.stale,
+    pool_full: row.poolFull,
     note: row.note,
     ...(options.includeMuted ? { muted: options.mutes.has(row.id) } : {}),
   }));
@@ -131,6 +132,7 @@ const CSV_COLUMNS = [
   "change_count",
   "first_seen",
   "last_changed",
+  "pool_full",
   "note",
 ];
 
@@ -161,6 +163,7 @@ export function exportCsv(catalogue, copy, notes, options) {
       row.changeCount,
       isoOf(row.firstSeenMs) ?? "",
       isoOf(row.changedAtMs) ?? "",
+      row.poolFull,
       quoted(row.note),
     ];
     if (options.includeMuted) {

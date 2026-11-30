@@ -44,6 +44,8 @@
   /* An ID with a note: a dot in the corner, so the cell keeps its room for the value. */
   .cell .note-dot { position:absolute; top:2px; right:2px; width:6px; height:6px; border-radius:50%;
     background:#d33; }
+  /* An ID whose latest value the device could not store: a mark in the other corner. */
+  .cell .pool-full { position:absolute; top:0; left:2px; font-size:10px; font-weight:700; color:var(--bad); }
   .cell code { font-size:10px; max-width:100%; overflow:hidden; white-space:nowrap; }
   .cell.unseen { background:#fff; border:1px dashed #bbb; }
   /* A known property: discover leaves a gap, check shows it. */
@@ -285,6 +287,8 @@ const GOAL_TABS = [
   [GOALS.check, "Check", "confirm known properties"],
 ];
 const SWITCH_STOPS_SCAN = "Switching stops the running scan";
+/** On a record whose latest value did not fit the device's raw value pool. */
+const POOL_FULL_TEXT = "latest value not stored: the device's raw value pool is full; raise raw_value_pool_bytes in the YAML";
 /** The registered badge's tooltip, on check's fan cards. */
 const REGISTERED_TITLE = "registered: polled by the hub for this YAML";
 /** Why the page stored no capture, by `captureStep`'s `why`. */
@@ -972,6 +976,9 @@ function renderGrid(rowsById, visible, statuses) {
     if (row && notes[id]) {
       cell.append(el("span", { class: "note-dot", title: "has a note" }));
     }
+    if (row?.poolFull) {
+      cell.append(el("span", { class: "pool-full", title: POOL_FULL_TEXT }, "!"));
+    }
     cell.classList.toggle("stale", Boolean(row?.stale));
     cell.classList.toggle("dim", Boolean(row) && !visible.has(id));
     for (const [status, ring] of Object.entries(RING_CLASSES)) {
@@ -1223,6 +1230,9 @@ function renderDrawer(rowsById) {
   const value = el("div", { class: "value" }, el("code", {}, shown(row.raw)));
   if (isPadded(row.raw)) {
     value.append(el("span", { class: "mute", title: `padded on the wire: "${row.raw}"` }, " ␣ padded"));
+  }
+  if (row.poolFull) {
+    value.append(el("div", { class: "unexpected" }, POOL_FULL_TEXT));
   }
   const fact = (label, ...value) => el("tr", {}, el("td", { class: "mute" }, label), el("td", {}, ...value));
   const facts = el("table", {},

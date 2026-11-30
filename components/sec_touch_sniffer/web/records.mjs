@@ -154,6 +154,8 @@ const isReadableRecord = (record, key) =>
   STATUSES.includes(record.status) &&
   typeof record.changes === "number" &&
   typeof record.reg === "boolean" &&
+  // Absent in a copy stored before the device sent it.
+  (record.pool_full === undefined || typeof record.pool_full === "boolean") &&
   Array.isArray(record.hist) &&
   record.hist.every(isHistoryEntry);
 
@@ -208,6 +210,7 @@ export function rowsOf(copy, notes) {
         changedAtMs: wallOf(record, record.changed),
         history,
         stale: record.stale,
+        poolFull: record.pool_full === true,
         note: notes[record.id] ?? "",
       };
     });

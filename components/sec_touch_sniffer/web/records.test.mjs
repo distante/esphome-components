@@ -181,6 +181,7 @@ test("malformed stored records are dropped, the readable ones stay", () => {
     25: { ...good, id: 25, cmd: "32" },
     26: { ...good, id: 26, status: "maybe" },
     27: { ...good, id: 99 },
+    29: { ...good, id: 29, pool_full: "true" },
   };
   // JSON turns NaN into null, but a hand-edited or older store can still hold one.
   stored.records[28] = { ...good, id: 28, first: Number.NaN };
@@ -192,6 +193,31 @@ test("malformed stored records are dropped, the readable ones stay", () => {
     rowsOf(reloaded, {}).map((row) => row.id),
     [5, 19, 24],
   );
+});
+
+test("a record whose latest value did not fit the device's raw value pool says so in its row", () => {
+  const response = deviceResponse([deviceRecord(5, "0100", { pool_full: true }), deviceRecord(6, "1")]);
+  const { copy } = applyResponse(emptyCopy(), response, BROWSER_NOW_MS);
+
+  const rows = rowsOf(copy, {});
+
+  assert.deepEqual(
+    rows.map((row) => [row.id, row.poolFull]),
+    [
+      [5, true],
+      [6, false],
+    ],
+  );
+});
+
+test("a stored record from before pool_full existed reloads as not pool full", () => {
+  const { copy } = applyResponse(emptyCopy(), deviceResponse([deviceRecord(5, "0100")]), BROWSER_NOW_MS);
+  const stored = JSON.parse(JSON.stringify(toStored(copy)));
+  delete stored.records[5].pool_full;
+
+  const reloaded = fromStored(stored);
+
+  assert.equal(rowsOf(reloaded, {})[0].poolFull, false);
 });
 
 test("a stored device whose mac or name is not a string is dropped", () => {

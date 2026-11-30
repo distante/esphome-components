@@ -95,8 +95,9 @@ struct SnifferRig {
   TestableSECTouch hub;
   TestableSniffer sniffer{&hub};
 
-  SnifferRig() {
+  explicit SnifferRig(size_t raw_value_pool_bytes = RAW_VALUE_POOL_MAX_BYTES) {
     this->hub.set_uart_parent(&this->uart);
+    this->sniffer.set_raw_value_pool_bytes(raw_value_pool_bytes);
     this->sniffer.setup();
   }
 
@@ -196,6 +197,17 @@ TEST(SecTouchSnifferTest, RecordsARegisteredPropertyTheHubSends) {
   rig.receive(REGISTERED_ID, "3");
 
   EXPECT_EQ(rig.sniffer.store().raw_value(REGISTERED_ID), "3");
+}
+
+TEST(SecTouchSnifferTest, AValueTooBigForTheConfiguredPoolIsFlaggedNotStored) {
+  SnifferRig rig(/*raw_value_pool_bytes=*/1);
+  rig.receive(UNREGISTERED_ID, "1");
+
+  rig.receive(NEXT_UNREGISTERED_ID, "2");
+
+  EXPECT_EQ(rig.sniffer.store().raw_value(UNREGISTERED_ID), "1");
+  EXPECT_FALSE(rig.sniffer.store().has_raw_value(NEXT_UNREGISTERED_ID));
+  EXPECT_NE(rig.sniffer.store().fields(NEXT_UNREGISTERED_ID).flags & PropertyStore::FLAG_POOL_FULL, 0);
 }
 
 // Always on: the page is always compiled in, and its records list each property's previous values.

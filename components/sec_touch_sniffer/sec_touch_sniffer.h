@@ -37,6 +37,9 @@ class SecTouchSniffer : public Component
 
   explicit SecTouchSniffer(SECTouchComponent *parent);
 
+  /// Bytes of the raw value pool `setup()` allocates: `raw_value_pool_bytes` from the YAML.
+  void set_raw_value_pool_bytes(size_t bytes) { this->raw_value_pool_bytes_ = bytes; }
+
   bool is_scanning() const { return this->is_scanning_; }
   /// Whether a write probe or restore runs.
   bool is_probing() const { return this->running_ == Running::RUNNING_PROBE; }
@@ -77,6 +80,7 @@ class SecTouchSniffer : public Component
  protected:
   SECTouchComponent *parent_;
 
+  size_t raw_value_pool_bytes_{0};
   PropertyStore store_;
   /// Guards store_: the main loop writes it while the httpd task serves it.
   Mutex store_lock_;

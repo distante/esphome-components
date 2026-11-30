@@ -28,6 +28,7 @@ using esphome::sec_touch::MAX_PROPERTY_ID;
 using esphome::sec_touch::next_record_in_delta;
 using esphome::sec_touch::NO_SCAN_ID;
 using esphome::sec_touch::PropertyStore;
+using esphome::sec_touch::RAW_VALUE_POOL_MAX_BYTES;
 using esphome::sec_touch::RecordSnapshot;
 using esphome::sec_touch::scan_start_reply;
 using esphome::sec_touch::scan_stop_reply;
@@ -74,7 +75,7 @@ constexpr int PROPERTY_ID = 5;
 
 PropertyStore allocated_store(bool with_history = true) {
   PropertyStore store;
-  EXPECT_TRUE(store.allocate(with_history));
+  EXPECT_TRUE(store.allocate(RAW_VALUE_POOL_MAX_BYTES, with_history));
   return store;
 }
 
@@ -158,7 +159,7 @@ TEST(SnifferData, ARecordMatchesTheSpecExample) {
 
   EXPECT_EQ(record_json(store, PROPERTY_ID),
             R"({"id":5,"cmd":32,"raw":"0100","first":1000,"last":5000,"changed":3000,"changes":1,)"
-            R"("status":"ok","status_at":4000,"reg":false,"hist":[[3000,"0100"],[1000,"0000"]]})");
+            R"("status":"ok","status_at":4000,"reg":false,"pool_full":false,"hist":[[3000,"0100"],[1000,"0000"]]})");
 }
 
 TEST(SnifferData, ARegisteredRecordSaysSo) {
@@ -167,7 +168,7 @@ TEST(SnifferData, ARegisteredRecordSaysSo) {
 
   EXPECT_EQ(record_json(store, PROPERTY_ID, /*registered=*/true),
             R"({"id":5,"cmd":32,"raw":"1","first":2000,"last":2000,"changed":2000,"changes":0,)"
-            R"("status":"unqueried","status_at":null,"reg":true,"hist":[[2000,"1"]]})");
+            R"("status":"unqueried","status_at":null,"reg":true,"pool_full":false,"hist":[[2000,"1"]]})");
 }
 
 TEST(SnifferData, ARecordThatOnlyFailedHasNullRawAndEmptyHistory) {
@@ -176,7 +177,7 @@ TEST(SnifferData, ARecordThatOnlyFailedHasNullRawAndEmptyHistory) {
 
   EXPECT_EQ(record_json(store, PROPERTY_ID),
             R"({"id":5,"cmd":null,"raw":null,"first":null,"last":null,"changed":null,"changes":0,)"
-            R"("status":"nak","status_at":4000,"reg":false,"hist":[]})");
+            R"("status":"nak","status_at":4000,"reg":false,"pool_full":false,"hist":[]})");
 }
 
 TEST(SnifferData, ATimedOutQueryKeepsTheLastGoodValue) {
@@ -186,7 +187,18 @@ TEST(SnifferData, ATimedOutQueryKeepsTheLastGoodValue) {
 
   EXPECT_EQ(record_json(store, PROPERTY_ID),
             R"({"id":5,"cmd":32,"raw":"7","first":1000,"last":1000,"changed":1000,"changes":0,)"
-            R"("status":"timeout","status_at":9000,"reg":false,"hist":[[1000,"7"]]})");
+            R"("status":"timeout","status_at":9000,"reg":false,"pool_full":false,"hist":[[1000,"7"]]})");
+}
+
+TEST(SnifferData, AValueThatDidNotFitThePoolKeepsThePreviousOneAndSaysPoolFull) {
+  PropertyStore store;
+  ASSERT_TRUE(store.allocate(/*raw_pool_bytes=*/1, /*with_history=*/true));
+  record(store, PROPERTY_ID, "7", 1);
+  record(store, PROPERTY_ID, "70", 2);
+
+  EXPECT_EQ(record_json(store, PROPERTY_ID),
+            R"({"id":5,"cmd":32,"raw":"7","first":1000,"last":2000,"changed":1000,"changes":0,)"
+            R"("status":"unqueried","status_at":null,"reg":false,"pool_full":true,"hist":[[1000,"7"]]})");
 }
 
 TEST(SnifferData, WithoutTheHistoryPoolTheHistoryIsEmpty) {
@@ -229,7 +241,7 @@ TEST(SnifferData, TheSnapshotStaysWhenTheStoreChangesAfterIt) {
 
   EXPECT_EQ(written([&](JsonChunkWriter &w) { write_record_json(w, snapshot, false); }),
             R"({"id":5,"cmd":32,"raw":"old","first":1000,"last":1000,"changed":1000,"changes":0,)"
-            R"("status":"unqueried","status_at":null,"reg":false,"hist":[[1000,"old"]]})");
+            R"("status":"unqueried","status_at":null,"reg":false,"pool_full":false,"hist":[[1000,"old"]]})");
 }
 
 // --- Delta selection by seq ---
@@ -425,13 +437,14 @@ TEST(SnifferData, SinceZeroIsAFullResponse) {
   PropertyStore store = allocated_store();
   record_spec_example(store);
 
-  EXPECT_EQ(data_json(store, 0, scan_state(running(DISCOVER_1_208, MID_RANGE_ID))),
-            R"({"mac":"aabbccddeeff","name":"esp32-power-meter","boot":"9f2c41ab","uptime":812000,)"
-            R"("seq":4,"full":true,"dropped":0,"scan":)" +
-                discover_json(DISCOVER_1_208, true, std::to_string(MID_RANGE_ID), false) +
-                R"(,"probe":null,)"
-                R"("records":[{"id":5,"cmd":32,"raw":"0100","first":1000,"last":5000,"changed":3000,"changes":1,)"
-                R"("status":"ok","status_at":4000,"reg":false,"hist":[[3000,"0100"],[1000,"0000"]]}]})");
+  EXPECT_EQ(
+      data_json(store, 0, scan_state(running(DISCOVER_1_208, MID_RANGE_ID))),
+      R"({"mac":"aabbccddeeff","name":"esp32-power-meter","boot":"9f2c41ab","uptime":812000,)"
+      R"("seq":4,"full":true,"dropped":0,"scan":)" +
+          discover_json(DISCOVER_1_208, true, std::to_string(MID_RANGE_ID), false) +
+          R"(,"probe":null,)"
+          R"("records":[{"id":5,"cmd":32,"raw":"0100","first":1000,"last":5000,"changed":3000,"changes":1,)"
+          R"("status":"ok","status_at":4000,"reg":false,"pool_full":false,"hist":[[3000,"0100"],[1000,"0000"]]}]})");
 }
 
 TEST(SnifferData, ADeltaIsNotFullAndHoldsOnlyChangedRecords) {
@@ -447,9 +460,9 @@ TEST(SnifferData, ADeltaIsNotFullAndHoldsOnlyChangedRecords) {
       R"({"mac":"aabbccddeeff","name":"esp32-power-meter","boot":"9f2c41ab","uptime":812000,)"
       R"("seq":3,"full":false,"dropped":1,"scan":{"active":false,"goal":"discover","from":null,"to":null,"ids":null,"next":null,"done":false},"probe":null,"records":[)"
       R"({"id":2,"cmd":32,"raw":"b","first":2000,"last":2000,"changed":2000,"changes":0,)"
-      R"("status":"unqueried","status_at":null,"reg":false,"hist":[[2000,"b"]]},)"
+      R"("status":"unqueried","status_at":null,"reg":false,"pool_full":false,"hist":[[2000,"b"]]},)"
       R"({"id":3,"cmd":32,"raw":"c","first":3000,"last":3000,"changed":3000,"changes":0,)"
-      R"("status":"unqueried","status_at":null,"reg":false,"hist":[[3000,"c"]]}]})");
+      R"("status":"unqueried","status_at":null,"reg":false,"pool_full":false,"hist":[[3000,"c"]]}]})");
 }
 
 // --- Probe ---
@@ -620,8 +633,8 @@ TEST(SnifferData, RegisteredIdsAreReadPerRecord) {
   write_data_json(w, store, DEVICE, NO_RUN, nullptr, 0, scratch, lock.with_lock(), [](int id) { return id == 2; });
 
   EXPECT_NE(out.find(R"("id":1,)"), std::string::npos);
-  EXPECT_NE(out.find(R"("reg":false,"hist":[[1000,"a"]])"), std::string::npos);
-  EXPECT_NE(out.find(R"("reg":true,"hist":[[1000,"b"]])"), std::string::npos);
+  EXPECT_NE(out.find(R"("reg":false,"pool_full":false,"hist":[[1000,"a"]])"), std::string::npos);
+  EXPECT_NE(out.find(R"("reg":true,"pool_full":false,"hist":[[1000,"b"]])"), std::string::npos);
 }
 
 struct LockedSink {

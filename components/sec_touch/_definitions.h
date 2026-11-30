@@ -21,8 +21,7 @@ namespace sec_touch {
 #define TAB WIRE_TAB  // Tab
 #define NOISE 0xFF    // 255
 
-/// Gets the value of `property_id`, for example 173 for fan 1's level, as the panel sent it. The entity reads it with
-/// its own strict parser (entity_value.h, time_program_codec.h).
+/// Gets the raw value of `property_id` as the panel sent it; each entity reads it with its own strict parser.
 using StringUpdateCallbackListener = std::function<void(int property_id, const std::string &raw_value)>;
 
 // Called when the task queue is empty and no task is awaiting a response

@@ -106,6 +106,16 @@ TEST_P(ClockDriftUnknownValueTest, BeforeAGoodReadingLeavesTheSensorWithoutState
   EXPECT_FALSE(this->sensor_.has_state());
 }
 
+TEST_F(ClockDriftSensorTest, ADateItsMonthLacksKeepsTheLastDrift) {
+  this->panel_answers_poll(GOOD_DATE, GOOD_CLOCK);
+  const int publishes = this->publishes_;
+
+  this->panel_answers_poll("31.02.27", GOOD_CLOCK);
+
+  EXPECT_EQ(this->sensor_.state, DRIFT_S);
+  EXPECT_EQ(this->publishes_, publishes);
+}
+
 INSTANTIATE_TEST_SUITE_P(UnknownReadings, ClockDriftUnknownValueTest,
                          ::testing::Values(UnknownReading{"ClockWithTrailingJunk", GOOD_DATE, GOOD_CLOCK + "zz"},
                                            UnknownReading{"DateWithTrailingJunk", GOOD_DATE + "zz", GOOD_CLOCK},

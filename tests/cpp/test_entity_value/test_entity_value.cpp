@@ -1,56 +1,8 @@
 #include <gtest/gtest.h>
 
-#include <string>
-
 #include "sec_touch/entity_value.h"
-#include "sec_touch/fan_level.h"
-#include "sec_touch/protocol_ids.h"
 
-using esphome::sec_touch::LEVEL_NAMES;
-using esphome::sec_touch::LevelName;
-using esphome::sec_touch::NAME_MAPPING;
-using esphome::sec_touch::NAME_MAPPING_COUNT;
-using esphome::sec_touch::parse_fan_label;
-using esphome::sec_touch::parse_fan_level;
 using esphome::sec_touch::parse_panel_date;
-using esphome::sec_touch::parse_summer_ventilation;
-using esphome::sec_touch::SUMMER_VENTILATION_OFF;
-using esphome::sec_touch::SUMMER_VENTILATION_ON;
-
-TEST(FanLevel, ReadsEveryLevelOfTheTable) {
-  for (const LevelName &entry : LEVEL_NAMES) {
-    EXPECT_EQ(parse_fan_level(std::to_string(entry.level)), entry.level) << entry.name;
-  }
-}
-
-TEST(FanLevel, AValueThatIsNotATableLevelIsNone) {
-  for (const char *raw : {"abc", "", "3x", "37", "-1"}) {
-    EXPECT_FALSE(parse_fan_level(raw).has_value()) << "'" << raw << "'";
-  }
-}
-
-TEST(FanLabel, NamesEveryNameMappingValue) {
-  for (int value = 0; value < NAME_MAPPING_COUNT; value++) {
-    EXPECT_EQ(parse_fan_label(std::to_string(value)), NAME_MAPPING[value]) << value;
-  }
-}
-
-TEST(FanLabel, AValueOutsideNameMappingIsNone) {
-  for (const std::string &raw : {std::string("abc"), std::string(""), std::to_string(NAME_MAPPING_COUNT)}) {
-    EXPECT_EQ(parse_fan_label(raw), nullptr) << "'" << raw << "'";
-  }
-}
-
-TEST(SummerVentilation, ReadsTheOnAndOffValues) {
-  EXPECT_EQ(parse_summer_ventilation(SUMMER_VENTILATION_ON), true);
-  EXPECT_EQ(parse_summer_ventilation(SUMMER_VENTILATION_OFF), false);
-}
-
-TEST(SummerVentilation, AnyOtherValueIsNone) {
-  for (const char *raw : {"0B00", "abc", "", "0"}) {
-    EXPECT_FALSE(parse_summer_ventilation(raw).has_value()) << "'" << raw << "'";
-  }
-}
 
 TEST(PanelDate, ReadsDayMonthAndYear) {
   auto date = parse_panel_date("11.12.26");

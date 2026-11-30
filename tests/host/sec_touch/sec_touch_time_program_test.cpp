@@ -403,7 +403,7 @@ TEST_F(TimeProgramTest, AnUnexpectedFreshMaskWritesNothing) {
   EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::MASK_UNREADABLE)});
 }
 
-// AC 8: an unexpected level keeps the select at its last good level, and nothing is written.
+// AC 8: nothing is written.
 TEST_F(TimeProgramTest, AnUnexpectedLevelKeepsTheLastGoodLevel) {
   this->panel_replies(data_frame(LEVEL_ID, "2"));
   ASSERT_EQ(this->level_.active_index(), 2u);

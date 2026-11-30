@@ -28,8 +28,8 @@ class SecTouchClockDriftSensor : public sensor::Sensor, public Component, public
   void on_panel_clock_(int id, const std::string &clock);
 
   time::RealTimeClock *time_{nullptr};
-  // the poll reads the date right before the clock, see setup(); consumed by on_panel_clock_(). nullopt for an
-  // unknown date.
+  // the poll reads the date right before the clock, see setup(); consumed by on_panel_clock_(). nullopt when
+  // there is none to use.
   std::optional<PanelDate> panel_date_;
   uint32_t panel_date_ms_{0};
 };

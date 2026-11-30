@@ -395,13 +395,13 @@ fan:
 
 ## Unknown values
 
-Each entity reads the value exactly as the panel sent it. A value it doesn't know (`abc`, `3x`, `0B00`, a level outside the table, a clock with trailing characters) changes nothing: the entity keeps its last good state and logs a warning that names the property ID and the value. Before its first good value, the entity has no state.
+Each entity reads the value exactly as the panel sent it. A value it doesn't know (`abc`, `3x`, `0B00`, a level outside the table, a clock with trailing characters) changes nothing: the entity keeps its last good state and logs a warning that names the property ID and the value. Before its first good value, the entity stays in its initial state: the mode text and the mode select follow the fan, which starts off.
 
 | Entity | Known values |
 |---|---|
-| Fan, mode text, mode select | a [level](#fan-pair-level-special-values) 0–11 or 255 |
+| Fan, mode text, mode select | a [fan pair level](#fan-pair-level-special-values) |
 | Fan label | a number in the label table (`NAME_MAPPING` in `protocol_ids.h`) |
-| Summer ventilation switch | `0A00` (on) and `0800` (off) |
+| Summer ventilation switch | the ON and OFF values of [Global Settings](#global-settings) |
 | Clock drift sensor | date exactly `DD.MM.YY`, clock exactly `HH:MM:SS` |
 | Time program: time, level, enabled | the [meaning rules](../../.specs/time-programs.md#known-property-catalogue) |
 | Time program live state | its inputs, by the same rules ([cases](../../.specs/time-programs.md#live-state)) |
@@ -950,7 +950,7 @@ Stored on `GLOBAL_SETTING_IDS` array as:
 
 | ID | Description | ON value | OFF value |
 |----|-------------|----------|-----------|
-| 48 | Summer Ventilation | `0` | `800` |
+| 48 | Summer Ventilation | `0A00` | `0800` |
 
 ---
 ### ⚠️ ID Mapping to Hardware Fan Pair

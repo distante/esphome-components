@@ -155,11 +155,11 @@ class LiveStateModel {
   /// Takes a raw value of the pair's level ID, read by the fan level meaning rule. Returns false, and keeps the last
   /// good value, for an unexpected one.
   bool take_pair_level(std::string_view raw) {
-    const int level = known_property_detail::whole_decimal(known_property_detail::trim_ascii(raw));
-    if (known_property_detail::level_name(level) == nullptr) {
+    const std::optional<int> level = parse_fan_level(raw);
+    if (!level.has_value()) {
       return false;
     }
-    this->pair_level_ = level;
+    this->pair_level_ = *level;
     return true;
   }
   /// Takes a raw clock value read at `now_ms`. Returns false, and keeps the old anchor, for a value that isn't

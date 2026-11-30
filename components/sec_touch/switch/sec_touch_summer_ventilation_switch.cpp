@@ -1,6 +1,6 @@
 #include "sec_touch_summer_ventilation_switch.h"
 #include "../_definitions.h"
-#include "../entity_value.h"
+#include "../known_property_meaning.h"
 
 namespace esphome {
 namespace sec_touch {

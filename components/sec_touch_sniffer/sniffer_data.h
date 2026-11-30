@@ -55,7 +55,6 @@ struct RecordSnapshot {
   uint8_t history_count;
   uint8_t id;
   bool history_on;
-  bool pool_full;
 };
 
 /// Copies record `id` (0..MAX_PROPERTY_ID) of an allocated store into `out`.
@@ -65,7 +64,6 @@ inline void snapshot_record(const PropertyStore &store, int id, RecordSnapshot &
   const std::string_view raw = store.raw_value(id);
   std::memcpy(out.raw, raw.data(), raw.size());
   out.history_on = store.history().is_allocated();
-  out.pool_full = store.is_pool_full(id);
   out.history_count = 0;
   store.history().for_each_newest_first(static_cast<uint8_t>(id),
                                         [&out](uint32_t first_seen_s, std::string_view value) {
@@ -102,6 +100,7 @@ inline void write_record_json(JsonChunkWriter &w, const RecordSnapshot &record, 
   const PropertyFields &f = record.fields;
   const bool seen = (f.flags & PropertyStore::FLAG_SEEN) != 0;
   const bool queried = (f.flags & PropertyStore::FLAG_QUERIED) != 0;
+  const bool pool_full = (f.flags & PropertyStore::FLAG_POOL_FULL) != 0;
   const std::string_view raw(record.raw, f.raw_len);
 
   w.raw("{\"id\":");
@@ -133,7 +132,7 @@ inline void write_record_json(JsonChunkWriter &w, const RecordSnapshot &record, 
   w.raw(",\"reg\":");
   w.boolean(registered);
   w.raw(",\"pool_full\":");
-  w.boolean(record.pool_full);
+  w.boolean(pool_full);
 
   // The current value first, then the previous ones from the pool; empty without a raw value or without the pool.
   w.raw(",\"hist\":[");

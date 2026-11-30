@@ -16,6 +16,14 @@ _Avoid_: Value (when the parsed integer could be meant), state
 Everything the sniffer knows about one property: its raw value, its recent history of changes and its query status.
 _Avoid_: Sniffed entry, discovered ID, observation
 
+**Raw value pool**:
+The one block in which the sniffer keeps every property's current raw value, packed end to end. Its size is set by `raw_value_pool_bytes`.
+_Avoid_: Raw slot, value buffer
+
+**Pool full**:
+A property record whose latest raw value had no room in the raw value pool, so it keeps its previous raw value (a new property has none).
+_Avoid_: Overflow, dropped
+
 **Change**:
 A raw value that differs byte for byte from the property's previous raw value. The first value seen for a property is not a change.
 _Avoid_: Update

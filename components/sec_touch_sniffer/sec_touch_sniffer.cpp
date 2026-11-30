@@ -424,10 +424,8 @@ void SecTouchSniffer::on_message_(int command_id, int property_id, const std::st
     return;
   }
   if (result == RecordResult::RECORD_POOL_FULL) {
-    ESP_LOGW(TAG,
-             "property_id %d: raw value of %zu bytes not recorded, no room in the raw value pool (%zu bytes); raise "
-             "raw_value_pool_bytes",
-             property_id, raw_value.size(), this->store_.raw_pool_bytes());
+    ESP_LOGW(TAG, "property_id %d: raw value of %zu bytes not recorded, %s (%zu bytes); raise raw_value_pool_bytes",
+             property_id, raw_value.size(), RAW_VALUE_POOL_FULL_LOG_TEXT, this->store_.raw_pool_bytes());
     return;
   }
   // Warned when the flag went on: the panel re-sends polled values every few seconds.

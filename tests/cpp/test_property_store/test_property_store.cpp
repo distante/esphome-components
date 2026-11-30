@@ -390,20 +390,22 @@ TEST(PropertyStore, ANewIdFlaggedPoolFullIsStoredAsNewOnceThereIsRoom) {
 TEST(PropertyStore, AnEmptyValueBetweenTwoOthersSurvivesTheirMovesAndCanGrow) {
   PropertyStore store = store_with_pool(16);
   record(store, PROPERTY_ID, "aaa", 1);
-  ASSERT_EQ(record(store, OTHER_PROPERTY_ID, "", 1), RecordResult::RECORD_NEW);
-  ASSERT_TRUE(store.has_raw_value(OTHER_PROPERTY_ID));
-  record(store, THIRD_PROPERTY_ID, "bb", 1);
+  record(store, OTHER_PROPERTY_ID, "xy", 1);
+  ASSERT_EQ(record(store, OTHER_PROPERTY_ID, "", 2), RecordResult::RECORD_CHANGED);
+  record(store, THIRD_PROPERTY_ID, "bc", 2);
 
-  record(store, PROPERTY_ID, "a", 2);
+  record(store, PROPERTY_ID, "aaaa", 3);
 
+  EXPECT_EQ(raw_of(store, PROPERTY_ID), "aaaa");
   EXPECT_EQ(raw_of(store, OTHER_PROPERTY_ID), "");
-  EXPECT_EQ(raw_of(store, THIRD_PROPERTY_ID), "bb");
+  EXPECT_EQ(raw_of(store, THIRD_PROPERTY_ID), "bc");
 
-  record(store, OTHER_PROPERTY_ID, "zzz", 3);
+  record(store, THIRD_PROPERTY_ID, "b", 4);
+  record(store, OTHER_PROPERTY_ID, "zzz", 5);
 
-  EXPECT_EQ(raw_of(store, PROPERTY_ID), "a");
+  EXPECT_EQ(raw_of(store, PROPERTY_ID), "aaaa");
   EXPECT_EQ(raw_of(store, OTHER_PROPERTY_ID), "zzz");
-  EXPECT_EQ(raw_of(store, THIRD_PROPERTY_ID), "bb");
+  EXPECT_EQ(raw_of(store, THIRD_PROPERTY_ID), "b");
 }
 
 TEST(PropertyStore, AClearEmptiesThePoolAndTheFlags) {

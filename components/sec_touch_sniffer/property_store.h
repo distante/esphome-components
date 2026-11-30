@@ -17,12 +17,15 @@
 namespace esphome {
 namespace sec_touch {
 
+/// The reason the sniffer's warning for a RECORD_POOL_FULL gives.
+constexpr const char *RAW_VALUE_POOL_FULL_LOG_TEXT = "no room in the raw value pool";
+
 enum class RecordResult : uint8_t {
   /// First message for the ID.
   RECORD_NEW,
   /// The raw bytes differ from the current raw value.
   RECORD_CHANGED,
-  /// Same raw bytes: only `last_seen` (and the command id) moved.
+  /// Same raw bytes: only `last_seen`, `seq` and the command id moved, and FLAG_POOL_FULL cleared.
   RECORD_UNCHANGED,
   /// The ID has no slot, so the message was counted in `dropped()` and not stored.
   RECORD_DROPPED,
@@ -171,7 +174,7 @@ class PropertyStore {
 
   /// Goes up on every record update, `last_seen` included.
   uint32_t seq() const { return this->seq_; }
-  /// Messages not stored: IDs above MAX_PROPERTY_ID.
+  /// Messages for IDs above MAX_PROPERTY_ID.
   uint32_t dropped() const { return this->dropped_; }
   const HistoryPool &history() const { return this->history_; }
 

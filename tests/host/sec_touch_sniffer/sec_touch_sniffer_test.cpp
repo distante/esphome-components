@@ -211,7 +211,6 @@ TEST(SecTouchSnifferTest, AValueTooBigForTheConfiguredPoolIsFlaggedNotStored) {
 }
 
 TEST(SecTouchSnifferTest, WarnsOnceEachTimeAValueStopsFittingThePool) {
-  const std::string pool_warning = "no room in the raw value pool";
   SnifferRig rig(/*raw_value_pool_bytes=*/1);
   rig.receive(UNREGISTERED_ID, "1");
   LogCapture::instance().clear();
@@ -220,13 +219,13 @@ TEST(SecTouchSnifferTest, WarnsOnceEachTimeAValueStopsFittingThePool) {
     rig.receive(UNREGISTERED_ID, "12");
   }
 
-  EXPECT_EQ(LogCapture::instance().count(pool_warning), 1);
+  EXPECT_EQ(LogCapture::instance().count(RAW_VALUE_POOL_FULL_LOG_TEXT), 1);
   EXPECT_EQ(LogCapture::instance().count(" changed ("), 0);
 
   rig.receive(UNREGISTERED_ID, "1");
   rig.receive(UNREGISTERED_ID, "12");
 
-  EXPECT_EQ(LogCapture::instance().count(pool_warning), 2);
+  EXPECT_EQ(LogCapture::instance().count(RAW_VALUE_POOL_FULL_LOG_TEXT), 2);
 }
 
 // Always on: the page is always compiled in, and its records list each property's previous values.

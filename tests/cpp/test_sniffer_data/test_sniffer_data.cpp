@@ -180,6 +180,17 @@ TEST(SnifferData, ARecordThatOnlyFailedHasNullRawAndEmptyHistory) {
             R"("status":"nak","status_at":4000,"reg":false,"pool_full":false,"hist":[]})");
 }
 
+TEST(SnifferData, ANewIdWhoseValueNeverFitThePoolHasNullRawAndSaysPoolFull) {
+  PropertyStore store;
+  ASSERT_TRUE(store.allocate(/*raw_pool_bytes=*/1, /*with_history=*/true));
+
+  record(store, PROPERTY_ID, "70", 2);
+
+  EXPECT_EQ(record_json(store, PROPERTY_ID),
+            R"({"id":5,"cmd":null,"raw":null,"first":null,"last":null,"changed":null,"changes":0,)"
+            R"("status":"unqueried","status_at":null,"reg":false,"pool_full":true,"hist":[]})");
+}
+
 TEST(SnifferData, ATimedOutQueryKeepsTheLastGoodValue) {
   PropertyStore store = allocated_store();
   record(store, PROPERTY_ID, "7", 1);

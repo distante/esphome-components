@@ -452,6 +452,8 @@ sec_touch_sniffer:
 
 When a value doesn't fit, the sniffer keeps the ID's previous value, logs a warning, and the page marks the ID with a red `!`. Raise `raw_value_pool_bytes` and reflash. Each byte comes out of the heap the rest of the firmware (the API, Wi-Fi) shares.
 
+> **With `bluetooth_proxy`:** the sniffer and the API share a tight heap. Under many API reconnects in a row, the controller can still run out of memory and restart ([results](https://github.com/distante/esphome-components/issues/164#issuecomment-7288036155)). The sniffer is a development tool: turn it off when you're not mapping IDs, or lower `raw_value_pool_bytes`.
+
 When a scan has queried all its IDs, polling resumes automatically. If a property ID does not respond within 2 seconds the scan retries it once. If it times out again the ID is skipped and a warning is logged.
 
 ### Sniffer page

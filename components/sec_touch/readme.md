@@ -366,7 +366,7 @@ While a pair runs Automatik Zeit (level 10), its fan entity follows the pair's r
 - **HA commands** work as not following: on, off or a speed sets the pair's level, which switches it to Normal and ends Automatik Zeit.
 - **"On" without a speed** from any off fan, following or not, whose speed is not 1–6 (a special level 7–11, or Not Connected) starts at level 1, with or without `split_special_modes`. [#158](https://github.com/distante/esphome-components/issues/158) plans to make split mode the default.
 - **Updates** when the live state recomputes: on each read of its inputs and at the next switch time. HA gets a new state only when it changes.
-- **Picking Automatic Time** from HA shows the running level at once, or keeps the fan as it was until the pair's level is read back (about a second), so it never shows on first and then off.
+- **Picking Automatic Time** from HA shows at once the level the pair's program runs now, by the table above, so the fan never shows on first and then off. If the program or the panel clock was never read well, the fan stays as it was until the pair's level is read back (about a second).
 - **After a reboot** in Automatik Zeit, the fan publishes nothing until its pair's program and the panel clock are read (seconds), so it never shows on first and then off. If one of them can't be read, the fan shows Automatik Zeit as on once each has been asked.
 - **Mode entities** (`mode_text` sensor and `mode_select`) keep showing `Automatic Time` while the program stops the fan; `Off` means the pair's level is off.
 - **Polling cost.** A following fan adds these reads; a fan-only install had none of them before. Measured on the maintainer's controller:

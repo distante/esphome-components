@@ -197,6 +197,12 @@ class LiveStateModel {
     if (this->pair_level_ != AUTOMATIC_TIME_LEVEL) {
       return LiveState{LIVE_STATE_NOT_RUNNING, LIVE_STATE_NOT_RUNNING, LIVE_STATE_NOT_RUNNING, std::nullopt};
     }
+    return this->compute_as_running(now_ms);
+  }
+
+  /// The state at `now_ms` as if the pair were in Automatik Zeit, whatever its level: what picking Automatik Zeit
+  /// would run. Nullopt while the clock, the mask, or an enabled switch time's time or level was never read well.
+  std::optional<LiveState> compute_as_running(uint32_t now_ms) const {
     if (!this->has_running_inputs()) {
       return std::nullopt;
     }

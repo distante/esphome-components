@@ -150,6 +150,12 @@ class LiveStateModelInputs : public ::testing::Test {
     EXPECT_TRUE(state.has_value());
     return state.value_or(LiveState{"", "", "", std::nullopt});
   }
+  /// The state at the clock read as if the pair were in Automatik Zeit.
+  LiveState state_as_running() {
+    auto state = this->model_.compute_as_running(READ_MS);
+    EXPECT_TRUE(state.has_value());
+    return state.value_or(LiveState{"", "", "", std::nullopt});
+  }
 
   LiveStateModel model_{PAIR};
 };
@@ -460,6 +466,53 @@ TEST_F(LiveStateModelTest, AConflictHasNoRunningLevelValue) {
   this->ready(bit(1) | bit(4), "09:00:00");
 
   EXPECT_EQ(this->state().running_level_value, std::nullopt);
+}
+
+// The program's state at the moment HA picks Automatik Zeit, while the pair still holds its old level.
+TEST_F(LiveStateModelTest, AsRunningGivesTheProgramsStateOutsideAutomatikZeit) {
+  this->ready(bit(1) | bit(2), "13:00:00");
+  this->pair_level(level_text(MAX_NORMAL_LEVEL));
+
+  const LiveState state = this->state_as_running();
+  expect_state(state, switch_time_name(2), running(2), running(1), hours(19));
+  EXPECT_EQ(state.running_level_value, LEVEL_OF[2]);
+  expect_state(this->state(), LIVE_STATE_NOT_RUNNING, LIVE_STATE_NOT_RUNNING, LIVE_STATE_NOT_RUNNING, std::nullopt);
+}
+
+TEST_F(LiveStateModelTest, AsRunningNeedsNoPairLevel) {
+  this->mask(mask_text(bit(2)));
+  this->clock("13:00:00");
+
+  EXPECT_EQ(this->state_as_running().running_level_value, LEVEL_OF[2]);
+}
+
+TEST_F(LiveStateModelInputs, AsRunningNeedsWhatRunningNeeds) {
+  this->switch_time(1);
+  this->mask(mask_text(bit(1)));
+  this->pair_level(level_text(MAX_NORMAL_LEVEL));
+  EXPECT_FALSE(this->model_.compute_as_running(READ_MS).has_value()) << "the clock was never read";
+
+  this->clock("10:00:00");
+  EXPECT_TRUE(this->model_.compute_as_running(READ_MS).has_value());
+}
+
+TEST_F(LiveStateModelTest, AsRunningGivesNoneWhenNoSwitchTimeIsEnabled) {
+  this->ready(0, "13:00:00");
+  this->pair_level(level_text(MAX_NORMAL_LEVEL));
+
+  const LiveState state = this->state_as_running();
+  expect_state(state, LIVE_STATE_NONE, LIVE_STATE_NONE, LIVE_STATE_NONE, std::nullopt);
+  EXPECT_EQ(state.running_level_value, std::nullopt);
+}
+
+TEST_F(LiveStateModelTest, AsRunningGivesAConflictAsComputeDoes) {
+  this->time(4, "08:00:00");
+  this->ready(bit(1) | bit(4), "09:00:00");
+  this->pair_level(level_text(MAX_NORMAL_LEVEL));
+
+  const LiveState state = this->state_as_running();
+  EXPECT_STREQ(state.running_level, LIVE_STATE_CONFLICT);
+  EXPECT_EQ(state.running_level_value, std::nullopt);
 }
 
 // AC 9 and the cases table: a failed or unexpected input after a good read keeps its last good value.

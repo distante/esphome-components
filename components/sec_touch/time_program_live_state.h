@@ -50,6 +50,9 @@ class TimeProgramLiveState : public Component {
 
   /// Whether a GET of each of the pair's inputs ended once since boot, answered or not.
   bool every_input_read_once() const { return this->model_.every_input_read_once(); }
+  /// The pair's state now as if it were in Automatik Zeit: what picking it would run (LiveStateModel's
+  /// compute_as_running).
+  std::optional<LiveState> state_as_running() const;
 
   void loop() override;
   void dump_config() override;

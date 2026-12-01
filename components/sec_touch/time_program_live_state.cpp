@@ -105,6 +105,10 @@ void TimeProgramLiveState::on_task_end_(const BaseTask &task) {
   this->recompute_();
 }
 
+std::optional<LiveState> TimeProgramLiveState::state_as_running() const {
+  return this->model_.compute_as_running(millis());
+}
+
 void TimeProgramLiveState::recompute_() {
   const uint32_t now_ms = millis();
   auto state = this->model_.compute(now_ms);

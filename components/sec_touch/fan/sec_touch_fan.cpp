@@ -166,8 +166,10 @@ void SecTouchFan::control(const fan::FanCall &call) {
 
   const FanStatus prior{this->state, this->speed};
   FanControl decision = decide_fan_control(command, prior, this->split_special_modes_);
+  const std::optional<LiveState> program =
+      this->live_state_ != nullptr ? this->live_state_->state_as_running() : std::nullopt;
   const FanStatus shown =
-      decide_command_display(decision, this->following_, this->running_level_, prior, this->split_special_modes_);
+      decide_command_display(decision, this->following_, program, prior, this->split_special_modes_);
   this->state = shown.on;
   this->speed = shown.speed;
 

@@ -50,6 +50,21 @@ class FanFollowsTest : public LiveStateInputsTest {
     this->panel_answers_get(PAIR_LEVEL_ID, std::to_string(level));
   }
 
+  /// `mode` as the pair's mode select, with the options the tests pick.
+  void set_up_mode_select(SecTouchModeSelect &mode) {
+    this->hub_.register_fan(PAIR_LEVEL_ID, &this->fan_);
+    mode.traits.set_options({MODE_TEXT_OFF, NORMAL_PRESET_NAME, AUTOMATIC_TIME_NAME});
+    mode.setup();
+  }
+
+  /// The queued SET acknowledged, then the fan's level poll answered with `level`.
+  void panel_answers_the_set_and_its_read_back(int level) {
+    this->send_next_task();
+    this->uart_.push_rx(ack_frame());
+    this->hub_.loop_times(3);
+    this->panel_answers_pair_level(level);
+  }
+
   void reach_the_next_change() {
     delay(PAST_THE_NEXT_CHANGE_MS);
     this->live_.loop();
@@ -153,10 +168,8 @@ TEST_F(FanFollowsTest, TheModeSensorNamesAutomaticTimeWhileTheProgramStopsTheFan
 }
 
 TEST_F(FanFollowsTest, TheModeSelectNamesAutomaticTimeWhileTheProgramStopsTheFan) {
-  this->hub_.register_fan(PAIR_LEVEL_ID, &this->fan_);
   SecTouchModeSelect mode{&this->hub_, PAIR_LEVEL_ID};
-  mode.traits.set_options({MODE_TEXT_OFF, NORMAL_PRESET_NAME, AUTOMATIC_TIME_NAME});
-  mode.setup();
+  this->set_up_mode_select(mode);
   this->follow();
 
   this->panel_answers_every_input(AUTOMATIC_TIME_LEVEL, OFF_LEVEL, OFF_LEVEL);
@@ -168,20 +181,15 @@ TEST_F(FanFollowsTest, TheModeSelectNamesAutomaticTimeWhileTheProgramStopsTheFan
 }
 
 TEST_F(FanFollowsTest, PickingAutomaticTimeWhileTheProgramStopsTheFanNeverShowsItOn) {
-  this->hub_.register_fan(PAIR_LEVEL_ID, &this->fan_);
   SecTouchModeSelect mode{&this->hub_, PAIR_LEVEL_ID};
-  mode.traits.set_options({MODE_TEXT_OFF, NORMAL_PRESET_NAME, AUTOMATIC_TIME_NAME});
-  mode.setup();
+  this->set_up_mode_select(mode);
   this->follow();
   this->panel_answers_every_input(OFF_LEVEL, OFF_LEVEL, OFF_LEVEL);
   ASSERT_FALSE(this->fan_.state);
   this->shown_.clear();
 
   mode.make_call().set_option(AUTOMATIC_TIME_NAME).perform();
-  this->send_next_task();  // the SET
-  this->uart_.push_rx(ack_frame());
-  this->hub_.loop_times(3);
-  this->panel_answers_pair_level(AUTOMATIC_TIME_LEVEL);
+  this->panel_answers_the_set_and_its_read_back(AUTOMATIC_TIME_LEVEL);
 
   ASSERT_FALSE(this->shown_.empty());
   for (const Shown &shown : this->shown_) {
@@ -189,6 +197,44 @@ TEST_F(FanFollowsTest, PickingAutomaticTimeWhileTheProgramStopsTheFanNeverShowsI
   }
   this->expect_shown(false, this->fan_.speed, AUTOMATIC_TIME_NAME);
   EXPECT_EQ(std::string(mode.current_option()), AUTOMATIC_TIME_NAME);
+}
+
+// The pair's level reads Automatik Zeit only at the SET's read-back: the fan shows the program's level at the click.
+TEST_F(FanFollowsTest, PickingAutomaticTimeFromAnOnFanShowsTheProgramStoppingItAtOnce) {
+  SecTouchModeSelect mode{&this->hub_, PAIR_LEVEL_ID};
+  this->set_up_mode_select(mode);
+  this->follow();
+  this->panel_answers_every_input(MAX_NORMAL_LEVEL, OFF_LEVEL, OFF_LEVEL);
+  this->expect_shown(true, MAX_NORMAL_LEVEL, NORMAL_PRESET_NAME);
+  this->shown_.clear();
+
+  mode.make_call().set_option(AUTOMATIC_TIME_NAME).perform();
+  this->expect_shown(false, MAX_NORMAL_LEVEL, AUTOMATIC_TIME_NAME);
+  this->panel_answers_the_set_and_its_read_back(AUTOMATIC_TIME_LEVEL);
+
+  ASSERT_FALSE(this->shown_.empty());
+  for (const Shown &shown : this->shown_) {
+    EXPECT_FALSE(shown.on);
+  }
+  this->expect_shown(false, MAX_NORMAL_LEVEL, AUTOMATIC_TIME_NAME);
+}
+
+TEST_F(FanFollowsTest, PickingAutomaticTimeFromAnOnFanShowsTheProgramsSpeedAtOnce) {
+  SecTouchModeSelect mode{&this->hub_, PAIR_LEVEL_ID};
+  this->set_up_mode_select(mode);
+  this->follow();
+  this->panel_answers_every_input(MAX_NORMAL_LEVEL, SOME_NORMAL_LEVEL, SOME_NORMAL_LEVEL);
+  this->shown_.clear();
+
+  mode.make_call().set_option(AUTOMATIC_TIME_NAME).perform();
+  this->expect_shown(true, SOME_NORMAL_LEVEL, AUTOMATIC_TIME_NAME);
+  this->panel_answers_the_set_and_its_read_back(AUTOMATIC_TIME_LEVEL);
+
+  ASSERT_FALSE(this->shown_.empty());
+  for (const Shown &shown : this->shown_) {
+    EXPECT_EQ(shown.speed, SOME_NORMAL_LEVEL);
+  }
+  this->expect_shown(true, SOME_NORMAL_LEVEL, AUTOMATIC_TIME_NAME);
 }
 
 TEST_F(FanFollowsTest, RunningLevelOffShowsTheFanOffAtTheNextChange) {

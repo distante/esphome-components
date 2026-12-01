@@ -61,6 +61,8 @@ CONF_FAN_NUMBER = "fan_number"
 # Panel link problem (GLOSSARY.md).
 CONF_LINK_PROBLEM_AFTER = "link_problem_after"
 CONF_LINK_PROBLEM = "link_problem"
+# The poll cycles link_problem_after must span, so one slow cycle doesn't raise the problem.
+LINK_PROBLEM_AFTER_POLLS = 2
 # The shortest default link_problem_after.
 LINK_PROBLEM_AFTER_FLOOR = cv.positive_time_period_milliseconds("30s")
 # The longest link_problem_after: a sanity bound that stays far inside the uint32_t of milliseconds the hub stores.
@@ -422,7 +424,7 @@ def _link_problem_after_spans_two_polls(config):
     interval = config[CONF_UPDATE_INTERVAL]
     polls = interval.total_milliseconds != SCHEDULER_DONT_RUN
     # Doubled unit by unit, so an error message shows `40s` for `20s`, not `40000ms`.
-    doubled = TimePeriodMilliseconds(**{unit: 2 * value for unit, value in interval.as_dict().items()})
+    doubled = TimePeriodMilliseconds(**{unit: LINK_PROBLEM_AFTER_POLLS * value for unit, value in interval.as_dict().items()})
     two_polls = min(doubled, LINK_PROBLEM_AFTER_CAP)
     if CONF_LINK_PROBLEM_AFTER not in config:
         config = config.copy()

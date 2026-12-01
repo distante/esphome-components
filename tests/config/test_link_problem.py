@@ -30,7 +30,7 @@ def test_the_default_for_a_long_update_interval_is_two_polls() -> None:
     hub = _hub("sec_touch_update_interval_long.yaml")
     interval = cv.positive_time_period_milliseconds(hub[CONF_UPDATE_INTERVAL])
 
-    assert _link_problem_after(hub) == TimePeriodMilliseconds(milliseconds=2 * interval.total_milliseconds)
+    assert _link_problem_after(hub) == TimePeriodMilliseconds(milliseconds=sec_touch.LINK_PROBLEM_AFTER_POLLS * interval.total_milliseconds)
 
 
 def test_the_default_for_update_interval_never_is_the_floor() -> None:

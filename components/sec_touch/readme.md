@@ -423,7 +423,7 @@ When the panel stops answering, every entity keeps its last good state, so readi
 
 | Key | Default | What it does |
 |---|---|---|
-| `link_problem_after` | `30s`, or twice `update_interval` when that is longer, up to the maximum | How long the panel may give no good answer before a timeout raises the problem. |
+| `link_problem_after` | `30s`, or twice `update_interval` when that is longer, up to the maximum. `30s` with `update_interval: never` | How long the panel may give no good answer before a timeout raises the problem. |
 | `link_problem` | not set | Optional `binary_sensor` (device class `problem`, diagnostic). Off from setup, on while the problem is raised. |
 
 | `link_problem_after` limit | Value | Why |
@@ -432,7 +432,13 @@ When the panel stops answering, every entity keeps its last good state, so readi
 | Minimum | More than `0s` | — |
 | Minimum | Twice `update_interval`, or the maximum when that is shorter. Not checked with `update_interval: never` | A silent panel times out at the polling pace, so one slow poll cycle must not raise the problem |
 
-The 2× rule and the default look only at `update_interval`, which paces the fan level polls. Without fans, or with `update_interval: never`, the hub asks the panel only every `global_settings_update_interval` and `time_programs_update_interval`: set `link_problem_after` to at least twice `global_settings_update_interval` there, or one lost reply can raise the problem.
+The 2× rule and the default look only at `update_interval`, which paces the fan level polls. Without fans, or with `update_interval: never`, set `link_problem_after` to at least twice the shortest poll that still runs, or one lost reply can raise the problem:
+
+| The config has | That poll | Its key |
+|---|---|---|
+| A summer ventilation switch, a `clock_drift` sensor, a fan that [follows](#fan-in-automatik-zeit) or a [live-state](#time-program-live-state) entity | Global settings | `global_settings_update_interval` |
+| Only `time_programs:` entries | The time-program blocks | `time_programs_update_interval` |
+| Neither | None: only commands reach the panel | — |
 
 | Event | Effect |
 |---|---|

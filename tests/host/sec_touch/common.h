@@ -100,10 +100,11 @@ class FakeUART : public uart::UARTComponent {
   void check_logger_conflict() override {}
 };
 
-/// The poll intervals every test hub runs with. Codegen always sets them and their defaults live only in the YAML
-/// schema, so these are test values, not the defaults.
+/// The poll intervals and link problem time every test hub runs with. Codegen always sets them and their defaults live
+/// only in the YAML schema, so these are test values, not the defaults.
 constexpr uint32_t TEST_GLOBAL_SETTINGS_INTERVAL_MS = 20000;
 constexpr uint32_t TEST_TIME_PROGRAMS_INTERVAL_MS = 240000;
+constexpr uint32_t TEST_LINK_PROBLEM_AFTER_MS = 30000;
 
 /// Re-exports the hub internals the tests steer. current_running_task_type shows whether a task is still open. The
 /// host platform's millis() is the real clock, so the last_*_ms_ members let a test age a poll's interval instead of
@@ -114,6 +115,7 @@ class TestableSECTouch : public SECTouchComponent {
   TestableSECTouch() {
     this->set_global_settings_update_interval_ms(TEST_GLOBAL_SETTINGS_INTERVAL_MS);
     this->set_time_programs_update_interval_ms(TEST_TIME_PROGRAMS_INTERVAL_MS);
+    this->set_link_problem_after_ms(TEST_LINK_PROBLEM_AFTER_MS);
   }
 
   using SECTouchComponent::current_running_task_type;

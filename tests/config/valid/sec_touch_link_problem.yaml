@@ -1,0 +1,30 @@
+# The hub's opt-in link_problem binary_sensor, with link_problem_after at exactly twice update_interval.
+
+esphome:
+  name: sec-touch-link-problem
+
+esp32:
+  board: esp32dev
+
+logger:
+  # Compiles every ESP_LOG* call, so the compile test sees -Wformat warnings.
+  level: VERY_VERBOSE
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch]
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+  update_interval: 10s
+  link_problem_after: 20s
+  link_problem:
+    name: SEC-Touch link problem

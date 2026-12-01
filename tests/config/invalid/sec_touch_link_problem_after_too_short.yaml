@@ -1,0 +1,25 @@
+# expect-error: link_problem_after (30s) must be at least twice update_interval (20s)
+# A silent panel times out at the polling pace, so one slow cycle must not raise the panel link problem.
+
+esphome:
+  name: link-problem-after-too-short
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch]
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+  update_interval: 20s
+  link_problem_after: 30s

@@ -423,8 +423,16 @@ When the panel stops answering, every entity keeps its last good state, so readi
 
 | Key | Default | What it does |
 |---|---|---|
-| `link_problem_after` | `30s`, or twice `update_interval` when that is longer, up to the maximum | How long the panel may give no good answer before a timeout raises the problem. At most `24h` (the maximum). More than `0s`. At least twice `update_interval`, or the maximum when that is shorter (not checked with `update_interval: never`): a silent panel times out at the polling pace, so one slow poll cycle must not raise it. |
+| `link_problem_after` | `30s`, or twice `update_interval` when that is longer, up to the maximum | How long the panel may give no good answer before a timeout raises the problem. |
 | `link_problem` | not set | Optional `binary_sensor` (device class `problem`, diagnostic). Off from setup, on while the problem is raised. |
+
+| `link_problem_after` limit | Value | Why |
+|---|---|---|
+| Maximum | `24h` | A sanity bound |
+| Minimum | More than `0s` | — |
+| Minimum | Twice `update_interval`, or the maximum when that is shorter. Not checked with `update_interval: never` | A silent panel times out at the polling pace, so one slow poll cycle must not raise the problem |
+
+The 2× rule and the default look only at `update_interval`, which paces the fan level polls. Without fans, or with `update_interval: never`, the hub asks the panel only every `global_settings_update_interval` and `time_programs_update_interval`: set `link_problem_after` to at least twice `global_settings_update_interval` there, or one lost reply can raise the problem.
 
 | Event | Effect |
 |---|---|

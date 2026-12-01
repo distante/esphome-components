@@ -796,7 +796,8 @@ void SECTouchComponent::apply_link_problem_change_(LinkProblemChange change) {
   if (raised) {
     ESP_LOGW(TAG, "%s: no good answer outside scan mode for at least %" PRIu32 " ms, every reading may be stale",
              LINK_PROBLEM_RAISED_LOG, this->link_problem_.get_after_ms());
-    this->status_set_error(LOG_STR("panel link problem"));
+    // No message: ESPHome would store it in a heap vector that is never freed, and the warning above says why.
+    this->status_set_error();
   } else {
     ESP_LOGI(TAG, "%s: the panel answers again", LINK_PROBLEM_CLEARED_LOG);
     this->status_clear_error();

@@ -1,4 +1,4 @@
-# A hub that polls slower than half the 30s link_problem_after floor and leaves link_problem_after out.
+# A hub that polls slower than half the link_problem_after floor and leaves link_problem_after out.
 
 esphome:
   name: sec-touch-update-interval-long

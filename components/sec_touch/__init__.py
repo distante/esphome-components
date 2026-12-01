@@ -417,23 +417,28 @@ CONFIG_SCHEMA = cv.Schema(
 def _link_problem_after_spans_two_polls(config):
     """A silent panel times out at the polling pace, so one slow poll cycle must not raise the panel link problem.
     Left out, link_problem_after takes the floor or two poll cycles, whichever is longer, but never past the cap. Set,
-    it must reach two poll cycles or the cap, whichever is shorter, so the cap is always valid. With update_interval
-    `never` there is no polling pace to check against."""
+    it must reach two poll cycles or the cap, whichever is shorter, so the cap is always valid. Only update_interval is
+    known here, and it paces the fan level polls alone: with update_interval `never` nothing is checked."""
     interval = config[CONF_UPDATE_INTERVAL]
     polls = interval.total_milliseconds != SCHEDULER_DONT_RUN
-    two_polls = min(TimePeriodMilliseconds(milliseconds=2 * interval.total_milliseconds), LINK_PROBLEM_AFTER_CAP)
+    # Doubled unit by unit, so an error message shows `40s` for `20s`, not `40000ms`.
+    doubled = TimePeriodMilliseconds(**{unit: 2 * value for unit, value in interval.as_dict().items()})
+    two_polls = min(doubled, LINK_PROBLEM_AFTER_CAP)
     if CONF_LINK_PROBLEM_AFTER not in config:
         config = config.copy()
         config[CONF_LINK_PROBLEM_AFTER] = max(LINK_PROBLEM_AFTER_FLOOR, two_polls) if polls else LINK_PROBLEM_AFTER_FLOOR
         return config
     after = config[CONF_LINK_PROBLEM_AFTER]
-    if polls and after < two_polls:
-        raise cv.Invalid(
-            f"{CONF_LINK_PROBLEM_AFTER} ({after}) must be at least {two_polls}: twice {CONF_UPDATE_INTERVAL} "
-            f"({interval}), at most {LINK_PROBLEM_AFTER_CAP}",
-            path=[CONF_LINK_PROBLEM_AFTER],
-        )
-    return config
+    if not polls or after >= two_polls:
+        return config
+    if doubled > LINK_PROBLEM_AFTER_CAP:
+        minimum = f"the {LINK_PROBLEM_AFTER_CAP} maximum, as twice {CONF_UPDATE_INTERVAL} ({interval}) is longer"
+    else:
+        minimum = f"twice {CONF_UPDATE_INTERVAL} ({interval}): {two_polls}"
+    raise cv.Invalid(
+        f"{CONF_LINK_PROBLEM_AFTER} ({after}) must be at least {minimum}",
+        path=[CONF_LINK_PROBLEM_AFTER],
+    )
 
 
 CONFIG_SCHEMA = cv.All(

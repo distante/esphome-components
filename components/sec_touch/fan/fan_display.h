@@ -65,8 +65,7 @@ constexpr const char *MODE_TEXT_NOT_CONNECTED = "Not Connected";
 constexpr const char *MODE_TEXT_UNKNOWN = "Unknown";
 
 /// The mode text for `shown`, what the fan shows for `device_level`, its pair's level (nullopt before a good read).
-/// A fan its time program stops still names its preset: the pair is in Automatik Zeit, not off. A pair at
-/// NOT_CONNECTED_LEVEL is Not Connected, though its fan shows off.
+/// A fan its time program stops still names its preset: the pair is in Automatik Zeit, not off.
 inline ModeText decide_mode_text(std::optional<int> device_level, const FanStatus &shown) {
   if (device_level == NOT_CONNECTED_LEVEL) {
     return ModeText::NOT_CONNECTED;

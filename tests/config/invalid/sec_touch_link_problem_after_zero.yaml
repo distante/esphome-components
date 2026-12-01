@@ -1,0 +1,24 @@
+# expect-error: value must be higher than 0s
+
+esphome:
+  name: link-problem-after-zero
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch]
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+  update_interval: never
+  link_problem_after: 0s

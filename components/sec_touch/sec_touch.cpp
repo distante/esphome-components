@@ -794,7 +794,7 @@ void SECTouchComponent::apply_link_problem_change_(LinkProblemChange change) {
   }
   const bool raised = change == LinkProblemChange::LINK_PROBLEM_RAISED;
   if (raised) {
-    ESP_LOGW(TAG, "%s: no good answer from the panel for at least %" PRIu32 " ms, every reading may be stale",
+    ESP_LOGW(TAG, "%s: no good answer outside scan mode for at least %" PRIu32 " ms, every reading may be stale",
              LINK_PROBLEM_RAISED_LOG, this->link_problem_.get_after_ms());
     this->status_set_error(LOG_STR("panel link problem"));
   } else {

@@ -1,4 +1,4 @@
-# expect-error: link_problem_after (30s) must be at least twice update_interval (20s)
+# expect-error: link_problem_after (30s) must be at least 40000ms: twice update_interval (20s)
 
 esphome:
   name: link-problem-after-too-short

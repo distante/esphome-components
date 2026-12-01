@@ -146,7 +146,7 @@ sec_touch:
   update_interval: 5s # 5s is the default
   global_settings_update_interval: 30s # 30s is the default — controls how often global settings (e.g. summer ventilation) are re-polled
   optional_crc: false # false is the default — set to true if your device sends responses without a CRC field
-  link_problem_after: 30s # 30s, or twice update_interval when that is longer, is the default — see "Panel link problem"
+  link_problem_after: 30s # optional — see "Panel link problem"
   link_problem: # optional — a binary_sensor, on while the panel link problem is raised
     name: "SEC-Touch link problem"
 
@@ -423,7 +423,7 @@ When the panel stops answering, every entity keeps its last good state, so readi
 
 | Key | Default | What it does |
 |---|---|---|
-| `link_problem_after` | `30s`, or twice `update_interval` when that is longer, up to the maximum | How long the panel may give no good answer before a timeout raises the problem. At most `24h` (the maximum). At least twice `update_interval` (not checked with `update_interval: never`): a silent panel times out at the polling pace, so one slow poll cycle must not raise it. |
+| `link_problem_after` | `30s`, or twice `update_interval` when that is longer, up to the maximum | How long the panel may give no good answer before a timeout raises the problem. At most `24h` (the maximum). More than `0s`. At least twice `update_interval`, or the maximum when that is shorter (not checked with `update_interval: never`): a silent panel times out at the polling pace, so one slow poll cycle must not raise it. |
 | `link_problem` | not set | Optional `binary_sensor` (device class `problem`, diagnostic). Off from setup, on while the problem is raised. |
 
 | Event | Effect |

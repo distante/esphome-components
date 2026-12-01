@@ -146,7 +146,7 @@ sec_touch:
   update_interval: 5s # 5s is the default
   global_settings_update_interval: 30s # 30s is the default — controls how often global settings (e.g. summer ventilation) are re-polled
   optional_crc: false # false is the default — set to true if your device sends responses without a CRC field
-  link_problem_after: 30s # 30s is the default — see "Panel link problem"
+  link_problem_after: 30s # 30s, or twice update_interval when that is longer, is the default — see "Panel link problem"
   link_problem: # optional — a binary_sensor, on while the panel link problem is raised
     name: "SEC-Touch link problem"
 
@@ -423,17 +423,17 @@ When the panel stops answering, every entity keeps its last good state, so readi
 
 | Key | Default | What it does |
 |---|---|---|
-| `link_problem_after` | `30s` | How long the panel may give no good answer before a timeout raises the problem. At least twice `update_interval` (not checked with `update_interval: never`): a silent panel times out at the polling pace, so one slow poll cycle must not raise it. |
+| `link_problem_after` | `30s`, or twice `update_interval` when that is longer | How long the panel may give no good answer before a timeout raises the problem. At least twice `update_interval` (not checked with `update_interval: never`): a silent panel times out at the polling pace, so one slow poll cycle must not raise it. |
 | `link_problem` | not set | Optional `binary_sensor` (device class `problem`, diagnostic). Off from setup, on while the problem is raised. |
 
 | Event | Effect |
 |---|---|
-| A GET or SET times out, and the last good answer (or setup) is `link_problem_after` old or more | Raised: the hub's error status is set (device log, `status_led`), one warning is logged, the sensor turns on |
-| A GET or SET is answered: a data frame that passed the checks, or a SET's ACK | Cleared: the error status clears, one info line is logged, the sensor turns off. The clock restarts. |
+| A GET or SET times out, and the last good answer (or setup) is `link_problem_after` old or more | Raised: the hub's error status is set (device log, `status_led`), the hub logs one warning and ESPHome adds its own error-flag line, the sensor turns on |
+| A GET or SET is answered: a data frame that passed the checks, or a SET's ACK | Cleared: the error status clears, the hub logs one info line and ESPHome adds its own error-flag line, the sensor turns off. The clock restarts. |
 | A value an entity can't read ([Unknown values](#unknown-values)) | Counts as an answer |
 | A NAK, or a malformed reply | Neither raises nor clears, the clock runs on |
-| A task thrown away when a sniffer scan starts or ends | Nothing |
-| A sniffer scan | Nothing raises or clears it, and the clock pauses until the scan ends |
+| A task thrown away when scan mode starts or ends | Nothing |
+| A sniffer scan, write probe or restore (scan mode) | Nothing raises or clears it, and the clock pauses until scan mode ends |
 
 Nothing runs between timeouts: only a timeout raises it. Entities publish as before while it is raised, and nothing is written to the panel.
 

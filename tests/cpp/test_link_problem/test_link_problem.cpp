@@ -1,21 +1,22 @@
 #include <gtest/gtest.h>
 
 #include "sec_touch/link_problem.h"
+#include "sec_touch/time_units.h"
 
 using esphome::sec_touch::LinkProblemChange;
 using esphome::sec_touch::LinkProblemTracker;
+using esphome::sec_touch::MS_PER_S;
 using esphome::sec_touch::TaskEnd;
 
 namespace {
 
-constexpr uint32_t SECOND_MS = 1000;
-constexpr uint32_t AFTER_MS = 30 * SECOND_MS;
+constexpr uint32_t AFTER_MS = 30 * MS_PER_S;
 constexpr bool NOT_DROPPED = false;
 constexpr bool DROPPED = true;
 
 /// Seconds after setup, as a millis() reading. Setup is at a nonzero reading, as on the device.
-constexpr uint32_t SETUP_MS = 5 * SECOND_MS;
-constexpr uint32_t at(uint32_t seconds) { return SETUP_MS + seconds * SECOND_MS; }
+constexpr uint32_t SETUP_MS = 5 * MS_PER_S;
+constexpr uint32_t at(uint32_t seconds) { return SETUP_MS + seconds * MS_PER_S; }
 
 class LinkProblemTrackerTest : public ::testing::Test {
  protected:
@@ -59,7 +60,6 @@ TEST_F(LinkProblemTrackerTest, ATimeoutExactlyAtTheLimitRaisesIt) {
   EXPECT_EQ(this->timeout_at(30), LinkProblemChange::LINK_PROBLEM_RAISED);
 }
 
-// No timer runs between timeouts: only a timeout can raise it.
 TEST_F(LinkProblemTrackerTest, NoTimeoutNoProblem) {
   EXPECT_EQ(this->tracker_.record(TaskEnd::TASK_END_NAK, NOT_DROPPED, at(100)),
             LinkProblemChange::LINK_PROBLEM_UNCHANGED);
@@ -139,7 +139,6 @@ TEST_F(LinkProblemTrackerTest, NothingClearsItDuringAScan) {
   EXPECT_TRUE(this->tracker_.is_raised());
 }
 
-// An answer during a scan leaves the clock alone too: after the scan it resumes where it stopped.
 TEST_F(LinkProblemTrackerTest, AnAnswerDuringAScanDoesNotRestartTheClock) {
   this->tracker_.begin_scan(at(20));
   this->answer_at(25);
@@ -148,7 +147,6 @@ TEST_F(LinkProblemTrackerTest, AnAnswerDuringAScanDoesNotRestartTheClock) {
   EXPECT_EQ(this->timeout_at(40), LinkProblemChange::LINK_PROBLEM_RAISED);
 }
 
-// enter_scan_mode() may run while a scan is already on, and exit_scan_mode() while none is.
 TEST_F(LinkProblemTrackerTest, ASecondBeginOrEndOfAScanChangesNothing) {
   this->tracker_.begin_scan(at(10));
   this->tracker_.begin_scan(at(200));
@@ -162,12 +160,12 @@ TEST_F(LinkProblemTrackerTest, ASecondBeginOrEndOfAScanChangesNothing) {
 TEST(LinkProblemTrackerClock, TheAgeSurvivesMillisWrappingAround) {
   LinkProblemTracker tracker;
   tracker.set_after_ms(AFTER_MS);
-  const uint32_t setup = UINT32_MAX - 10 * SECOND_MS;
+  const uint32_t setup = UINT32_MAX - 10 * MS_PER_S;
   tracker.start(setup);
 
-  EXPECT_EQ(tracker.record(TaskEnd::TASK_END_TIMEOUT, NOT_DROPPED, setup + 29 * SECOND_MS),
+  EXPECT_EQ(tracker.record(TaskEnd::TASK_END_TIMEOUT, NOT_DROPPED, setup + 29 * MS_PER_S),
             LinkProblemChange::LINK_PROBLEM_UNCHANGED);
-  EXPECT_EQ(tracker.record(TaskEnd::TASK_END_TIMEOUT, NOT_DROPPED, setup + 31 * SECOND_MS),
+  EXPECT_EQ(tracker.record(TaskEnd::TASK_END_TIMEOUT, NOT_DROPPED, setup + 31 * MS_PER_S),
             LinkProblemChange::LINK_PROBLEM_RAISED);
 }
 

@@ -34,7 +34,7 @@ from esphome.const import (
     ENTITY_CATEGORY_DIAGNOSTIC,
     SCHEDULER_DONT_RUN,
 )
-from esphome.core import CORE
+from esphome.core import CORE, TimePeriodMilliseconds
 from esphome.core.entity_helpers import WEBSERVER_SORTING_SCHEMA
 
 from .header_reader import HeaderReader
@@ -61,6 +61,8 @@ CONF_FAN_NUMBER = "fan_number"
 # Panel link problem (GLOSSARY.md).
 CONF_LINK_PROBLEM_AFTER = "link_problem_after"
 CONF_LINK_PROBLEM = "link_problem"
+# link_problem_after when the user leaves it out, unless twice update_interval is longer.
+LINK_PROBLEM_AFTER_FLOOR = cv.positive_time_period_milliseconds("30s")
 
 # Time programs (.specs/time-programs.md, "Configuration").
 CONF_TIME_PROGRAMS = "time_programs"
@@ -394,9 +396,7 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Optional(CONF_LIVE_STATES): cv.ensure_list(
             FAN_PAIR_SCHEMA.extend({cv.GenerateID(): cv.declare_id(TimeProgramLiveState)})
         ),
-        cv.Optional(
-            CONF_LINK_PROBLEM_AFTER, default="30s"
-        ): cv.positive_time_period_milliseconds,
+        cv.Optional(CONF_LINK_PROBLEM_AFTER): cv.positive_time_period_milliseconds,
         cv.Optional(CONF_LINK_PROBLEM): esphome_binary_sensor.binary_sensor_schema(
             device_class=DEVICE_CLASS_PROBLEM,
             entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
@@ -407,12 +407,19 @@ CONFIG_SCHEMA = cv.Schema(
 
 def _link_problem_after_spans_two_polls(config):
     """A silent panel times out at the polling pace, so one slow poll cycle must not raise the panel link problem.
-    With update_interval `never` there is no polling pace to check against."""
-    after = config[CONF_LINK_PROBLEM_AFTER]
+    Left out, link_problem_after takes the floor or two poll cycles, whichever is longer. With update_interval `never`
+    there is no polling pace to check against."""
     interval = config[CONF_UPDATE_INTERVAL]
-    if interval.total_milliseconds == SCHEDULER_DONT_RUN:
+    polls = interval.total_milliseconds != SCHEDULER_DONT_RUN
+    two_polls = TimePeriodMilliseconds(milliseconds=2 * interval.total_milliseconds)
+    if CONF_LINK_PROBLEM_AFTER not in config:
+        config = config.copy()
+        config[CONF_LINK_PROBLEM_AFTER] = (
+            max(LINK_PROBLEM_AFTER_FLOOR, two_polls) if polls else LINK_PROBLEM_AFTER_FLOOR
+        )
         return config
-    if after.total_milliseconds < 2 * interval.total_milliseconds:
+    after = config[CONF_LINK_PROBLEM_AFTER]
+    if polls and after < two_polls:
         raise cv.Invalid(
             f"{CONF_LINK_PROBLEM_AFTER} ({after}) must be at least twice {CONF_UPDATE_INTERVAL} ({interval})",
             path=[CONF_LINK_PROBLEM_AFTER],

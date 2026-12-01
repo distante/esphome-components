@@ -189,8 +189,8 @@ class SECTouchComponent : public PollingComponent, public uart::UARTDevice {
   std::unique_ptr<BaseTask> finish_in_flight_task_(TaskEnd end);
   /// Takes the task in flight off the line and clears the watchdog, so the next task can go out.
   std::unique_ptr<BaseTask> take_in_flight_task_();
-  /// The one way a task ends, dropped ones included: tells every task-end listener how, then frees it. Nothing for
-  /// nullptr.
+  /// The one way a task ends, dropped ones included: updates the panel link problem, tells every task-end listener
+  /// how, then frees it. Nothing for nullptr.
   void end_task_(std::unique_ptr<BaseTask> task, TaskEnd end);
   /// Ends `task` as dropped (BaseTask::dropped), as a timeout.
   void drop_task_(std::unique_ptr<BaseTask> task);

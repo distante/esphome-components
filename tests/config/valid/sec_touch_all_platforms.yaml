@@ -45,6 +45,8 @@ uart:
 
 sec_touch:
   uart_id: sec_touch_uart
+  link_problem:
+    name: "Link Problem"
   time_programs:
     - fan_number: 1
       refresh:

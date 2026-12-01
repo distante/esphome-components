@@ -1,5 +1,4 @@
 # expect-error: link_problem_after (30s) must be at least twice update_interval (20s)
-# A silent panel times out at the polling pace, so one slow cycle must not raise the panel link problem.
 
 esphome:
   name: link-problem-after-too-short

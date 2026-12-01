@@ -156,6 +156,17 @@ class TestableSECTouch : public SECTouchComponent {
   void age_task_past_watchdog() { this->task_start_time_ = millis() - (TASK_TIMEOUT_MS + 1); }
 };
 
+/// A property id the panel never answers, so its GET always runs into the watchdog.
+constexpr int UNANSWERED_PROPERTY_ID = 500;
+
+/// Sends a GET the panel never answers and lets the watchdog end it.
+inline void time_out_a_get(TestableSECTouch &hub) {
+  hub.add_discovery_get_task(UNANSWERED_PROPERTY_ID);
+  hub.loop();
+  hub.age_task_past_watchdog();
+  hub.loop();
+}
+
 /// The panel answers the GET in flight: its ACK, then `raw` for `property_id`, and the hub reads both.
 inline void answer_get_in_flight(TestableSECTouch &hub, FakeUART &uart, int property_id, const std::string &raw) {
   uart.push_rx(concat(ack_frame(), data_frame(property_id, raw)));

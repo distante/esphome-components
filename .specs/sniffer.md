@@ -64,6 +64,7 @@ Decided in [How do the sniffer goal and the catalogue reach the device–page co
 Decided in [How does a write probe run, and how does it fail safely?](https://github.com/distante/esphome-components/issues/98), with the contract and the SET retry from [How do capture scans and write probes reach the device–page contract?](https://github.com/distante/esphome-components/issues/99). The device runs a write probe as **one request** ("probe ID X with value V") on its main loop, restore included, so closing the tab or losing WiFi mid-probe still restores. It knows nothing about experiments: which values may be probed is the page's rule ([Experiments](#experiments)).
 
 - **Exclusive, polling paused.** A probe takes the run slot and runs in scan mode, so regular polling is paused until it ends.
+- **Link problem frozen.** Scan mode also freezes the [panel link problem](../components/sec_touch/readme.md#panel-link-problem).
 - **No confirmation, no stop.** Once started, a probe always runs to its end (under a minute, about 50 s with every retry). A stop request during a probe or restore is a 200 no-op.
 
 **Steps**

@@ -15,6 +15,8 @@ using esphome::sec_touch::decide_mode_text;
 using esphome::sec_touch::FanControl;
 using esphome::sec_touch::FanStatus;
 using esphome::sec_touch::holds_first_display;
+using esphome::sec_touch::LIVE_STATE_NONE;
+using esphome::sec_touch::LiveState;
 using esphome::sec_touch::MAX_NORMAL_LEVEL;
 using esphome::sec_touch::MIN_NORMAL_LEVEL;
 using esphome::sec_touch::ModeText;
@@ -178,28 +180,50 @@ const FanControl PICK_AUTOMATIC_TIME{AUTOMATIC_TIME_LEVEL, /*on=*/true, AUTOMATI
                                      /*reset_preset_to_normal=*/false};
 /// HA sets a normal level.
 const FanControl SET_LEVEL_4{ON_AT_4.speed, ON_AT_4.on, ON_AT_4.speed, /*reset_preset_to_normal=*/true};
+
+/// The pair's program at the click, as if the pair were in Automatik Zeit: running `level`.
+LiveState program_running(int level) { return LiveState{"", "", "", std::nullopt, level}; }
+/// No switch time enabled; a conflict has no running level value either.
+const LiveState PROGRAM_NONE{LIVE_STATE_NONE, LIVE_STATE_NONE, LIVE_STATE_NONE, std::nullopt, std::nullopt};
+/// An input the program's level needs was never read well.
+const std::optional<LiveState> PROGRAM_UNKNOWN = std::nullopt;
 }  // namespace
 
-// The pair's level reads Automatik Zeit only once the SET is answered, and its running level comes with it.
-TEST_P(FanDisplay, PickingAutomatikZeitBeforeItsRunningLevelKeepsWhatTheFanShowed) {
-  expect_status(decide_command_display(PICK_AUTOMATIC_TIME, FOLLOWING, std::nullopt, OFF_AT_3, this->split()),
+TEST_P(FanDisplay, PickingAutomatikZeitWhileTheProgramIsUnknownKeepsWhatTheFanShowed) {
+  expect_status(decide_command_display(PICK_AUTOMATIC_TIME, FOLLOWING, PROGRAM_UNKNOWN, OFF_AT_3, this->split()),
                 OFF_AT_3);
 }
 
-TEST_P(FanDisplay, PickingAutomatikZeitShowsAKnownRunningLevel) {
-  expect_status(decide_command_display(PICK_AUTOMATIC_TIME, FOLLOWING, OFF_LEVEL, ON_AT_4, this->split()),
-                FanStatus{false, ON_AT_4.speed});
-  expect_status(decide_command_display(PICK_AUTOMATIC_TIME, FOLLOWING, MAX_NORMAL_LEVEL, OFF_AT_3, this->split()),
-                FanStatus{true, MAX_NORMAL_LEVEL});
+TEST_P(FanDisplay, PickingAutomatikZeitShowsTheProgramsLevelAtOnce) {
+  const FanStatus on_at_6{true, MAX_NORMAL_LEVEL};
+  expect_status(
+      decide_command_display(PICK_AUTOMATIC_TIME, FOLLOWING, program_running(OFF_LEVEL), on_at_6, this->split()),
+      FanStatus{false, MAX_NORMAL_LEVEL});
+  expect_status(
+      decide_command_display(PICK_AUTOMATIC_TIME, FOLLOWING, program_running(OFF_AT_3.speed), on_at_6, this->split()),
+      FanStatus{true, OFF_AT_3.speed});
+}
+
+TEST_P(FanDisplay, PickingAutomatikZeitWithASpecialProgramLevelShowsItAsNotFollowing) {
+  expect_status(
+      decide_command_display(PICK_AUTOMATIC_TIME, FOLLOWING, program_running(BURST_LEVEL), OFF_AT_3, this->split()),
+      this->automatic_time_without_following());
+}
+
+TEST_P(FanDisplay, PickingAutomatikZeitWithNoProgramLevelShowsItAsNotFollowing) {
+  expect_status(decide_command_display(PICK_AUTOMATIC_TIME, FOLLOWING, PROGRAM_NONE, OFF_AT_3, this->split()),
+                this->automatic_time_without_following());
 }
 
 TEST_P(FanDisplay, PickingAutomatikZeitWithoutFollowingShowsTheCommand) {
-  expect_status(decide_command_display(PICK_AUTOMATIC_TIME, !FOLLOWING, OFF_LEVEL, OFF_AT_3, this->split()),
-                FanStatus{true, AUTOMATIC_TIME_LEVEL});
+  expect_status(
+      decide_command_display(PICK_AUTOMATIC_TIME, !FOLLOWING, program_running(OFF_LEVEL), OFF_AT_3, this->split()),
+      FanStatus{true, AUTOMATIC_TIME_LEVEL});
 }
 
 TEST_P(FanDisplay, ANormalLevelFromHaShowsTheCommand) {
-  expect_status(decide_command_display(SET_LEVEL_4, FOLLOWING, OFF_LEVEL, OFF_AT_3, this->split()), ON_AT_4);
+  expect_status(decide_command_display(SET_LEVEL_4, FOLLOWING, program_running(OFF_LEVEL), OFF_AT_3, this->split()),
+                ON_AT_4);
 }
 
 TEST(HoldsFirstDisplay, AFollowingFanInAutomatikZeitWaitsForItsLiveState) {

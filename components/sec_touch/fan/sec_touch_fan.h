@@ -32,6 +32,8 @@ class SecTouchFan : public Component, public fan::Fan {
 
   /// The pair's level as last read, or the level HA last wrote until its read-back; nullopt until either.
   std::optional<int> device_level_;
+  /// HA's command set `device_level_` and the level ID hasn't answered since, well or not.
+  bool awaits_read_back_{false};
   /// The pair's running level while the fan follows it and the pair has one.
   std::optional<int> running_level_;
   TimeProgramLiveState *live_state_{nullptr};

@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "../fan_level.h"
+#include "../time_program_live_model.h"
 #include "fan_control.h"
 
 namespace esphome {
@@ -44,17 +45,18 @@ inline FanStatus decide_fan_display(int device_level, std::optional<int> running
 }
 
 /// What a fan shows right after HA's command `decision`, from `prior`, what it showed before. A following fan that HA
-/// puts in Automatik Zeit shows its running level, and keeps `prior` until it has one: showing the command would
-/// show the fan on until the SET's read-back brings the running level.
-inline FanStatus decide_command_display(const FanControl &decision, bool following, std::optional<int> running_level,
-                                        const FanStatus &prior, bool split_special_modes) {
+/// puts in Automatik Zeit shows `program`, its pair's state as if already in Automatik Zeit, and keeps `prior` while
+/// that is unknown: the pair's level reads Automatik Zeit only at the SET's read-back.
+inline FanStatus decide_command_display(const FanControl &decision, bool following,
+                                        const std::optional<LiveState> &program, const FanStatus &prior,
+                                        bool split_special_modes) {
   if (!following || decision.level != AUTOMATIC_TIME_LEVEL) {
     return FanStatus{decision.on, decision.speed};
   }
-  if (!running_level.has_value()) {
+  if (!program.has_value()) {
     return prior;
   }
-  return decide_fan_display(AUTOMATIC_TIME_LEVEL, running_level, prior, split_special_modes);
+  return decide_fan_display(AUTOMATIC_TIME_LEVEL, program->running_level_value, prior, split_special_modes);
 }
 
 /// What a fan's mode text sensor shows: these words, or the fan's preset.

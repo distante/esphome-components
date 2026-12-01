@@ -28,6 +28,7 @@ SecTouchFan::SecTouchFan(SECTouchComponent *parent, int level_id, int label_id)
                raw.c_str());
       return;
     }
+    this->awaits_read_back_ = false;
 
     const std::optional<int> level = parse_fan_level(raw);
     if (!level.has_value()) {
@@ -75,8 +76,8 @@ void SecTouchFan::on_live_state_(const std::optional<LiveState> &state) {
   if (!this->device_level_.has_value()) {
     return;
   }
-  // The pair's level ID still holds the level before the queued SET: showing now would undo what HA just set.
-  if (this->parent->has_pending_set_task_for(this->level_id)) {
+  // The live state still computes from the pair's level before HA's command: showing now would undo what HA just set.
+  if (this->awaits_read_back_) {
     return;
   }
   // The hub hands each answer of the level ID to the live state's string listener before this fan's recursive
@@ -166,12 +167,15 @@ void SecTouchFan::control(const fan::FanCall &call) {
 
   const FanStatus prior{this->state, this->speed};
   FanControl decision = decide_fan_control(command, prior, this->split_special_modes_);
+  const std::optional<LiveState> program =
+      this->live_state_ != nullptr ? this->live_state_->state_as_running() : std::nullopt;
   const FanStatus shown =
-      decide_command_display(decision, this->following_, this->running_level_, prior, this->split_special_modes_);
+      decide_command_display(decision, this->following_, program, prior, this->split_special_modes_);
   this->state = shown.on;
   this->speed = shown.speed;
 
   this->device_level_ = decision.level;
+  this->awaits_read_back_ = true;
 
   if (decision.level == OFF_LEVEL) {
     ESP_LOGI(TAG, "[State Update for %d] - Turning off", this->level_id);

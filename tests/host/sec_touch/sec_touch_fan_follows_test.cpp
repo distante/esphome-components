@@ -21,6 +21,8 @@ namespace {
 const int LABEL_ID = FAN_LABEL_IDS[PAIR - 1];
 /// A normal level the tests feed in: a running level, the pair's level or a speed HA sets.
 constexpr int SOME_NORMAL_LEVEL = 3;
+/// A pair level answer the fan level meaning rule rejects.
+constexpr int UNREADABLE_LEVEL = 37;
 
 /// What the fan showed at one publish.
 struct Shown {
@@ -57,11 +59,15 @@ class FanFollowsTest : public LiveStateInputsTest {
     mode.setup();
   }
 
-  /// The queued SET acknowledged, then the fan's level poll answered with `level`.
-  void panel_answers_the_set_and_its_read_back(int level) {
+  void panel_acknowledges_the_set() {
     this->send_next_task();
     this->uart_.push_rx(ack_frame());
     this->hub_.loop_times(3);
+  }
+
+  /// The queued SET acknowledged, then the fan's level poll answered with `level`.
+  void panel_answers_the_set_and_its_read_back(int level) {
+    this->panel_acknowledges_the_set();
     this->panel_answers_pair_level(level);
   }
 
@@ -199,7 +205,6 @@ TEST_F(FanFollowsTest, PickingAutomaticTimeWhileTheProgramStopsTheFanNeverShowsI
   EXPECT_EQ(std::string(mode.current_option()), AUTOMATIC_TIME_NAME);
 }
 
-// The pair's level reads Automatik Zeit only at the SET's read-back: the fan shows the program's level at the click.
 TEST_F(FanFollowsTest, PickingAutomaticTimeFromAnOnFanShowsTheProgramStoppingItAtOnce) {
   SecTouchModeSelect mode{&this->hub_, PAIR_LEVEL_ID};
   this->set_up_mode_select(mode);
@@ -235,6 +240,27 @@ TEST_F(FanFollowsTest, PickingAutomaticTimeFromAnOnFanShowsTheProgramsSpeedAtOnc
     EXPECT_EQ(shown.speed, SOME_NORMAL_LEVEL);
   }
   this->expect_shown(true, SOME_NORMAL_LEVEL, AUTOMATIC_TIME_NAME);
+}
+
+// The live state has no state until the pair's level reads well: a clock answer before the read-back brings one.
+TEST_F(FanFollowsTest, PickingAutomaticTimeBeforeThePairLevelReadsWellNeverShowsTheFanOn) {
+  SecTouchModeSelect mode{&this->hub_, PAIR_LEVEL_ID};
+  this->set_up_mode_select(mode);
+  this->follow();
+  this->panel_answers_every_input(UNREADABLE_LEVEL, OFF_LEVEL, OFF_LEVEL);
+  this->shown_.clear();
+
+  mode.make_call().set_option(AUTOMATIC_TIME_NAME).perform();
+  this->panel_acknowledges_the_set();
+  this->hub_.add_global_setting_tasks_to_queue();
+  this->send_next_task();
+  this->panel_answers_get(CLOCK_PROPERTY_ID, CLOCK);
+  this->panel_answers_pair_level(AUTOMATIC_TIME_LEVEL);
+
+  ASSERT_FALSE(this->shown_.empty());
+  for (const Shown &shown : this->shown_) {
+    EXPECT_FALSE(shown.on);
+  }
 }
 
 TEST_F(FanFollowsTest, RunningLevelOffShowsTheFanOffAtTheNextChange) {

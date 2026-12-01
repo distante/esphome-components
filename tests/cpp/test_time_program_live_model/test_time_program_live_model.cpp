@@ -145,14 +145,11 @@ class LiveStateModelInputs : public ::testing::Test {
   bool has_state() const { return this->model_.compute(READ_MS).has_value(); }
 
   /// The state `after_ms` after the clock read.
-  LiveState state(uint32_t after_ms = 0) {
-    auto state = this->model_.compute(READ_MS + after_ms);
-    EXPECT_TRUE(state.has_value());
-    return state.value_or(LiveState{"", "", "", std::nullopt});
-  }
+  LiveState state(uint32_t after_ms = 0) { return expect_value(this->model_.compute(READ_MS + after_ms)); }
   /// The state at the clock read as if the pair were in Automatik Zeit.
-  LiveState state_as_running() {
-    auto state = this->model_.compute_as_running(READ_MS);
+  LiveState state_as_running() { return expect_value(this->model_.compute_as_running(READ_MS)); }
+
+  static LiveState expect_value(const std::optional<LiveState> &state) {
     EXPECT_TRUE(state.has_value());
     return state.value_or(LiveState{"", "", "", std::nullopt});
   }
@@ -468,7 +465,6 @@ TEST_F(LiveStateModelTest, AConflictHasNoRunningLevelValue) {
   EXPECT_EQ(this->state().running_level_value, std::nullopt);
 }
 
-// The program's state at the moment HA picks Automatik Zeit, while the pair still holds its old level.
 TEST_F(LiveStateModelTest, AsRunningGivesTheProgramsStateOutsideAutomatikZeit) {
   this->ready(bit(1) | bit(2), "13:00:00");
   this->pair_level(level_text(MAX_NORMAL_LEVEL));

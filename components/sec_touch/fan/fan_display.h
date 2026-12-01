@@ -46,7 +46,7 @@ inline FanStatus decide_fan_display(int device_level, std::optional<int> running
 
 /// What a fan shows right after HA's command `decision`, from `prior`, what it showed before. A following fan that HA
 /// puts in Automatik Zeit shows `program`, its pair's state as if already in Automatik Zeit, and keeps `prior` while
-/// that is unknown: the pair's level reads Automatik Zeit only at the SET's read-back, seconds later.
+/// that is unknown: the pair's level reads Automatik Zeit only at the SET's read-back.
 inline FanStatus decide_command_display(const FanControl &decision, bool following,
                                         const std::optional<LiveState> &program, const FanStatus &prior,
                                         bool split_special_modes) {

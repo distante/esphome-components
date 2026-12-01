@@ -1,5 +1,6 @@
 #include "sec_touch_mode_select.h"
 #include "../fan/sec_touch_fan.h"
+#include "esphome/core/controller_registry.h"
 #include "esphome/core/log.h"
 
 namespace esphome {
@@ -32,8 +33,7 @@ void SecTouchModeSelect::sync_from_fan_() {
       this->publish_state(MODE_TEXT_OFF);
       return;
     case ModeText::NOT_CONNECTED:
-      // NOT_CONNECTED_LEVEL is a sentinel, not a mode. Selects can only publish strings
-      // from their option list, so leave the previous value untouched.
+      this->clear_state_();
       return;
     case ModeText::PRESET:
       break;
@@ -47,9 +47,26 @@ void SecTouchModeSelect::sync_from_fan_() {
   this->publish_state(preset);
 }
 
+void SecTouchModeSelect::clear_state_() {
+  if (!this->has_state()) {
+    return;
+  }
+  this->set_has_state(false);
+#if defined(USE_CONTROLLER_REGISTRY)
+  ControllerRegistry::notify_select_update(this);
+#endif
+}
+
 void SecTouchModeSelect::control(const std::string &value) {
   if (this->fan_ == nullptr) {
     ESP_LOGW(TAG, "control(%s) called but no fan resolved", value.c_str());
+    return;
+  }
+
+  // The pair has no fan, so no mode applies.
+  if (this->fan_->mode_text() == ModeText::NOT_CONNECTED) {
+    ESP_LOGW(TAG, "level_id %d is %s: mode %s %s", this->level_id_, MODE_TEXT_NOT_CONNECTED, value.c_str(),
+             MODE_NOT_WRITTEN_LOG_SUFFIX);
     return;
   }
 

@@ -393,6 +393,27 @@ fan:
     follow_time_program: false   # optional, default true
 ```
 
+## Unknown values
+
+Each entity reads the value exactly as the panel sent it. A value it doesn't know (`abc`, `3x`, `0B00`, a level outside the table, a clock with trailing characters) changes nothing: the entity keeps its last good state and logs a warning that names the property ID and the value. Before its first good value, the entity stays in its initial state. The fan publishes nothing until its first good level, so the mode text has no state; the mode select shows `Off` from setup.
+
+| Entity | Known values |
+|---|---|
+| Fan, mode text, mode select | a [fan pair level](#fan-pair-level-special-values) |
+| Fan label | a number in the label table (`NAME_MAPPING` in `protocol_ids.h`) |
+| Summer ventilation switch | the ON and OFF values of [Global Settings](#global-settings) |
+| Clock drift sensor | date exactly `DD.MM.YY`, clock exactly `HH:MM:SS` |
+| Time program: time, level, enabled | the [meaning rules](../../.specs/time-programs.md#known-property-catalogue) |
+| Time program live state | its inputs, by the same rules ([cases](../../.specs/time-programs.md#live-state)) |
+
+A [Not Connected](#fan-pair-level-special-values) pair has no fan:
+
+| Entity | Shows | A command |
+|---|---|---|
+| Fan | off | goes to the panel as usual |
+| Mode text | `Not Connected` | — |
+| Mode select | no option (HA: unknown) | writes nothing, logs a warning |
+
 ## Logging
 
 Each component uses a distinct log tag. You can suppress noisy tags without hiding everything by adding a `logger` block to your YAML:
@@ -935,7 +956,7 @@ Stored on `GLOBAL_SETTING_IDS` array as:
 
 | ID | Description | ON value | OFF value |
 |----|-------------|----------|-----------|
-| 48 | Summer Ventilation | `0` | `800` |
+| 48 | Summer Ventilation | `0A00` | `0800` |
 
 ---
 ### ⚠️ ID Mapping to Hardware Fan Pair

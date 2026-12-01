@@ -145,8 +145,12 @@ TEST(ModeText, APairAtLevelOffIsOff) { EXPECT_EQ(decide_mode_text(OFF_LEVEL, OFF
 
 TEST(ModeText, AnOffFanBeforeAnyReadIsOff) { EXPECT_EQ(decide_mode_text(std::nullopt, OFF_AT_3), ModeText::OFF); }
 
-TEST(ModeText, ANotConnectedFanIsOff) {
-  EXPECT_EQ(decide_mode_text(NOT_CONNECTED_LEVEL, FanStatus{false, NOT_CONNECTED_LEVEL}), ModeText::OFF);
+TEST(ModeText, ANotConnectedPairIsNotConnectedThoughItsFanIsOff) {
+  EXPECT_EQ(decide_mode_text(NOT_CONNECTED_LEVEL, FanStatus{false, NOT_CONNECTED_LEVEL}), ModeText::NOT_CONNECTED);
+}
+
+TEST(ModeText, APairAtLevelOffAfterNotConnectedIsOff) {
+  EXPECT_EQ(decide_mode_text(OFF_LEVEL, FanStatus{false, NOT_CONNECTED_LEVEL}), ModeText::OFF);
 }
 
 TEST(ModeText, ARunningFanNamesItsPreset) {

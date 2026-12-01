@@ -6,7 +6,7 @@ Reads the config `esphome config` prints for one valid fixture, so the check cov
 
 from pathlib import Path
 
-from esphome import loader
+from esphome.components import sec_touch
 from esphome.const import (
     CONF_DEVICE_ID,
     CONF_ENTITY_CATEGORY,
@@ -19,12 +19,6 @@ from esphome.const import (
 import yaml
 
 from esphome_run import FIXTURES_DIR, run_esphome
-
-REPO = Path(__file__).resolve().parents[2]
-# Makes esphome.components.sec_touch resolve to this repo, like external_components does.
-loader.install_meta_finder(REPO / "components")
-
-from esphome.components import sec_touch  # noqa: E402
 
 FIXTURE = FIXTURES_DIR / "valid" / "sec_touch_time_programs_entities.yaml"
 WEB_SERVER_FIXTURE = FIXTURES_DIR / "valid" / "sec_touch_time_programs_web_server.yaml"

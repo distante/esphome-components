@@ -6,6 +6,9 @@
 #include "common.h"
 #include "esphome/components/sec_touch/fan/sec_touch_fan.h"
 #include "esphome/components/sec_touch/fan_level.h"
+#include "esphome/components/sec_touch/protocol_ids.h"
+#include "esphome/components/sec_touch/select/sec_touch_mode_select.h"
+#include "esphome/components/text_sensor/text_sensor.h"
 
 namespace esphome::sec_touch::testing {
 
@@ -76,5 +79,140 @@ TEST_F(SecTouchFanTest, ASpeedAfterAPresetPutsThePresetBackToNormal) {
   EXPECT_EQ(std::string(this->fan_.get_preset_mode().c_str()), NORMAL_PRESET_NAME);
   EXPECT_EQ(this->fan_.speed, 2);
 }
+
+namespace {
+
+/// A normal level and a label the panel sends before an unknown value.
+constexpr int GOOD_LEVEL = 3;
+constexpr int GOOD_LABEL = 35;
+
+/// The fan with its mode text, mode select and label text, fed by the panel's answers.
+class SecTouchFanValueTest : public SecTouchFanTest {
+ protected:
+  void SetUp() override {
+    SecTouchFanTest::SetUp();
+    this->hub_.register_text_sensor(LEVEL_ID, &this->mode_text_);
+    this->hub_.register_text_sensor(LABEL_ID, &this->label_text_);
+    this->hub_.register_fan(LEVEL_ID, &this->fan_);
+    this->mode_select_.traits.set_options({MODE_TEXT_OFF, NORMAL_PRESET_NAME});
+    this->mode_select_.setup();
+    this->fan_.add_on_state_callback([this]() { this->fan_publishes_++; });
+    LogCapture::instance().clear();
+  }
+
+  void panel_answers(int property_id, const std::string &raw) {
+    this->send_next_task();
+    answer_get_in_flight(this->hub_, this->uart_, property_id, raw);
+  }
+
+  void panel_answers_level(const std::string &raw) {
+    this->hub_.add_recursive_tasks_to_get_queue();
+    this->panel_answers(LEVEL_ID, raw);
+  }
+
+  void panel_answers_label(const std::string &raw) {
+    this->hub_.add_manual_tasks_to_queue();
+    this->panel_answers(LABEL_ID, raw);
+  }
+
+  void expect_on_at_the_good_level() {
+    EXPECT_TRUE(this->fan_.state);
+    EXPECT_EQ(this->fan_.speed, GOOD_LEVEL);
+    EXPECT_EQ(this->mode_text_.get_state(), NORMAL_PRESET_NAME);
+    EXPECT_EQ(std::string(this->mode_select_.current_option()), NORMAL_PRESET_NAME);
+  }
+
+  text_sensor::TextSensor mode_text_;
+  text_sensor::TextSensor label_text_;
+  SecTouchModeSelect mode_select_{&this->hub_, LEVEL_ID};
+  int fan_publishes_{0};
+};
+
+class SecTouchFanUnknownLevelTest : public SecTouchFanValueTest, public ::testing::WithParamInterface<const char *> {};
+class SecTouchFanUnknownLabelTest : public SecTouchFanValueTest, public ::testing::WithParamInterface<std::string> {};
+
+}  // namespace
+
+TEST_P(SecTouchFanUnknownLevelTest, KeepsTheLastGoodLevelAndWarns) {
+  this->panel_answers_level(std::to_string(GOOD_LEVEL));
+  ASSERT_NO_FATAL_FAILURE(this->expect_on_at_the_good_level());
+  const int publishes = this->fan_publishes_;
+  LogCapture::instance().clear();
+
+  this->panel_answers_level(GetParam());
+
+  this->expect_on_at_the_good_level();
+  EXPECT_EQ(this->fan_publishes_, publishes);
+  EXPECT_EQ(LogCapture::instance().count(UNKNOWN_VALUE_LOG_SUFFIX), 1);
+}
+
+INSTANTIATE_TEST_SUITE_P(UnknownLevels, SecTouchFanUnknownLevelTest, ::testing::Values("abc", "", "3x", "37", "-1"));
+
+TEST_F(SecTouchFanValueTest, ANotConnectedPairShowsNotConnectedWithTheFanOff) {
+  this->panel_answers_level(std::to_string(GOOD_LEVEL));
+
+  this->panel_answers_level(std::to_string(NOT_CONNECTED_LEVEL));
+
+  EXPECT_FALSE(this->fan_.state);
+  EXPECT_EQ(this->mode_text_.get_state(), MODE_TEXT_NOT_CONNECTED);
+  EXPECT_FALSE(this->mode_select_.has_state());
+}
+
+TEST_F(SecTouchFanValueTest, WhileNotConnectedTheModeSelectWritesNothing) {
+  this->panel_answers_level(std::to_string(NOT_CONNECTED_LEVEL));
+  this->uart_.tx.clear();
+  LogCapture::instance().clear();
+
+  this->mode_select_.make_call().set_option(NORMAL_PRESET_NAME).perform();
+  this->send_next_task();
+
+  EXPECT_TRUE(this->uart_.tx.empty());
+  EXPECT_FALSE(this->fan_.state);
+  EXPECT_FALSE(this->mode_select_.has_state());
+  EXPECT_EQ(LogCapture::instance().count(MODE_NOT_WRITTEN_LOG_SUFFIX), 1);
+}
+
+TEST_F(SecTouchFanValueTest, TheModeSelectShowsAgainOnceThePairHasAFan) {
+  this->panel_answers_level(std::to_string(NOT_CONNECTED_LEVEL));
+
+  this->panel_answers_level(std::to_string(GOOD_LEVEL));
+
+  this->expect_on_at_the_good_level();
+}
+
+TEST_F(SecTouchFanValueTest, ANotConnectedPairThatTurnsOffShowsOff) {
+  this->panel_answers_level(std::to_string(NOT_CONNECTED_LEVEL));
+
+  this->panel_answers_level(std::to_string(OFF_LEVEL));
+
+  EXPECT_FALSE(this->fan_.state);
+  EXPECT_EQ(this->mode_text_.get_state(), MODE_TEXT_OFF);
+  EXPECT_EQ(std::string(this->mode_select_.current_option()), MODE_TEXT_OFF);
+}
+
+TEST_F(SecTouchFanValueTest, AnOffPairThatWasNotConnectedShowsOffAgain) {
+  this->panel_answers_level(std::to_string(OFF_LEVEL));
+  this->panel_answers_level(std::to_string(NOT_CONNECTED_LEVEL));
+
+  this->panel_answers_level(std::to_string(OFF_LEVEL));
+
+  EXPECT_FALSE(this->fan_.state);
+  EXPECT_EQ(this->mode_text_.get_state(), MODE_TEXT_OFF);
+  EXPECT_EQ(std::string(this->mode_select_.current_option()), MODE_TEXT_OFF);
+}
+
+TEST_P(SecTouchFanUnknownLabelTest, KeepsTheLastGoodLabelAndWarns) {
+  this->panel_answers_label(std::to_string(GOOD_LABEL));
+  ASSERT_EQ(this->label_text_.get_state(), label_name(GOOD_LABEL));
+  LogCapture::instance().clear();
+
+  this->panel_answers_label(GetParam());
+
+  EXPECT_EQ(this->label_text_.get_state(), label_name(GOOD_LABEL));
+  EXPECT_EQ(LogCapture::instance().count(UNKNOWN_VALUE_LOG_SUFFIX), 1);
+}
+
+INSTANTIATE_TEST_SUITE_P(UnknownLabels, SecTouchFanUnknownLabelTest,
+                         ::testing::Values(std::string("abc"), std::string(""), std::to_string(NAME_MAPPING_COUNT)));
 
 }  // namespace esphome::sec_touch::testing

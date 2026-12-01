@@ -5,6 +5,7 @@
 
 #include "../sec_touch.h"
 #include "../_definitions.h"
+#include "../known_property_meaning.h"
 
 namespace esphome {
 namespace sec_touch {
@@ -15,40 +16,40 @@ SecTouchFan::SecTouchFan(SECTouchComponent *parent, int level_id, int label_id)
     : level_id(level_id), label_id(label_id), parent(parent) {
   this->add_on_state_callback([this]() {
     this->shown_once_ = true;
+    this->published_mode_text_ = this->mode_text();
     this->update_label_mode();
   });
 
-  this->parent->register_recursive_update_listener(this->level_id, [this](int property_id, int real_speed_from_device) {
+  this->parent->register_recursive_update_listener(this->level_id, [this](int property_id, const std::string &raw) {
     // A newer SET task for this level is already queued — this echo is from a
     // superseded command and would briefly revert the UI to a stale state.
     if (this->parent->has_pending_set_task_for(property_id)) {
-      ESP_LOGD(TAG, "Skipping stale echo for property_id %d (value %d) — newer SET pending", property_id,
-               real_speed_from_device);
+      ESP_LOGD(TAG, "Skipping stale echo for property_id %d (value '%s') — newer SET pending", property_id,
+               raw.c_str());
       return;
     }
 
-    if (real_speed_from_device < OFF_LEVEL ||
-        (real_speed_from_device > MAX_LEVEL && real_speed_from_device != NOT_CONNECTED_LEVEL)) {
-      ESP_LOGW(TAG, "Ignoring out-of-range speed %d for property_id %d", real_speed_from_device, property_id);
+    const std::optional<int> level = parse_fan_level(raw);
+    if (!level.has_value()) {
+      log_unknown_value(TAG, property_id, raw);
       return;
     }
 
-    ESP_LOGD(TAG, "New Real Speed from device for property_id %d (speed %d)", property_id, real_speed_from_device);
-    this->device_level_ = real_speed_from_device;
+    ESP_LOGD(TAG, "New Real Speed from device for property_id %d (speed %d)", property_id, *level);
+    this->device_level_ = *level;
     this->show_device_level_();
   });
 
-  this->parent->register_manual_update_listener(this->label_id, [this](int property_id, int new_value) {
+  this->parent->register_manual_update_listener(this->label_id, [this](int property_id, const std::string &raw) {
     text_sensor::TextSensor *label_text_sensor = this->parent->get_text_sensor(this->label_id).value_or(nullptr);
     if (label_text_sensor == nullptr) {
       ESP_LOGV(TAG, "No text sensor found for label_id %d", this->label_id);
       return;
     }
 
-    const char *new_label = label_name(new_value);
+    const char *new_label = parse_fan_label(raw);
     if (new_label == nullptr) {
-      ESP_LOGW(TAG, "Value %d is not yet handled for fan label_id %d (level_id %d)", new_value, this->label_id,
-               this->level_id);
+      log_unknown_value(TAG, property_id, raw);
       return;
     }
 
@@ -110,8 +111,9 @@ void SecTouchFan::show_device_level_() {
   const bool needs_status_publish = shown.on != this->state || shown.speed != this->speed;
   this->state = shown.on;
   this->speed = shown.speed;
+  const bool needs_mode_publish = this->mode_text() != this->published_mode_text_;
 
-  if (!needs_status_publish && !needs_preset_publish) {
+  if (!needs_status_publish && !needs_preset_publish && !needs_mode_publish) {
     auto log_p = this->get_preset_mode();
     ESP_LOGV(TAG, "No update needed for fan with property_id %d level=%d (state %d) (speed %d)(preset %s)",
              this->level_id, level, this->state, this->speed, log_p.empty() ? "Unknown" : log_p.c_str());

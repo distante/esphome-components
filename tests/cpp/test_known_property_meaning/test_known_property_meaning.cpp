@@ -23,6 +23,8 @@ using esphome::sec_touch::is_known_property;
 using esphome::sec_touch::known_property_meaning;
 using esphome::sec_touch::KnownMeaning;
 using esphome::sec_touch::label_name;
+using esphome::sec_touch::LEVEL_NAMES;
+using esphome::sec_touch::LevelName;
 using esphome::sec_touch::MAX_LEVEL;
 using esphome::sec_touch::max_known_property_id;
 using esphome::sec_touch::MAX_NORMAL_LEVEL;
@@ -35,6 +37,9 @@ using esphome::sec_touch::NOT_CONNECTED_LEVEL;
 using esphome::sec_touch::NOT_CONNECTED_NAME;
 using esphome::sec_touch::OFF_LEVEL;
 using esphome::sec_touch::OFF_NAME;
+using esphome::sec_touch::parse_fan_label;
+using esphome::sec_touch::parse_fan_level;
+using esphome::sec_touch::parse_summer_ventilation;
 using esphome::sec_touch::SLEEP_LEVEL;
 using esphome::sec_touch::SLEEP_NAME;
 using esphome::sec_touch::SUMMER_VENTILATION_NAMES;
@@ -279,7 +284,6 @@ TEST(KnownPropertyMeaning, SummerVentilationMatchesTheRawOnAndOffStrings) {
   EXPECT_TRUE(means_name(known_property_meaning(SUMMER_VENTILATION_PROPERTY_ID, " 0A00   "), on_name));
 }
 
-// The hub's atoi parse turns "0A00" / "0800" into 0 / 800; those are not the raw values.
 TEST(KnownPropertyMeaning, SummerVentilationOtherValuesAreUnexpected) {
   EXPECT_TRUE(is_unexpected(known_property_meaning(SUMMER_VENTILATION_PROPERTY_ID, "0"), "0"));
   EXPECT_TRUE(is_unexpected(known_property_meaning(SUMMER_VENTILATION_PROPERTY_ID, "800"), "800"));
@@ -409,6 +413,41 @@ TEST(KnownPropertyMeaning, ASwitchTimeTimeNotExactlyHhMmSsIsUnexpected) {
   for (const char *raw : {"", "8:30:00", "08:30", "08:30:00:00", "08:30:0", "08-30-00", "0830:00", "ab:cd:ef",
                           "08:3a:00", "+8:30:00", "08:30 00", "16.11.26"}) {
     EXPECT_TRUE(is_unexpected(known_property_meaning(PAIR_1_SWITCH_TIME_1_TIME_ID, raw), raw)) << raw;
+  }
+}
+
+TEST(FanLevel, ReadsEveryLevelOfTheTable) {
+  for (const LevelName &entry : LEVEL_NAMES) {
+    EXPECT_EQ(parse_fan_level(std::to_string(entry.level)), entry.level) << entry.name;
+  }
+}
+
+TEST(FanLevel, AValueThatIsNotATableLevelIsNone) {
+  for (const char *raw : {"abc", "", "3x", "37", "-1"}) {
+    EXPECT_FALSE(parse_fan_level(raw).has_value()) << "'" << raw << "'";
+  }
+}
+
+TEST(FanLabel, NamesEveryNameMappingValue) {
+  for (int value = 0; value < NAME_MAPPING_COUNT; value++) {
+    EXPECT_EQ(parse_fan_label(std::to_string(value)), NAME_MAPPING[value]) << value;
+  }
+}
+
+TEST(FanLabel, AValueOutsideNameMappingIsNone) {
+  for (const std::string &raw : {std::string("abc"), std::string(""), std::to_string(NAME_MAPPING_COUNT)}) {
+    EXPECT_EQ(parse_fan_label(raw), nullptr) << "'" << raw << "'";
+  }
+}
+
+TEST(SummerVentilation, ReadsTheOnAndOffValues) {
+  EXPECT_EQ(parse_summer_ventilation(SUMMER_VENTILATION_ON), true);
+  EXPECT_EQ(parse_summer_ventilation(SUMMER_VENTILATION_OFF), false);
+}
+
+TEST(SummerVentilation, AnyOtherValueIsNone) {
+  for (const char *raw : {"0B00", "abc", "", "0"}) {
+    EXPECT_FALSE(parse_summer_ventilation(raw).has_value()) << "'" << raw << "'";
   }
 }
 

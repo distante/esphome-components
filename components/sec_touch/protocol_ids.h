@@ -47,8 +47,8 @@ constexpr const std::array<int, 30> TIME_PROGRAM_LEVEL_IDS = {107, 108, 109, 110
                                                               129, 130, 131, 132, 133, 140, 141, 142, 143, 144,
                                                               151, 152, 153, 154, 155, 162, 163, 164, 165, 166};
 
-// Values of the summer ventilation property. The panel sends and expects these raw strings; the hub's atoi parse turns
-// them into 0 / 800 for int listeners, and writing "0" / "800" back is silently ignored by the device.
+// Values of the summer ventilation property. The panel sends and expects these raw strings; writing a number such as
+// "0" / "800" is silently ignored by the device.
 constexpr const char *SUMMER_VENTILATION_ON = "0A00";
 constexpr const char *SUMMER_VENTILATION_OFF = "0800";
 

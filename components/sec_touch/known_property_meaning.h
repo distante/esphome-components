@@ -282,24 +282,71 @@ constexpr int two_digits(std::string_view text, std::size_t at) {
   return (text[at] - '0') * 10 + (text[at + 1] - '0');
 }
 
+/// Three two-digit fields joined by a separator: `AA?BB?CC`, the shape of a time and of the panel date.
+struct TwoDigitFields {
+  int first;
+  int second;
+  int third;
+};
+
+/// `AA?BB?CC`
+constexpr std::size_t TWO_DIGIT_FIELDS_LENGTH = 8;
+
+/// `trimmed` read as exactly `AA?BB?CC`, `?` being `separator` and each field two ASCII digits, or nullopt when it
+/// is not.
+constexpr std::optional<TwoDigitFields> two_digit_fields(std::string_view trimmed, char separator) {
+  if (trimmed.size() != TWO_DIGIT_FIELDS_LENGTH || trimmed[2] != separator || trimmed[5] != separator) {
+    return std::nullopt;
+  }
+  const int first = two_digits(trimmed, 0);
+  const int second = two_digits(trimmed, 3);
+  const int third = two_digits(trimmed, 6);
+  if (first < 0 || second < 0 || third < 0) {
+    return std::nullopt;
+  }
+  return TwoDigitFields{first, second, third};
+}
+
 constexpr int MAX_HOUR = HOURS_PER_DAY - 1;
 constexpr int MAX_MINUTE = MINUTES_PER_HOUR - 1;
 constexpr int MAX_SECOND = SECONDS_PER_MINUTE - 1;
 /// `HH:MM:SS`
-constexpr std::size_t SWITCH_TIME_TIME_LENGTH = 8;
+constexpr std::size_t SWITCH_TIME_TIME_LENGTH = TWO_DIGIT_FIELDS_LENGTH;
 
-/// Whether `trimmed` is exactly `HH:MM:SS`, HH 00-MAX_HOUR, MM 00-MAX_MINUTE and SS 00-MAX_SECOND.
-constexpr bool is_switch_time_time(std::string_view trimmed) {
-  if (trimmed.size() != SWITCH_TIME_TIME_LENGTH || trimmed[2] != ':' || trimmed[5] != ':') {
-    return false;
+/// `trimmed` read as exactly `HH:MM:SS`, HH 00-MAX_HOUR, MM 00-MAX_MINUTE and SS 00-MAX_SECOND, or nullopt when it
+/// is not.
+constexpr std::optional<TwoDigitFields> switch_time_fields(std::string_view trimmed) {
+  const std::optional<TwoDigitFields> time = two_digit_fields(trimmed, ':');
+  if (!time.has_value() || time->first > MAX_HOUR || time->second > MAX_MINUTE || time->third > MAX_SECOND) {
+    return std::nullopt;
   }
-  const int hour = two_digits(trimmed, 0);
-  const int minute = two_digits(trimmed, 3);
-  const int second = two_digits(trimmed, 6);
-  return hour >= 0 && hour <= MAX_HOUR && minute >= 0 && minute <= MAX_MINUTE && second >= 0 && second <= MAX_SECOND;
+  return time;
 }
 
 }  // namespace known_property_detail
+
+/// A fan level's raw value read as a LEVEL_NAMES level, or nullopt when it is not one.
+constexpr std::optional<int> parse_fan_level(std::string_view raw) {
+  const int level = known_property_detail::whole_decimal(known_property_detail::trim_ascii(raw));
+  if (known_property_detail::level_name(level) == nullptr) {
+    return std::nullopt;
+  }
+  return level;
+}
+
+/// The NAME_MAPPING name a fan label's raw value selects, or nullptr when it selects none.
+constexpr const char *parse_fan_label(std::string_view raw) {
+  return label_name(known_property_detail::whole_decimal(known_property_detail::trim_ascii(raw)));
+}
+
+/// Summer ventilation's raw value: true for SUMMER_VENTILATION_ON, false for SUMMER_VENTILATION_OFF, nullopt else.
+constexpr std::optional<bool> parse_summer_ventilation(std::string_view raw) {
+  const std::string_view trimmed = known_property_detail::trim_ascii(raw);
+  if (known_property_detail::summer_ventilation_name(trimmed) == nullptr) {
+    return std::nullopt;
+  }
+  return trimmed == SUMMER_VENTILATION_ON;
+}
 
 // known_property_meaning() names a branch for each global setting; a new one needs its meaning decided there.
 static_assert(GLOBAL_SETTING_IDS.size() == 3,
@@ -312,15 +359,20 @@ inline std::optional<KnownMeaning> known_property_meaning(int id, std::string_vi
   }
   const std::string_view trimmed = known_property_detail::trim_ascii(raw);
   if (contains(FAN_LEVEL_IDS, id)) {
-    return known_property_detail::name_or_unexpected(
-        known_property_detail::level_name(known_property_detail::whole_decimal(trimmed)), trimmed);
+    const std::optional<int> level = parse_fan_level(trimmed);
+    if (!level.has_value()) {
+      return KnownMeaning{MeaningKind::UNEXPECTED, trimmed};
+    }
+    return KnownMeaning{MeaningKind::NAME, known_property_detail::level_name(*level)};
   }
   if (contains(FAN_LABEL_IDS, id)) {
-    return known_property_detail::name_or_unexpected(label_name(known_property_detail::whole_decimal(trimmed)),
-                                                     trimmed);
+    return known_property_detail::name_or_unexpected(parse_fan_label(trimmed), trimmed);
   }
   if (id == SUMMER_VENTILATION_PROPERTY_ID) {
-    return known_property_detail::name_or_unexpected(known_property_detail::summer_ventilation_name(trimmed), trimmed);
+    if (!parse_summer_ventilation(trimmed).has_value()) {
+      return KnownMeaning{MeaningKind::UNEXPECTED, trimmed};
+    }
+    return KnownMeaning{MeaningKind::NAME, known_property_detail::summer_ventilation_name(trimmed)};
   }
   if (id == DATE_PROPERTY_ID || id == CLOCK_PROPERTY_ID) {
     return KnownMeaning{MeaningKind::AS_SENT, trimmed};
@@ -332,7 +384,7 @@ inline std::optional<KnownMeaning> known_property_meaning(int id, std::string_vi
     return known_property_detail::enabled_mask_meaning(trimmed);
   }
   if (contains(TIME_PROGRAM_TIME_IDS, id)) {
-    if (!known_property_detail::is_switch_time_time(trimmed)) {
+    if (!known_property_detail::switch_time_fields(trimmed).has_value()) {
       return KnownMeaning{MeaningKind::UNEXPECTED, trimmed};
     }
     return KnownMeaning{MeaningKind::AS_SENT, trimmed};

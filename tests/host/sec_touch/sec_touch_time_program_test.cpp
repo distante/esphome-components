@@ -403,21 +403,39 @@ TEST_F(TimeProgramTest, AnUnexpectedFreshMaskWritesNothing) {
   EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::MASK_UNREADABLE)});
 }
 
-// AC 8: an unexpected level leaves the select with no state, and nothing is written.
-TEST_F(TimeProgramTest, AnUnexpectedLevelLeavesTheSelectWithoutState) {
+// AC 8: nothing is written.
+TEST_F(TimeProgramTest, AnUnexpectedLevelKeepsTheLastGoodLevel) {
   this->panel_replies(data_frame(LEVEL_ID, "2"));
-  ASSERT_TRUE(this->level_.has_state());
+  ASSERT_EQ(this->level_.active_index(), 2u);
+  LogCapture::instance().clear();
 
   EXPECT_EQ(this->panel_replies(data_frame(LEVEL_ID, std::to_string(AUTOMATIC_TIME_LEVEL))), ack_frame());
 
-  EXPECT_FALSE(this->level_.has_state());
+  ASSERT_TRUE(this->level_.has_state());
+  EXPECT_EQ(this->level_.active_index(), 2u);
+  EXPECT_EQ(LogCapture::instance().count(UNKNOWN_VALUE_LOG_SUFFIX), 1);
   EXPECT_TRUE(this->send_next_task().empty());
 }
 
-TEST_F(TimeProgramTest, AnUnexpectedTimeLeavesTheTimeWithoutState) {
-  this->panel_replies(data_frame(TIME_ID, "08:30:00"));
-  ASSERT_TRUE(this->time_.has_state());
+TEST_F(TimeProgramTest, AnUnexpectedLevelBeforeAGoodOneLeavesTheSelectWithoutState) {
+  this->panel_replies(data_frame(LEVEL_ID, std::to_string(AUTOMATIC_TIME_LEVEL)));
 
+  EXPECT_FALSE(this->level_.has_state());
+}
+
+TEST_F(TimeProgramTest, AnUnexpectedTimeKeepsTheLastGoodTime) {
+  this->panel_replies(data_frame(TIME_ID, "08:30:00"));
+  LogCapture::instance().clear();
+
+  this->panel_replies(data_frame(TIME_ID, "24:00:00"));
+
+  ASSERT_TRUE(this->time_.has_state());
+  EXPECT_EQ(this->time_.hour, 8);
+  EXPECT_EQ(this->time_.minute, 30);
+  EXPECT_EQ(LogCapture::instance().count(UNKNOWN_VALUE_LOG_SUFFIX), 1);
+}
+
+TEST_F(TimeProgramTest, AnUnexpectedTimeBeforeAGoodOneLeavesTheTimeWithoutState) {
   this->panel_replies(data_frame(TIME_ID, "24:00:00"));
 
   EXPECT_FALSE(this->time_.has_state());

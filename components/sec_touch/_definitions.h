@@ -21,15 +21,7 @@ namespace sec_touch {
 #define TAB WIRE_TAB  // Tab
 #define NOISE 0xFF    // 255
 
-/**
- * Callback for when a property is updated
- * @param property_id The ID of the property that was updated for example 173 for level of the fan 1
- * @param new_value The new value of the property obtained from the touch controller
- */
-using UpdateCallbackListener = std::function<void(int property_id, int new_value)>;
-
-// For properties whose value is not an integer on the wire (dates, clock), which the
-// int listeners only see truncated by atoi.
+/// Gets the raw value of `property_id` as the panel sent it; each entity reads it with its own strict parser.
 using StringUpdateCallbackListener = std::function<void(int property_id, const std::string &raw_value)>;
 
 // Called when the task queue is empty and no task is awaiting a response

@@ -194,14 +194,11 @@ void TimeProgram::on_time_(int switch_time, const std::string &raw) {
   }
   auto time = parse_switch_time_time(raw);
   this->check_read_back_(id, time.has_value() ? minute_of_day(time->hour, time->minute) : -1);
-  TimeProgramTime *entity = this->times_[switch_time - 1];
   if (!time.has_value()) {
-    ESP_LOGW(TAG, "Fan pair %d switch time %d time: unexpected value '%s'", this->pair_, switch_time, raw.c_str());
-    if (entity != nullptr) {
-      entity->clear_state();
-    }
+    log_unknown_value(TAG, id, raw);
     return;
   }
+  TimeProgramTime *entity = this->times_[switch_time - 1];
   if (entity != nullptr) {
     entity->publish_time(time->hour, time->minute, time->second);
   }
@@ -215,14 +212,11 @@ void TimeProgram::on_level_(int switch_time, const std::string &raw) {
   }
   const int level = parse_switch_time_level(raw);
   this->check_read_back_(id, level);
-  TimeProgramLevelSelect *entity = this->levels_[switch_time - 1];
   if (level < 0) {
-    ESP_LOGW(TAG, "Fan pair %d switch time %d level: unexpected value '%s'", this->pair_, switch_time, raw.c_str());
-    if (entity != nullptr) {
-      entity->clear_state();
-    }
+    log_unknown_value(TAG, id, raw);
     return;
   }
+  TimeProgramLevelSelect *entity = this->levels_[switch_time - 1];
   if (entity == nullptr) {
     return;
   }
@@ -243,7 +237,7 @@ void TimeProgram::on_mask_(const std::string &raw) {
   const int mask = parse_enabled_mask(raw);
   this->check_read_back_(id, mask);
   if (mask < 0) {
-    ESP_LOGW(TAG, "Fan pair %d enabled mask: unexpected value '%s'", this->pair_, raw.c_str());
+    log_unknown_value(TAG, id, raw);
   } else {
     this->last_good_mask_ = mask;
   }
@@ -447,13 +441,6 @@ void TimeProgramTime::publish_time(uint8_t hour, uint8_t minute, uint8_t second)
   this->publish_state();
 }
 
-void TimeProgramTime::clear_state() {
-  this->set_has_state(false);
-#if defined(USE_CONTROLLER_REGISTRY)
-  ControllerRegistry::notify_time_update(this);
-#endif
-}
-
 void TimeProgramTime::control(const datetime::TimeCall &call) {
   // A call may give only the hour or only the minute: the other one is the one shown, so without a state there is none.
   if ((!call.get_hour().has_value() || !call.get_minute().has_value()) && !this->has_state()) {
@@ -477,13 +464,6 @@ TimeProgramLevelSelect::TimeProgramLevelSelect(TimeProgram *program, int switch_
     : program_(program), switch_time_(switch_time) {
   this->traits.set_options_static(SWITCH_TIME_LEVEL_OPTIONS.data(), SWITCH_TIME_LEVEL_OPTIONS.size());
   this->program_->attach_level(switch_time, this);
-}
-
-void TimeProgramLevelSelect::clear_state() {
-  this->set_has_state(false);
-#if defined(USE_CONTROLLER_REGISTRY)
-  ControllerRegistry::notify_select_update(this);
-#endif
 }
 
 void TimeProgramLevelSelect::control(size_t index) {

@@ -97,6 +97,15 @@ Enforces [Error handling](../coding-standards/SKILL.md#c-style): an entity shows
 
 Done when each derived entity has its publish paths listed, and each path that shows a value the source later replaces is reported with its `file:line`.
 
+## A derived display follows each of its inputs
+
+Enforces [Error handling](../coding-standards/SKILL.md#c-style): an entity shows the value the code computes from its inputs now, never one an input has since replaced.
+
+1. For each display the diff derives from more than its entity's own published state (an entity that updates only on another entity's publish, such as the mode text and mode select on the fan's state callback), list every input the derived value reads.
+2. For each input, check that a change of that input alone, with the others unchanged, reaches the display. Example: the mode text read the pair's level, but only the fan's publish refreshed it, so a pair going from Not Connected to off kept showing "Not Connected": the fan's on, speed and preset didn't change, so it never published (#162).
+
+Done when each derived display has its inputs listed, and each input whose change alone doesn't reach it is reported with its `file:line`.
+
 ## A published number fits its type
 
 Enforces [Error handling](../coding-standards/SKILL.md#c-style): an entity shows the value the code computed.
@@ -109,7 +118,7 @@ Done when each such value names its range and the type's step at that range, and
 
 Enforces [Error handling](../coding-standards/SKILL.md#c-style) and [Reuse existing definitions](../coding-standards/SKILL.md#reuse-existing-definitions): an entity publishes only a value the protocol defines, read by the one strict parser for it.
 
-1. For each listener the diff adds or changes that publishes a property's value, check that it reads the raw string with the strict parsers of `known_property_meaning.h` and `time_program_codec.h` and their name tables. A decision on the hub's `atoi` int or a hand-written range is a finding. Example: the summer switch took an `atoi` of 0 as on, so `"0B00"` and `"abc"` showed on, and the fan's range check took `"3x"` as level 3 (#162).
+1. For each listener the diff adds or changes that publishes a property's value, check that it reads the raw string with the strict parsers of `known_property_meaning.h` and `time_program_codec.h` and their name tables. A decision on an `atoi` of the raw value or a hand-written range is a finding. Example: the summer switch took an `atoi` of 0 as on, so `"0B00"` and `"abc"` showed on, and the fan's range check took `"3x"` as level 3 (#162).
 2. For each such listener, check that a test feeds it a value its parser rejects.
 
 Done when each publishing listener names its parser, and each `atoi` decision, hand-written range or untested rejection is reported with its `file:line`.

@@ -40,6 +40,9 @@ class SecTouchFan : public Component, public fan::Fan {
   bool live_state_pending_{true};
   /// Whether the fan published since boot.
   bool shown_once_{false};
+  /// The mode text at the fan's last publish; nullopt before it. The mode entities update only on that publish, so a
+  /// level that changes the mode text alone (Not Connected to Off) still needs one.
+  std::optional<ModeText> published_mode_text_;
 
  public:
   SecTouchFan(SECTouchComponent *parent, int level_id, int label_id);

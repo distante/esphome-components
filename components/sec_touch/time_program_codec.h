@@ -30,13 +30,13 @@ constexpr int minute_of_day(int hour, int minute) { return hour * MINUTES_PER_HO
 
 /// A time's raw value, read by the time meaning rule, or nullopt when the rule marks it unexpected.
 constexpr std::optional<SwitchTimeTime> parse_switch_time_time(std::string_view raw) {
-  const std::string_view trimmed = known_property_detail::trim_ascii(raw);
-  if (!known_property_detail::is_switch_time_time(trimmed)) {
+  const std::optional<known_property_detail::TwoDigitFields> time =
+      known_property_detail::switch_time_fields(known_property_detail::trim_ascii(raw));
+  if (!time.has_value()) {
     return std::nullopt;
   }
-  return SwitchTimeTime{static_cast<uint8_t>(known_property_detail::two_digits(trimmed, 0)),
-                        static_cast<uint8_t>(known_property_detail::two_digits(trimmed, 3)),
-                        static_cast<uint8_t>(known_property_detail::two_digits(trimmed, 6))};
+  return SwitchTimeTime{static_cast<uint8_t>(time->first), static_cast<uint8_t>(time->second),
+                        static_cast<uint8_t>(time->third)};
 }
 
 /// `HH:MM:00` and its NUL.

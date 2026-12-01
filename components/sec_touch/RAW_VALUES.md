@@ -9,10 +9,10 @@
 ## Finding
 
 **Property values are strings on the wire, and many of them are not integers.**
-The incoming parser runs every value through `atoi`, which stops at the first
+At capture time the incoming parser ran every value through `atoi`, which stops at the first
 non-digit. The sniffer text sensor of the time and the ID table in the
-[readme](readme.md#what-i-have-found-so-far) therefore show truncated values (the sniffer now
-keeps raw values, see [How to reproduce](#how-to-reproduce)):
+[readme](readme.md#what-i-have-found-so-far) therefore show truncated values (listeners and the
+sniffer now get raw values, see [How to reproduce](#how-to-reproduce)):
 
 | ID | On the wire   | Parsed (`atoi`) |
 |----|---------------|-----------------|

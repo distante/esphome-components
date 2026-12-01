@@ -10,20 +10,19 @@
 
 **Property ID `48` controls Summer Ventilation.**
 
-The controller sends and expects the value as a raw string. The read and write
-values differ once parsed:
+The controller sends and expects the value as a raw string:
 
-| State | On the wire | Parsed (`atoi`) |
-|-------|-------------|-----------------|
-| ON    | `0A00`      | `0`             |
-| OFF   | `0800`      | `800`           |
+| State | On the wire |
+|-------|-------------|
+| ON    | `0A00`      |
+| OFF   | `0800`      |
 
 Consistent across all four captures. No other property changed reliably between states.
 
-> **Important:** the incoming parser runs values through `atoi`, so a GET response of
-> `0A00`/`0800` reaches listeners as `0`/`800`. That truncation is fine for *reading*
-> (a listener just checks `== 0`), but a SET **must** send the full `0A00`/`0800`
-> string — writing the truncated `0`/`800` is silently ignored by the device.
+> **Important:** listeners get the raw string, and the switch reads it strictly: only
+> the two values above change its state ([Unknown values](readme.md#unknown-values)). A SET
+> **must** send one of the two values above as the full string: a number such as `0`/`800`
+> is silently ignored by the device.
 
 ---
 

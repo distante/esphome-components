@@ -45,7 +45,7 @@ class LiveStateTest : public LiveStateInputsTest {
   void SetUp() override {
     LiveStateInputsTest::SetUp();
     // Stands in for the pair's fan entry, which a live-state entity requires.
-    this->hub_.register_recursive_update_listener(PAIR_LEVEL_ID, [](int, int) {});
+    this->hub_.register_recursive_update_listener(PAIR_LEVEL_ID, [](int, const std::string &) {});
 
     this->live_.set_switch_time_in_effect(&this->in_effect_);
     this->live_.set_running_level(&this->running_level_);

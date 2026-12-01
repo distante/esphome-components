@@ -3,10 +3,12 @@
 #include "esphome/core/defines.h"
 #ifdef USE_TIME
 
+#include <optional>
 #include <string>
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/time/real_time_clock.h"
 #include "esphome/core/component.h"
+#include "../panel_date.h"
 #include "../sec_touch.h"
 
 namespace esphome {
@@ -23,11 +25,12 @@ class SecTouchClockDriftSensor : public sensor::Sensor, public Component, public
   void dump_config() override;
 
  protected:
-  void on_panel_clock_(const std::string &clock);
+  void on_panel_clock_(int id, const std::string &clock);
 
   time::RealTimeClock *time_{nullptr};
-  // the poll reads the date right before the clock, see setup(); consumed by on_panel_clock_()
-  std::string panel_date_;
+  // the poll reads the date right before the clock, see setup(); consumed by on_panel_clock_(). nullopt when
+  // there is none to use.
+  std::optional<PanelDate> panel_date_;
   uint32_t panel_date_ms_{0};
 };
 

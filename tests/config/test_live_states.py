@@ -4,18 +4,10 @@ live-state entity, never two.
 Reads the config `esphome config` prints, so the check covers what codegen gets.
 """
 
-from pathlib import Path
-
-from esphome import loader
+from esphome.components import sec_touch
 import yaml
 
 from esphome_run import FIXTURES_DIR, run_esphome
-
-REPO = Path(__file__).resolve().parents[2]
-# Makes esphome.components.sec_touch resolve to this repo, like external_components does.
-loader.install_meta_finder(REPO / "components")
-
-from esphome.components import sec_touch  # noqa: E402
 
 
 def live_state_pairs(fixture: str) -> list[int]:

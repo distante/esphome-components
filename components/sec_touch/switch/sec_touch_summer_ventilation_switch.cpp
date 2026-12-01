@@ -1,5 +1,6 @@
 #include "sec_touch_summer_ventilation_switch.h"
 #include "../_definitions.h"
+#include "../known_property_meaning.h"
 
 namespace esphome {
 namespace sec_touch {
@@ -7,23 +8,27 @@ namespace sec_touch {
 const char *const SecTouchSummerVentilationSwitch::TAG = "sec_touch.switch";
 
 SecTouchSummerVentilationSwitch::SecTouchSummerVentilationSwitch(SECTouchComponent *parent) : parent_(parent) {
-  this->parent_->register_global_setting_recursive_listener(SUMMER_VENTILATION_PROPERTY_ID, [this](int property_id,
-                                                                                                   int new_value) {
-    // A SET we just queued hasn't echoed yet — ignore this stale GET response so the UI
-    // doesn't flip back to the pre-toggle value. Mirrors the fan stale-echo guard.
-    if (this->parent_->has_pending_set_task_for(property_id)) {
-      ESP_LOGD(TAG, "Skipping stale echo for property_id %d (value %d) — newer SET pending", property_id, new_value);
-      return;
-    }
+  this->parent_->register_global_setting_string_listener(
+      SUMMER_VENTILATION_PROPERTY_ID, [this](int property_id, const std::string &raw) {
+        // A SET we just queued hasn't echoed yet — ignore this stale GET response so the UI
+        // doesn't flip back to the pre-toggle value. Mirrors the fan stale-echo guard.
+        if (this->parent_->has_pending_set_task_for(property_id)) {
+          ESP_LOGD(TAG, "Skipping stale echo for property_id %d (value '%s') — newer SET pending", property_id,
+                   raw.c_str());
+          return;
+        }
 
-    // atoi turns SUMMER_VENTILATION_ON ("0A00") into 0 and SUMMER_VENTILATION_OFF ("0800") into 800.
-    bool new_state = (new_value == 0);
-    if (this->state == new_state && this->has_state()) {
-      return;
-    }
-    ESP_LOGI(TAG, "Summer ventilation state from device: %s (raw=%d)", new_state ? "ON" : "OFF", new_value);
-    this->publish_state(new_state);
-  });
+        const std::optional<bool> new_state = parse_summer_ventilation(raw);
+        if (!new_state.has_value()) {
+          log_unknown_value(TAG, property_id, raw);
+          return;
+        }
+        if (this->state == *new_state && this->has_state()) {
+          return;
+        }
+        ESP_LOGI(TAG, "Summer ventilation state from device: %s (raw=%s)", *new_state ? "ON" : "OFF", raw.c_str());
+        this->publish_state(*new_state);
+      });
 }
 
 void SecTouchSummerVentilationSwitch::write_state(bool state) {

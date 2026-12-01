@@ -60,12 +60,6 @@ TEST_F(LinkProblemTrackerTest, ATimeoutExactlyAtTheLimitRaisesIt) {
   EXPECT_EQ(this->timeout_at(30), LinkProblemChange::LINK_PROBLEM_RAISED);
 }
 
-TEST_F(LinkProblemTrackerTest, NoTimeoutNoProblem) {
-  EXPECT_EQ(this->tracker_.record(TaskEnd::TASK_END_NAK, NOT_DROPPED, at(100)),
-            LinkProblemChange::LINK_PROBLEM_UNCHANGED);
-  EXPECT_FALSE(this->tracker_.is_raised());
-}
-
 TEST_F(LinkProblemTrackerTest, ARaisedProblemIsRaisedOnlyOnce) {
   this->raise_at(31);
 

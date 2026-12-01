@@ -1,0 +1,23 @@
+# expect-error: link_problem_after must be at most 24h
+
+esphome:
+  name: link-problem-after-too-long
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch]
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+  link_problem_after: 25h

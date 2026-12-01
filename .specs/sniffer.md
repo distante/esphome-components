@@ -48,6 +48,7 @@ Decided in [How do the sniffer goal and the catalogue reach the device–page co
 - Regular polling stops completely. Tasks already queued (e.g. pending fan SET commands) are discarded.
 - A request still in flight is dropped too. The first query waits until its reply arrives or times out, so a late reply ends no query.
 - Registered component listeners stop receiving updates.
+- The [panel link problem](../components/sec_touch/readme.md#panel-link-problem) freezes until scan mode ends. Every scan-mode run does this: discover and check scans, narrowed captures, write probes and restores.
 - The sniffer queries the goal's IDs one at a time, from the goal's first ID. A discover start with an **ID list** (a narrowed capture, [contract](#devicepage-contract)) queries only the listed IDs, in ascending order. The next query is issued only after the previous answer (or timeout) is processed.
 - In discover, known IDs are skipped. Their query status is left as it is.
 
@@ -64,7 +65,6 @@ Decided in [How do the sniffer goal and the catalogue reach the device–page co
 Decided in [How does a write probe run, and how does it fail safely?](https://github.com/distante/esphome-components/issues/98), with the contract and the SET retry from [How do capture scans and write probes reach the device–page contract?](https://github.com/distante/esphome-components/issues/99). The device runs a write probe as **one request** ("probe ID X with value V") on its main loop, restore included, so closing the tab or losing WiFi mid-probe still restores. It knows nothing about experiments: which values may be probed is the page's rule ([Experiments](#experiments)).
 
 - **Exclusive, polling paused.** A probe takes the run slot and runs in scan mode, so regular polling is paused until it ends.
-- **Link problem frozen.** Scan mode also freezes the [panel link problem](../components/sec_touch/readme.md#panel-link-problem).
 - **No confirmation, no stop.** Once started, a probe always runs to its end (under a minute, about 50 s with every retry). A stop request during a probe or restore is a 200 no-op.
 
 **Steps**

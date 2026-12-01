@@ -123,7 +123,7 @@ TEST_F(SECTouchLinkProblemTest, AMalformedReplyLeavesItRaised) {
   EXPECT_TRUE(this->sensor_.state);
 }
 
-TEST_F(SECTouchLinkProblemTest, TasksDroppedWhenAScanStartsRaiseNothing) {
+TEST_F(SECTouchLinkProblemTest, TasksInFlightWhenAScanStartsRaiseNothing) {
   this->hub_.setup();
   this->hub_.add_discovery_get_task(UNANSWERED_PROPERTY_ID);
   this->hub_.add_discovery_get_task(UNANSWERED_PROPERTY_ID);
@@ -170,7 +170,7 @@ TEST_F(SECTouchLinkProblemTest, AQueryDroppedWhenAScanEndsRaisesNothingAtTheWatc
   EXPECT_FALSE(this->sensor_.state);
 }
 
-TEST_F(SECTouchLinkProblemTest, ATimeoutAfterAScanRaisesItAgain) {
+TEST_F(SECTouchLinkProblemTest, ATimeoutAfterAScanRaisesIt) {
   this->hub_.setup();
   this->hub_.enter_scan_mode();
   this->hub_.exit_scan_mode();

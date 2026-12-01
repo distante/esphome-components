@@ -61,8 +61,11 @@ CONF_FAN_NUMBER = "fan_number"
 # Panel link problem (GLOSSARY.md).
 CONF_LINK_PROBLEM_AFTER = "link_problem_after"
 CONF_LINK_PROBLEM = "link_problem"
-# link_problem_after when the user leaves it out, unless twice update_interval is longer.
+# The shortest default link_problem_after.
 LINK_PROBLEM_AFTER_FLOOR = cv.positive_time_period_milliseconds("30s")
+# The longest link_problem_after: the hub stores it in a uint32_t, and the tracker's wrap-safe age math needs it well
+# below 2^31 ms.
+LINK_PROBLEM_AFTER_CAP = cv.positive_time_period_milliseconds("24h")
 
 # Time programs (.specs/time-programs.md, "Configuration").
 CONF_TIME_PROGRAMS = "time_programs"
@@ -396,7 +399,13 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Optional(CONF_LIVE_STATES): cv.ensure_list(
             FAN_PAIR_SCHEMA.extend({cv.GenerateID(): cv.declare_id(TimeProgramLiveState)})
         ),
-        cv.Optional(CONF_LINK_PROBLEM_AFTER): cv.positive_time_period_milliseconds,
+        cv.Optional(CONF_LINK_PROBLEM_AFTER): cv.All(
+            cv.positive_time_period_milliseconds,
+            cv.Range(
+                max=LINK_PROBLEM_AFTER_CAP,
+                msg=f"{CONF_LINK_PROBLEM_AFTER} must be at most {LINK_PROBLEM_AFTER_CAP}",
+            ),
+        ),
         cv.Optional(CONF_LINK_PROBLEM): esphome_binary_sensor.binary_sensor_schema(
             device_class=DEVICE_CLASS_PROBLEM,
             entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
@@ -407,15 +416,15 @@ CONFIG_SCHEMA = cv.Schema(
 
 def _link_problem_after_spans_two_polls(config):
     """A silent panel times out at the polling pace, so one slow poll cycle must not raise the panel link problem.
-    Left out, link_problem_after takes the floor or two poll cycles, whichever is longer. With update_interval `never`
-    there is no polling pace to check against."""
+    Left out, link_problem_after takes the floor or two poll cycles, whichever is longer, but never past the cap. With
+    update_interval `never` there is no polling pace to check against."""
     interval = config[CONF_UPDATE_INTERVAL]
     polls = interval.total_milliseconds != SCHEDULER_DONT_RUN
     two_polls = TimePeriodMilliseconds(milliseconds=2 * interval.total_milliseconds)
     if CONF_LINK_PROBLEM_AFTER not in config:
         config = config.copy()
         config[CONF_LINK_PROBLEM_AFTER] = (
-            max(LINK_PROBLEM_AFTER_FLOOR, two_polls) if polls else LINK_PROBLEM_AFTER_FLOOR
+            min(max(LINK_PROBLEM_AFTER_FLOOR, two_polls), LINK_PROBLEM_AFTER_CAP) if polls else LINK_PROBLEM_AFTER_FLOOR
         )
         return config
     after = config[CONF_LINK_PROBLEM_AFTER]

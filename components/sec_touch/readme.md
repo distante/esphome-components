@@ -423,7 +423,7 @@ When the panel stops answering, every entity keeps its last good state, so readi
 
 | Key | Default | What it does |
 |---|---|---|
-| `link_problem_after` | `30s`, or twice `update_interval` when that is longer | How long the panel may give no good answer before a timeout raises the problem. At least twice `update_interval` (not checked with `update_interval: never`): a silent panel times out at the polling pace, so one slow poll cycle must not raise it. |
+| `link_problem_after` | `30s`, or twice `update_interval` when that is longer, up to the maximum | How long the panel may give no good answer before a timeout raises the problem. At most `24h` (the maximum). At least twice `update_interval` (not checked with `update_interval: never`): a silent panel times out at the polling pace, so one slow poll cycle must not raise it. |
 | `link_problem` | not set | Optional `binary_sensor` (device class `problem`, diagnostic). Off from setup, on while the problem is raised. |
 
 | Event | Effect |

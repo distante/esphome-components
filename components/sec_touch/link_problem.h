@@ -33,8 +33,7 @@ class LinkProblemTracker {
     this->raised_ = false;
     this->scanning_ = false;
   }
-  /// Called by the hub whenever a task ends. `dropped`: BaseTask::dropped, a task thrown away when scan mode starts or
-  /// ends, which says nothing about the link.
+  /// Called by the hub whenever a task ends. `dropped`: BaseTask::dropped, which says nothing about the link.
   LinkProblemChange record(TaskEnd end, bool dropped, uint32_t now) {
     if (this->scanning_ || dropped) {
       return LinkProblemChange::LINK_PROBLEM_UNCHANGED;

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from esphome_run import each_fixture, run_esphome
+from esphome_run import build_dir, each_fixture, run_esphome
 
 OUTPUT_TAIL_LINES = 60
 
@@ -30,15 +30,6 @@ def repo_component_warnings(output: list[str]) -> list[str]:
         for line in output
         if "warning:" in line and any(path in line for path in REPO_COMPONENT_PATHS)
     ]
-
-
-def build_dir(fixture: Path) -> Path:
-    """Where `esphome compile` builds `fixture`, named after its `esphome: name:`."""
-    for line in fixture.read_text().splitlines():
-        if line.strip().startswith("name:"):
-            name = line.split(":", 1)[1].strip()
-            return fixture.parent / ".esphome" / "build" / name
-    raise AssertionError(f"{fixture.name} has no `name:`")
 
 
 @pytest.mark.compile

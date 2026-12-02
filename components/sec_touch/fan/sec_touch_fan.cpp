@@ -108,7 +108,7 @@ void SecTouchFan::show_device_level_() {
   }
 
   const FanStatus shown =
-      decide_fan_display(level, this->running_level_, FanStatus{this->state, this->speed}, this->split_special_modes_);
+      decide_fan_display(level, this->running_level_, FanStatus{this->state, this->speed}, this->split_mode_);
   const bool needs_status_publish = shown.on != this->state || shown.speed != this->speed;
   this->state = shown.on;
   this->speed = shown.speed;
@@ -166,11 +166,10 @@ void SecTouchFan::control(const fan::FanCall &call) {
   }
 
   const FanStatus prior{this->state, this->speed};
-  FanControl decision = decide_fan_control(command, prior, this->split_special_modes_);
+  FanControl decision = decide_fan_control(command, prior, this->split_mode_);
   const std::optional<LiveState> program =
       this->live_state_ != nullptr ? this->live_state_->state_as_running() : std::nullopt;
-  const FanStatus shown =
-      decide_command_display(decision, this->following_, program, prior, this->split_special_modes_);
+  const FanStatus shown = decide_command_display(decision, this->following_, program, prior, this->split_mode_);
   this->state = shown.on;
   this->speed = shown.speed;
 

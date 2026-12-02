@@ -1,3 +1,5 @@
+import logging
+
 from esphome.components import fan
 import esphome.config_validation as cv
 import esphome.codegen as cg
@@ -17,11 +19,30 @@ from .. import (
     live_state_id,
 )
 
+_LOGGER = logging.getLogger(__name__)
+
 DEPENDENCIES = ["sec_touch"]
 
 SecTouchFan = sec_touch_ns.class_("SecTouchFan", cg.Component, fan.Fan)
 
 CONF_SPLIT_SPECIAL_MODES = "split_special_modes"
+CONF_DEPRECATED_ELEVEN_SPEED_MODE = "deprecated_eleven_speed_mode"
+
+ELEVEN_SPEED_MODE_DEPRECATED = (
+    f"Eleven-speed mode ({CONF_DEPRECATED_ELEVEN_SPEED_MODE}: true) is deprecated "
+    "and will be removed in a later major version. Remove it to use split mode."
+)
+SPLIT_SPECIAL_MODES_REMOVED = (
+    f"{CONF_SPLIT_SPECIAL_MODES} is removed: split mode is now the fan's default. "
+    f"For the eleven-speed slider set {CONF_DEPRECATED_ELEVEN_SPEED_MODE}: true"
+)
+
+
+def _warn_eleven_speed_mode(config):
+    if config[CONF_DEPRECATED_ELEVEN_SPEED_MODE]:
+        _LOGGER.warning(ELEVEN_SPEED_MODE_DEPRECATED)
+    return config
+
 
 CONFIG_SCHEMA = cv.All(
     fan.fan_schema(SecTouchFan)
@@ -29,12 +50,14 @@ CONFIG_SCHEMA = cv.All(
         {
             cv.GenerateID(CONF_OUTPUT_ID): cv.declare_id(SecTouchFan),
             cv.GenerateID(CONF_SEC_TOUCH_ID): cv.use_id(SECTouchComponent),
-            cv.Optional(CONF_SPLIT_SPECIAL_MODES, default=False): cv.boolean,
+            cv.Optional(CONF_SPLIT_SPECIAL_MODES): cv.invalid(SPLIT_SPECIAL_MODES_REMOVED),
+            cv.Optional(CONF_DEPRECATED_ELEVEN_SPEED_MODE, default=False): cv.boolean,
             cv.Optional(CONF_FOLLOW_TIME_PROGRAM, default=DEFAULT_FOLLOW_TIME_PROGRAM): cv.boolean,
         }
     )
     .extend(FAN_PAIR_SCHEMA)
     .extend(cv.COMPONENT_SCHEMA),
+    _warn_eleven_speed_mode,
 )
 
 
@@ -59,7 +82,7 @@ async def to_code(config):
     label_id = FAN_LABEL_IDS[fan_number - 1]
 
     var = cg.new_Pvariable(config[CONF_OUTPUT_ID], parent, level_id, label_id)
-    cg.add(var.set_split_special_modes(config[CONF_SPLIT_SPECIAL_MODES]))
+    cg.add(var.set_split_mode(not config[CONF_DEPRECATED_ELEVEN_SPEED_MODE]))
     cg.add(parent.register_fan(level_id, var))
     if config[CONF_FOLLOW_TIME_PROGRAM]:
         live_state = await cg.get_variable(live_state_id(fan_number))

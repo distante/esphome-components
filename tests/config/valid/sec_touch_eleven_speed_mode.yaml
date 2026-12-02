@@ -1,8 +1,7 @@
-# From components/sec_touch/examples/split-mode.yaml, made standalone:
-# an esp32 board, and local external_components instead of the git source.
+# Eleven-speed mode on one fan, split mode (the default) on the other.
 
 esphome:
-  name: sec-touch-split-mode
+  name: sec-touch-eleven-speed-mode
 
 esp32:
   board: esp32dev
@@ -30,7 +29,7 @@ fan:
   - platform: sec_touch
     fan_number: 1
     name: "Fan 1"
-    split_special_modes: true
+    deprecated_eleven_speed_mode: true
   - platform: sec_touch
     fan_number: 2
     name: "Fan 2"

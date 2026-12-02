@@ -2,11 +2,11 @@
 
 Home assistant has the problem that all fans show their speed as percentage. But we do not have percentage values, we have levels from `0` to `11`. From which some of those values are special ones.
 
-HA reports the `percentage` attribute as a **truncated integer**: `floor(level / speed_count * 100)`. With [`split_special_modes`](readme.md#bulb-split-special-modes-recommended) enabled (`speed_count: 6`) the six levels map to **16, 33, 50, 66, 83, 100 %**. Without it (`speed_count: 11`) levels 1–6 map to **9, 18, 27, 36, 45, 54 %**. Use these exact values when matching `entity.attributes.percentage` in custom cards.
+By default a fan is in [split mode](readme.md#bulb-split-mode): the slider holds levels 1–6 and the special modes 7–11 are in the preset dropdown.
 
-Selecting presets will carry the fan speed/percent to their corresponding level. In legacy mode, going into `NORMAL` mode will put the speed to 1. With [`split_special_modes`](readme.md#bulb-split-special-modes-recommended) enabled, selecting `Normal` preserves the current slider level when it is already within `1`-`6`, and only clamps invalid values into that range.
+HA reports the `percentage` attribute as a truncated integer. Match `entity.attributes.percentage` in custom cards against the exact values per level and mode in the [percentage table](readme.md#percentages-in-home-assistant).
 
-**For a better HA experience, enable [`split_special_modes`](readme.md#bulb-split-special-modes-recommended)** on the fan — this limits the slider to levels 1–6 and keeps special modes 7–11 accessible via the preset dropdown. See the example below under [`examples/split-mode.yaml`](examples/split-mode.yaml).
+Selecting presets will carry the fan speed/percent to their corresponding level. In split mode, selecting `Normal` preserves the current slider level when it is already within `1`-`6`, and only clamps invalid values into that range. In [eleven-speed mode](readme.md#eleven-speed-mode-deprecated), selecting `Normal` puts the speed to 1.
 
 If you prefer full control you can also build a custom card (examples below).
 
@@ -191,7 +191,7 @@ button_card_templates:
 </details>
 
 <details>
-  <summary>Step 2 — Decluttering card template (WITHOUT split special modes)</summary>
+  <summary>Step 2 — Decluttering card template (eleven-speed mode)</summary>
 
 ```yaml
 sec_touch_fan_control_template:
@@ -272,7 +272,7 @@ sec_touch_fan_control_template:
 </details>
 
 <details>
-  <summary>Step 2 — Decluttering card template (WITH split special modes)</summary>
+  <summary>Step 2 — Decluttering card template (split mode, the default)</summary>
 
 ```yaml
 sec_touch_fan_control_template:

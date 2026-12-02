@@ -55,8 +55,11 @@ TEST_F(SecTouchFanTest, OnWithASpeedWritesThatLevel) {
   EXPECT_EQ(this->fan_.speed, 4);
 }
 
+TEST_F(SecTouchFanTest, OffersTheNormalLevelsAsSpeeds) {
+  EXPECT_EQ(this->fan_.get_traits().supported_speed_count(), MAX_NORMAL_LEVEL);
+}
+
 TEST_F(SecTouchFanTest, SplitBurstWritesItsLevelAndShowsTheSliderAtMax) {
-  this->fan_.set_split_special_modes(true);
   this->fan_.state = true;
   this->fan_.speed = 3;
 
@@ -147,6 +150,16 @@ TEST_P(SecTouchFanUnknownLevelTest, KeepsTheLastGoodLevelAndWarns) {
 }
 
 INSTANTIATE_TEST_SUITE_P(UnknownLevels, SecTouchFanUnknownLevelTest, ::testing::Values("abc", "", "3x", "37", "-1"));
+
+TEST_F(SecTouchFanValueTest, ElevenSpeedModeOffersEveryLevelAndShowsASpecialLevelAsTheSpeed) {
+  this->fan_.set_split_mode(false);
+
+  this->panel_answers_level(std::to_string(SLEEP_LEVEL));
+
+  EXPECT_EQ(this->fan_.get_traits().supported_speed_count(), MAX_LEVEL);
+  EXPECT_TRUE(this->fan_.state);
+  EXPECT_EQ(this->fan_.speed, SLEEP_LEVEL);
+}
 
 TEST_F(SecTouchFanValueTest, ANotConnectedPairShowsNotConnectedWithTheFanOff) {
   this->panel_answers_level(std::to_string(GOOD_LEVEL));

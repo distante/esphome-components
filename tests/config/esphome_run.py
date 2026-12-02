@@ -22,11 +22,20 @@ def each_fixture(kind: str) -> pytest.MarkDecorator:
     return pytest.mark.parametrize("fixture", fixtures(kind), ids=lambda p: p.stem)
 
 
-def run_esphome(command: Command, fixture: Path) -> subprocess.CompletedProcess[str]:
-    """Run `esphome <command> <fixture>` and capture its output."""
+def run_esphome(command: Command, fixture: Path, *options: str) -> subprocess.CompletedProcess[str]:
+    """Run `esphome <command> <options> <fixture>` and capture its output."""
     return subprocess.run(
-        [sys.executable, "-m", "esphome", command, str(fixture)],
+        [sys.executable, "-m", "esphome", command, *options, str(fixture)],
         capture_output=True,
         text=True,
         check=False,
     )
+
+
+def build_dir(fixture: Path) -> Path:
+    """Where `esphome compile` builds `fixture`, named after its `esphome: name:`."""
+    for line in fixture.read_text().splitlines():
+        if line.strip().startswith("name:"):
+            name = line.split(":", 1)[1].strip()
+            return fixture.parent / ".esphome" / "build" / name
+    raise AssertionError(f"{fixture.name} has no `name:`")

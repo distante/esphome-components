@@ -15,7 +15,7 @@ namespace sec_touch {
 /// `prior`, what it shows now. `running_level` is the pair's running level for a fan that follows it, and nullopt
 /// for one that doesn't or while the pair has none to follow (.specs/time-programs.md, "Fan").
 inline FanStatus decide_fan_display(int device_level, std::optional<int> running_level, const FanStatus &prior,
-                                    bool split_special_modes) {
+                                    bool split_mode) {
   if (device_level == AUTOMATIC_TIME_LEVEL && running_level.has_value()) {
     if (*running_level == OFF_LEVEL) {
       return FanStatus{false, prior.speed};
@@ -31,7 +31,7 @@ inline FanStatus decide_fan_display(int device_level, std::optional<int> running
   if (device_level == NOT_CONNECTED_LEVEL) {
     return FanStatus{false, NOT_CONNECTED_LEVEL};
   }
-  if (device_level <= MAX_NORMAL_LEVEL || !split_special_modes) {
+  if (device_level <= MAX_NORMAL_LEVEL || !split_mode) {
     return FanStatus{true, device_level};
   }
 
@@ -49,14 +49,14 @@ inline FanStatus decide_fan_display(int device_level, std::optional<int> running
 /// that is unknown: the pair's level reads Automatik Zeit only at the SET's read-back.
 inline FanStatus decide_command_display(const FanControl &decision, bool following,
                                         const std::optional<LiveState> &program, const FanStatus &prior,
-                                        bool split_special_modes) {
+                                        bool split_mode) {
   if (!following || decision.level != AUTOMATIC_TIME_LEVEL) {
     return FanStatus{decision.on, decision.speed};
   }
   if (!program.has_value()) {
     return prior;
   }
-  return decide_fan_display(AUTOMATIC_TIME_LEVEL, program->running_level_value, prior, split_special_modes);
+  return decide_fan_display(AUTOMATIC_TIME_LEVEL, program->running_level_value, prior, split_mode);
 }
 
 /// What a fan's mode text sensor shows: these words, or the fan's preset.

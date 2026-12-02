@@ -363,11 +363,11 @@ While a pair runs Automatik Zeit (level 10), its fan entity follows the pair's r
 | 7–9 (Burst, Automatic Humidity, Automatic CO2) | on | as not following | Automatic Time |
 | `none`, `conflict`, or not known (not read yet, or a needed input never read well) | on | as not following | Automatic Time |
 
-"As not following": speed 10, or with `split_special_modes` the slider stays (level 1 when it had none). Outside Automatik Zeit nothing changes.
+"As not following": in [split mode](#bulb-split-mode) the slider stays (level 1 when it had none); in [eleven-speed mode](#eleven-speed-mode-deprecated), speed 10. Outside Automatik Zeit nothing changes.
 
 - **Computed, not read.** The running level is the live state's model, an assumption the panel can't confirm: the panel never says which level it runs.
 - **HA commands** work as not following: on, off or a speed sets the pair's level, which switches it to Normal and ends Automatik Zeit.
-- **"On" without a speed** from any off fan, following or not, whose speed is not 1–6 (a special level 7–11, or Not Connected) starts at level 1, with or without `split_special_modes`. [#158](https://github.com/distante/esphome-components/issues/158) plans to make split mode the default.
+- **"On" without a speed** from any off fan, following or not, whose speed is not 1–6 (a special level 7–11, or Not Connected) starts at level 1, in split mode and in eleven-speed mode.
 - **Updates** when the live state recomputes: on each read of its inputs and at the next switch time. HA gets a new state only when it changes.
 - **Picking Automatic Time** from HA shows at once the level the pair's program runs now, by the table above, so the fan never shows on first and then off. If the program or the panel clock was never read well, the fan stays as it was until the pair's level is read back (about a second).
 - **After a reboot** in Automatik Zeit, the fan publishes nothing until its pair's program and the panel clock are read (seconds), so it never shows on first and then off. If one of them can't be read, the fan shows Automatik Zeit as on once each has been asked.
@@ -887,36 +887,53 @@ Earlier scan of the same controller, taken before CRC checking: a single value m
 ## :bulb: Setting The Fan Level above 6
 Please check the [Special Fan level Values](#fan-pair-level-special-values) section to understand the special values for the fan level.
 
-## :bulb: Split Special Modes (recommended)
-By default each fan entity exposes all 11 levels as a single continuous speed range.
-Because levels 1–6 are _continuous ventilation_ but levels 7–11 are _discrete operating modes_
-(Burst / Auto Humidity / Auto CO2 / Auto Time / Sleep), the default HA slider shows a linear
-0–100 % range with 9.09 % steps — awkward to use and not visually distinguishable.
+## :bulb: Split mode
+A fan is in split mode by default. Levels 1–6 are continuous ventilation, levels 7–11 are discrete modes, so the fan shows them apart:
 
-Enable `split_special_modes: true` on the fan to get a cleaner UX:
+| Pair level | HA control |
+|---|---|
+| 1–6 | speed slider (`speed_count: 6`), one step per level |
+| 7–11 | `preset_mode` dropdown: `Burst`, `Automatic Humidity`, `Automatic CO2`, `Automatic Time`, `Sleep` |
+
+> :information_source: The preset dropdown is what HA already shows under the fan tile's
+> "more info" view, or via the `fan-preset-modes` tile feature. It reads and writes the
+> same underlying BDE level as the slider.
+
+> :warning: ESPHome's built-in `web_server` does **not** render fan `preset_mode` dropdowns.
+> If you rely on the local web UI (e.g. non-HA fallback), add a `select.sec_touch` entity per fan
+> to expose a clickable Mode dropdown. See [`examples/webserver-fallback.yaml`](examples/webserver-fallback.yaml).
+
+### Percentages in Home Assistant
+HA reports a fan's `percentage` as a truncated integer (`floor(level / speed_count * 100)`):
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Eleven-speed mode (`speed_count: 11`) | 9 | 18 | 27 | 36 | 45 | 54 |
+| Split mode (`speed_count: 6`) | 16 | 33 | 50 | 66 | 83 | 100 |
+
+### Eleven-speed mode (deprecated)
+`deprecated_eleven_speed_mode: true` (optional, default `false`) brings back the v1.4 slider: every level 1–11 is a speed (`speed_count: 11`), in 9.09 % steps. A fan in this mode can hold a special level as its speed. Validation logs a deprecation warning: the option will be removed in a later major version.
 
 ```yaml
 fan:
   - platform: sec_touch
     fan_number: 1
     name: "Lüftung Büro"
-    split_special_modes: true
+    deprecated_eleven_speed_mode: true
 ```
 
-With the flag enabled:
+### Upgrading the fan from v1.4
 
-- The HA fan slider exposes **only speeds 1–6** (`speed_count: 6`), so each detent maps to one real ventilation level.
-- Levels 7–11 remain reachable through the existing **preset_mode dropdown** (`Burst`, `Automatic Humidity`, `Automatic CO2`, `Automatic Time`, `Sleep`).
-- The flag is **opt-in** and defaults to `false` — existing installations are unaffected.
-- HA reports percentages as truncated integers (`floor(level / speed_count * 100)`), giving: **16, 33, 50, 66, 83, 100** for levels 1–6. Without the flag the values are **9, 18, 27, 36, 45, 54** (11-level range).
+[Split mode](#bulb-split-mode) is the fan's default in v2.0.0. This change is breaking:
 
-> :information_source: The preset dropdown is what HA already shows under the fan tile's
-> "more info" view, or via the `fan-preset-modes` tile feature. It reads and writes the
-> same underlying BDE level — `split_special_modes` just keeps the slider range sane.
+| | v1.4 | v2.0.0 |
+|---|---|---|
+| Default | levels 1–11 are speeds | split mode: levels 1–6 are speeds, 7–11 are presets |
+| `split_special_modes:` (`true` or `false`) | `true` gives split mode | config error naming `deprecated_eleven_speed_mode`: delete it |
+| `deprecated_eleven_speed_mode: true` | — | [eleven-speed mode](#eleven-speed-mode-deprecated) (the v1.4 default), with a deprecation warning |
+| HA percentage of levels 1–6 | eleven-speed mode's | split mode's ([Percentages in Home Assistant](#percentages-in-home-assistant)) |
 
-> :warning: ESPHome's built-in `web_server` does **not** render fan `preset_mode` dropdowns.
-> If you rely on the local web UI (e.g. non-HA fallback), add a `select.sec_touch` entity per fan
-> to expose a clickable Mode dropdown. See [`examples/webserver-fallback.yaml`](examples/webserver-fallback.yaml).
+- Automations, scenes and custom cards that set or match a percentage land on other levels: update them, or set `deprecated_eleven_speed_mode: true`.
 
 ## :bulb: Optional CRC (`optional_crc`)
 

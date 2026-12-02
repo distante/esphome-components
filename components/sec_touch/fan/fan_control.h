@@ -35,7 +35,7 @@ struct FanControl {
 };
 
 /// Decides what a fan call writes to the panel and publishes.
-inline FanControl decide_fan_control(const FanCommand &command, const FanStatus &prior, bool split_special_modes) {
+inline FanControl decide_fan_control(const FanCommand &command, const FanStatus &prior, bool split_mode) {
   int speed = command.speed.value_or(prior.speed);
 
   // OFF always turns the fan off, whatever speed or preset rides along (issue #54).
@@ -60,13 +60,13 @@ inline FanControl decide_fan_control(const FanCommand &command, const FanStatus 
   if (preset_level == NORMAL_PRESET_LEVEL) {
     // Split mode: the slider is the source of truth for continuous ventilation,
     // so keep its speed unless it sits outside the normal levels.
-    if (split_special_modes && is_normal_level(speed)) {
+    if (split_mode && is_normal_level(speed)) {
       return FanControl{speed, on, speed, false};
     }
     return FanControl{MIN_NORMAL_LEVEL, on, MIN_NORMAL_LEVEL, false};
   }
 
-  if (!split_special_modes) {
+  if (!split_mode) {
     return FanControl{preset_level, on, preset_level, false};
   }
 

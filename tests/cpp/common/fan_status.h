@@ -6,7 +6,7 @@
 
 namespace sec_touch_test {
 
-/// The split_special_modes flag.
+/// The split_mode flag.
 constexpr bool NOT_SPLIT = false;
 constexpr bool SPLIT = true;
 

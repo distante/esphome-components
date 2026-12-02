@@ -38,7 +38,7 @@ void expect_status(const FanStatus &actual, const FanStatus &expected) {
   EXPECT_EQ(actual.speed, expected.speed);
 }
 
-/// The fan's display with and without split_special_modes.
+/// The fan's display with and without split_mode.
 class FanDisplay : public ::testing::TestWithParam<bool> {
  protected:
   bool split() const { return this->GetParam(); }
@@ -52,7 +52,7 @@ class FanDisplay : public ::testing::TestWithParam<bool> {
 
 }  // namespace
 
-INSTANTIATE_TEST_SUITE_P(SplitSpecialModes, FanDisplay, ::testing::Values(NOT_SPLIT, SPLIT),
+INSTANTIATE_TEST_SUITE_P(SplitMode, FanDisplay, ::testing::Values(NOT_SPLIT, SPLIT),
                          [](const ::testing::TestParamInfo<bool> &info) { return info.param ? "Split" : "NotSplit"; });
 
 // ----- Automatik Zeit, following the running level (.specs/time-programs.md, "Live state") -----

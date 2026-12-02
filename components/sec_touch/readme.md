@@ -281,6 +281,37 @@ Notice that the fans numbers are ordered so:
 | Pair 2 | Pair 4 | Pair 6 | ⚙️  |
 
 
+## Upgrading from v1.4
+
+### Sniffer upgrade
+
+The sniffer moved out of `text_sensor` in v2.0.0: a `text_sensor: - platform: sec_touch_sniffer` entry is a config error. Replace it with:
+
+```yaml
+sec_touch_sniffer:
+web_server_base:   # or web_server:
+```
+
+`scan_switch`, `scan_start`/`scan_end` and `web_page` are gone: start scans and pick the range on the page at `/sniffer`. Home Assistant keeps the old sniffer text sensor (and the scan switch, if used) as orphaned entities; delete them by hand.
+
+- **ESP32 only:** other targets (such as ESP8266) fail config validation.
+- **No resume:** a stopped scan starts over at the first ID instead of where it stopped.
+- **Discover skips every known property**, not only the registered ones; a check scan queries them.
+
+### Fan upgrade
+
+[Split mode](#bulb-split-mode) is the fan's default in v2.0.0. This change is breaking:
+
+| | v1.4 | v2.0.0 |
+|---|---|---|
+| Default | levels 1–11 are speeds | split mode: levels 1–6 are speeds, 7–11 are presets |
+| `split_special_modes: true` | split mode | config error: delete it |
+| `split_special_modes: false` | eleven-speed mode | config error: replace it with `deprecated_eleven_speed_mode: true` to keep the eleven-speed slider, or delete it for split mode |
+| `deprecated_eleven_speed_mode: true` | — | [eleven-speed mode](#eleven-speed-mode-deprecated) (the v1.4 slider), with a deprecation warning |
+| HA percentage of levels 1–6 | eleven-speed mode's | split mode's ([Percentages in Home Assistant](#percentages-in-home-assistant)) |
+
+- Automations, scenes and custom cards that set or match a percentage land on other levels: update them, or set `deprecated_eleven_speed_mode: true`.
+
 ## Panel Clock
 
 The SEC-Touch keeps its own date and clock (shown on the touch screen and used by the "Automatik Zeit" programs). It
@@ -578,21 +609,6 @@ An experiment finds the unknown ID behind one panel setting: you change the sett
 **Then:** settings on one panel screen usually sit on nearby IDs, so map them next, one experiment each, before recording any. A known ID drops out of experiments. To record a screen's IDs, open an issue or PR with the exports: the IDs go into [`protocol_ids.h`](protocol_ids.h), their meaning into `known_property_meaning.h`, and this readme's [Known Ids](#known-ids).
 
 Write only to an ID an experiment corroborated, and only values its captures saw. An unknown ID may control anything.
-
-### Upgrading the sniffer from v1.4
-
-The sniffer moved out of `text_sensor` in v2.0.0: a `text_sensor: - platform: sec_touch_sniffer` entry is a config error. Replace it with:
-
-```yaml
-sec_touch_sniffer:
-web_server_base:   # or web_server:
-```
-
-`scan_switch`, `scan_start`/`scan_end` and `web_page` are gone: start scans and pick the range on the page at `/sniffer`. Home Assistant keeps the old sniffer text sensor (and the scan switch, if used) as orphaned entities; delete them by hand.
-
-- **ESP32 only:** other targets (such as ESP8266) fail config validation.
-- **No resume:** a stopped scan starts over at the first ID instead of where it stopped.
-- **Discover skips every known property**, not only the registered ones; a check scan queries them.
 
 ### What I have found so far
 
@@ -921,20 +937,6 @@ fan:
     name: "Lüftung Büro"
     deprecated_eleven_speed_mode: true
 ```
-
-### Upgrading the fan from v1.4
-
-[Split mode](#bulb-split-mode) is the fan's default in v2.0.0. This change is breaking:
-
-| | v1.4 | v2.0.0 |
-|---|---|---|
-| Default | levels 1–11 are speeds | split mode: levels 1–6 are speeds, 7–11 are presets |
-| `split_special_modes: true` | split mode | config error: delete it |
-| `split_special_modes: false` | eleven-speed mode | config error: replace it with `deprecated_eleven_speed_mode: true` to keep the eleven-speed slider, or delete it for split mode |
-| `deprecated_eleven_speed_mode: true` | — | [eleven-speed mode](#eleven-speed-mode-deprecated) (the v1.4 slider), with a deprecation warning |
-| HA percentage of levels 1–6 | eleven-speed mode's | split mode's ([Percentages in Home Assistant](#percentages-in-home-assistant)) |
-
-- Automations, scenes and custom cards that set or match a percentage land on other levels: update them, or set `deprecated_eleven_speed_mode: true`.
 
 ## :bulb: Optional CRC (`optional_crc`)
 

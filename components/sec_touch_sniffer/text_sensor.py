@@ -10,5 +10,5 @@ Replace the text_sensor entry with:
 
 scan_switch, scan_start/scan_end and web_page are gone:
 start scans and pick the range on the page at /sniffer.
-https://github.com/distante/esphome-components/blob/main/components/sec_touch/readme.md#sniffer"""
+https://github.com/distante/esphome-components/blob/main/components/sec_touch/readme.md#sniffer-upgrade"""
 )

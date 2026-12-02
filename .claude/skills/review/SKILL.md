@@ -176,6 +176,15 @@ Enforces [Tests](../coding-standards/SKILL.md#tests): every change lands with te
 
 Done when each new case lists its siblings' edge-case tests, and each one missing for the new case is reported with the sibling test it mirrors.
 
+## Every branch of a derived default has a test
+
+Enforces [Tests](../coding-standards/SKILL.md#tests): each branch of a computed default is a case, and lands with its own test.
+
+1. For each config default the diff computes from other keys rather than writing out (a `max`, a cap, a fallback for `never`), list its branches.
+2. For each branch, find a test or fixture whose config lands on it and pins the value it derives. Example: `link_problem_after` defaults to `LINK_PROBLEM_AFTER_FLOOR`, `LINK_PROBLEM_AFTER_POLLS` × `update_interval` or `LINK_PROBLEM_AFTER_CAP`, and the floor for `never`, but only the cap branch was pinned (#170).
+
+Done when each derived default lists its branches, and each branch without a test pinning its value is reported with its `file:line`.
+
 ## Every added log line is true for its case
 
 Enforces [Error handling](../coding-standards/SKILL.md#c-style): a log line reports what happened.

@@ -309,6 +309,7 @@ web_server_base:   # or web_server:
 | `split_special_modes: false` | eleven-speed mode | config error: replace it with `deprecated_eleven_speed_mode: true` to keep the eleven-speed slider, or delete it for split mode |
 | `deprecated_eleven_speed_mode: true` | — | [eleven-speed mode](#eleven-speed-mode-deprecated) (the v1.4 slider), with a deprecation warning |
 | HA percentage of levels 1–6 | eleven-speed mode's | split mode's ([Percentages in Home Assistant](#percentages-in-home-assistant)) |
+| Levels 7–11 in the local web UI (`web_server`) | steps on the fan slider | not on the fan: add a mode select per fan ([web server fallback](examples/webserver-fallback.yaml)) |
 
 - Automations, scenes and custom cards that set or match a percentage land on other levels: update them, or set `deprecated_eleven_speed_mode: true`.
 

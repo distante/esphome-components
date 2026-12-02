@@ -46,6 +46,10 @@ void SECTouchComponent::setup() {
   ESP_LOGI(TAG, "SEC-Touch setup initializing.");
 
   this->incoming_message.reset();
+  this->link_problem_.start(millis());
+  if (this->link_problem_sensor_ != nullptr) {
+    this->link_problem_sensor_->publish_initial_state(false);
+  }
   this->add_manual_tasks_to_queue();
   this->add_recursive_tasks_to_get_queue();
   this->add_global_setting_tasks_to_queue();
@@ -70,6 +74,8 @@ void SECTouchComponent::dump_config() {
     ESP_LOGCONFIG(TAG, "  - Global Setting Property ID: %d", id);
   }
   ESP_LOGCONFIG(TAG, "  optional_crc: %s", this->optional_crc_ ? "true" : "false");
+  ESP_LOGCONFIG(TAG, "  link_problem_after_ms: %" PRIu32, this->link_problem_.get_after_ms());
+  LOG_BINARY_SENSOR("  ", "Link problem", this->link_problem_sensor_);
   if (this->has_time_program_polls()) {
     ESP_LOGCONFIG(TAG, "  time_programs_update_interval_ms: %" PRIu32, this->time_programs_update_interval_ms_);
   }
@@ -450,6 +456,7 @@ void SECTouchComponent::enter_scan_mode() {
   // Force the queue-empty callback to fire, once the line is free, so scan tasks get queued.
   this->queue_was_idle_ = false;
   this->scan_outcome_.begin_scan();
+  this->link_problem_.begin_scan(millis());
   this->scan_mode_active_ = true;
 
   // The task still in flight is dropped: its listeners hear it end now. The line stays busy until its reply or the
@@ -466,6 +473,7 @@ void SECTouchComponent::exit_scan_mode() {
   // watchdog, so a late reply ends no other task.
   this->drop_task_(std::move(this->in_flight_task_));
   this->scan_mode_active_ = false;
+  this->link_problem_.end_scan(millis());
   this->add_recursive_tasks_to_get_queue();
   this->add_global_setting_tasks_to_queue();
   this->add_time_program_tasks_to_queue();
@@ -780,10 +788,30 @@ void SECTouchComponent::drop_task_(std::unique_ptr<BaseTask> task) {
   this->end_task_(std::move(task), TaskEnd::TASK_END_TIMEOUT);
 }
 
+void SECTouchComponent::apply_link_problem_change_(LinkProblemChange change) {
+  if (change == LinkProblemChange::LINK_PROBLEM_UNCHANGED) {
+    return;
+  }
+  const bool raised = change == LinkProblemChange::LINK_PROBLEM_RAISED;
+  if (raised) {
+    ESP_LOGW(TAG, "%s: no good answer outside scan mode for at least %" PRIu32 " ms, every reading may be stale",
+             LINK_PROBLEM_RAISED_LOG, this->link_problem_.get_after_ms());
+    // No message: ESPHome would store it in a heap vector that is never freed, and the warning above says why.
+    this->status_set_error();
+  } else {
+    ESP_LOGI(TAG, "%s: the panel answers again", LINK_PROBLEM_CLEARED_LOG);
+    this->status_clear_error();
+  }
+  if (this->link_problem_sensor_ != nullptr) {
+    this->link_problem_sensor_->publish_state(raised);
+  }
+}
+
 void SECTouchComponent::end_task_(std::unique_ptr<BaseTask> task, TaskEnd end) {
   if (task == nullptr) {
     return;
   }
+  this->apply_link_problem_change_(this->link_problem_.record(end, task->dropped, millis()));
   for (const auto &listener : this->task_end_listeners_) {
     listener(*task, end);
   }

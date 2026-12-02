@@ -1,0 +1,28 @@
+# A hub that polls slower than half the link_problem_after cap: the cap is still a valid link_problem_after.
+
+esphome:
+  name: sec-touch-cap-long-interval
+
+esp32:
+  board: esp32dev
+
+logger:
+  # Compiles every ESP_LOG* call, so the compile test sees -Wformat warnings.
+  level: VERY_VERBOSE
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch]
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+  update_interval: 20h
+  link_problem_after: 24h

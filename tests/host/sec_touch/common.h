@@ -100,10 +100,11 @@ class FakeUART : public uart::UARTComponent {
   void check_logger_conflict() override {}
 };
 
-/// The poll intervals every test hub runs with. Codegen always sets them and their defaults live only in the YAML
-/// schema, so these are test values, not the defaults.
+/// The poll intervals and link problem time every test hub runs with. Codegen always sets them and their defaults live
+/// only in the YAML schema, so these are test values, not the defaults.
 constexpr uint32_t TEST_GLOBAL_SETTINGS_INTERVAL_MS = 20000;
 constexpr uint32_t TEST_TIME_PROGRAMS_INTERVAL_MS = 240000;
+constexpr uint32_t TEST_LINK_PROBLEM_AFTER_MS = 30000;
 
 /// Re-exports the hub internals the tests steer. current_running_task_type shows whether a task is still open. The
 /// host platform's millis() is the real clock, so the last_*_ms_ members let a test age a poll's interval instead of
@@ -114,6 +115,7 @@ class TestableSECTouch : public SECTouchComponent {
   TestableSECTouch() {
     this->set_global_settings_update_interval_ms(TEST_GLOBAL_SETTINGS_INTERVAL_MS);
     this->set_time_programs_update_interval_ms(TEST_TIME_PROGRAMS_INTERVAL_MS);
+    this->set_link_problem_after_ms(TEST_LINK_PROBLEM_AFTER_MS);
   }
 
   using SECTouchComponent::current_running_task_type;
@@ -153,6 +155,17 @@ class TestableSECTouch : public SECTouchComponent {
   /// Host millis() is the real clock: ages the running task past the watchdog instead of sleeping.
   void age_task_past_watchdog() { this->task_start_time_ = millis() - (TASK_TIMEOUT_MS + 1); }
 };
+
+/// A property id the panel never answers, so its GET always runs into the watchdog.
+constexpr int UNANSWERED_PROPERTY_ID = 500;
+
+/// Sends a GET the panel never answers and lets the watchdog end it.
+inline void time_out_a_get(TestableSECTouch &hub) {
+  hub.add_discovery_get_task(UNANSWERED_PROPERTY_ID);
+  hub.loop();
+  hub.age_task_past_watchdog();
+  hub.loop();
+}
 
 /// The panel answers the GET in flight: its ACK, then `raw` for `property_id`, and the hub reads both.
 inline void answer_get_in_flight(TestableSECTouch &hub, FakeUART &uart, int property_id, const std::string &raw) {

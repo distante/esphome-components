@@ -6,9 +6,11 @@
 #include "esphome/core/component.h"
 #include "esphome/core/gpio.h"
 #include "esphome/components/uart/uart.h"
+#include "esphome/components/binary_sensor/binary_sensor.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "_definitions.h"
 #include "data_message.h"
+#include "link_problem.h"
 #include "message_router.h"
 #include "scan_outcome.h"
 #include "time_program_ids.h"
@@ -94,6 +96,9 @@ class SECTouchComponent : public PollingComponent, public uart::UARTDevice {
   void set_time_programs_update_interval_ms(uint32_t ms) { time_programs_update_interval_ms_ = ms; }
   bool is_scan_mode_active() const { return this->scan_mode_active_; }
   void set_optional_crc(bool v) { optional_crc_ = v; }
+  void set_link_problem_after_ms(uint32_t ms) { this->link_problem_.set_after_ms(ms); }
+  /// The opt-in `link_problem` binary_sensor: on while the panel link problem is raised.
+  void set_link_problem_sensor(binary_sensor::BinarySensor *sensor) { this->link_problem_sensor_ = sensor; }
 
   void add_set_task(std::unique_ptr<SetDataTask> task);
   /**
@@ -184,8 +189,8 @@ class SECTouchComponent : public PollingComponent, public uart::UARTDevice {
   std::unique_ptr<BaseTask> finish_in_flight_task_(TaskEnd end);
   /// Takes the task in flight off the line and clears the watchdog, so the next task can go out.
   std::unique_ptr<BaseTask> take_in_flight_task_();
-  /// The one way a task ends, dropped ones included: tells every task-end listener how, then frees it. Nothing for
-  /// nullptr.
+  /// The one way a task ends, dropped ones included: updates the panel link problem, tells every task-end listener
+  /// how, then frees it. Nothing for nullptr.
   void end_task_(std::unique_ptr<BaseTask> task, TaskEnd end);
   /// Ends `task` as dropped (BaseTask::dropped), as a timeout.
   void drop_task_(std::unique_ptr<BaseTask> task);
@@ -209,6 +214,10 @@ class SECTouchComponent : public PollingComponent, public uart::UARTDevice {
   /// The panel ACKed the GET in flight: its data frame is on the way.
   bool get_acked_{false};
   ScanOutcomeTracker scan_outcome_;
+  LinkProblemTracker link_problem_;
+  binary_sensor::BinarySensor *link_problem_sensor_{nullptr};
+  /// Shows a raise or clear of the panel link problem: the error status, the log and the binary_sensor.
+  void apply_link_problem_change_(LinkProblemChange change);
   bool optional_crc_{false};
   /// `end`: how loop() saw the frame end (frame_end_at).
   void process_data_of_current_incoming_message(FrameEnd end);

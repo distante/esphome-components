@@ -4,6 +4,7 @@ from esphome import automation
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import (
+    binary_sensor as esphome_binary_sensor,
     button as esphome_button,
     datetime,
     event,
@@ -25,12 +26,15 @@ from esphome.const import (
     CONF_TIME,
     CONF_TIME_ID,
     CONF_TIMES,
+    CONF_UPDATE_INTERVAL,
     CONF_WEB_SERVER,
+    DEVICE_CLASS_PROBLEM,
     DEVICE_CLASS_TIMESTAMP,
     ENTITY_CATEGORY_CONFIG,
     ENTITY_CATEGORY_DIAGNOSTIC,
+    SCHEDULER_DONT_RUN,
 )
-from esphome.core import CORE
+from esphome.core import CORE, TimePeriodMilliseconds
 from esphome.core.entity_helpers import WEBSERVER_SORTING_SCHEMA
 
 from .header_reader import HeaderReader
@@ -54,6 +58,15 @@ CONF_INTER_TASK_DELAY = "inter_task_delay_ms"
 CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL = "global_settings_update_interval"
 CONF_OPTIONAL_CRC = "optional_crc"
 CONF_FAN_NUMBER = "fan_number"
+# Panel link problem (GLOSSARY.md).
+CONF_LINK_PROBLEM_AFTER = "link_problem_after"
+CONF_LINK_PROBLEM = "link_problem"
+# The poll cycles link_problem_after must span, so one slow cycle doesn't raise the problem.
+LINK_PROBLEM_AFTER_POLLS = 2
+# The shortest default link_problem_after.
+LINK_PROBLEM_AFTER_FLOOR = cv.positive_time_period_milliseconds("30s")
+# The longest link_problem_after: a sanity bound that stays far inside the uint32_t of milliseconds the hub stores.
+LINK_PROBLEM_AFTER_CAP = cv.positive_time_period_milliseconds("24h")
 
 # Time programs (.specs/time-programs.md, "Configuration").
 CONF_TIME_PROGRAMS = "time_programs"
@@ -116,9 +129,10 @@ _as_list = cv.ensure_list()
 
 
 def AUTO_LOAD(config):
-    # The hub's public interface uses text_sensor::TextSensor, so it must be in
-    # the build even when the config has no text_sensor: section.
-    base = ["text_sensor"]
+    # The hub's public interface uses text_sensor::TextSensor and
+    # binary_sensor::BinarySensor, so both must be in the build even when the
+    # config has no section for them.
+    base = ["binary_sensor", "text_sensor"]
     # A falsy config is a tooling probe for the maximal set (None from
     # dependency resolution, {} from the components-graph platform probe).
     if not config:
@@ -386,8 +400,47 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Optional(CONF_LIVE_STATES): cv.ensure_list(
             FAN_PAIR_SCHEMA.extend({cv.GenerateID(): cv.declare_id(TimeProgramLiveState)})
         ),
+        cv.Optional(CONF_LINK_PROBLEM_AFTER): cv.All(
+            cv.positive_not_null_time_period,
+            cv.time_period_in_milliseconds_,
+            cv.Range(
+                max=LINK_PROBLEM_AFTER_CAP,
+                msg=f"{CONF_LINK_PROBLEM_AFTER} must be at most {LINK_PROBLEM_AFTER_CAP}",
+            ),
+        ),
+        cv.Optional(CONF_LINK_PROBLEM): esphome_binary_sensor.binary_sensor_schema(
+            device_class=DEVICE_CLASS_PROBLEM,
+            entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
     }
 )
+
+
+def _link_problem_after_spans_two_polls(config):
+    """A silent panel times out at the polling pace, so one slow poll cycle must not raise the panel link problem.
+    Left out, link_problem_after takes the floor or two poll cycles, whichever is longer, but never past the cap. Set,
+    it must reach two poll cycles or the cap, whichever is shorter, so the cap is always valid. Only update_interval is
+    known here, and it paces the fan level polls alone: with update_interval `never` nothing is checked."""
+    interval = config[CONF_UPDATE_INTERVAL]
+    polls = interval.total_milliseconds != SCHEDULER_DONT_RUN
+    # Doubled unit by unit, so an error message shows `40s` for `20s`, not `40000ms`.
+    doubled = TimePeriodMilliseconds(**{unit: LINK_PROBLEM_AFTER_POLLS * value for unit, value in interval.as_dict().items()})
+    two_polls = min(doubled, LINK_PROBLEM_AFTER_CAP)
+    if CONF_LINK_PROBLEM_AFTER not in config:
+        config = config.copy()
+        config[CONF_LINK_PROBLEM_AFTER] = max(LINK_PROBLEM_AFTER_FLOOR, two_polls) if polls else LINK_PROBLEM_AFTER_FLOOR
+        return config
+    after = config[CONF_LINK_PROBLEM_AFTER]
+    if not polls or after >= two_polls:
+        return config
+    if doubled > LINK_PROBLEM_AFTER_CAP:
+        minimum = f"the {LINK_PROBLEM_AFTER_CAP} maximum, as twice {CONF_UPDATE_INTERVAL} ({interval}) is longer"
+    else:
+        minimum = f"twice {CONF_UPDATE_INTERVAL} ({interval}): {two_polls}"
+    raise cv.Invalid(
+        f"{CONF_LINK_PROBLEM_AFTER} ({after}) must be at least {minimum}",
+        path=[CONF_LINK_PROBLEM_AFTER],
+    )
 
 
 CONFIG_SCHEMA = cv.All(
@@ -396,6 +449,7 @@ CONFIG_SCHEMA = cv.All(
     CONFIG_SCHEMA.extend(uart.UART_DEVICE_SCHEMA)
     .extend(cv.COMPONENT_SCHEMA)
     .extend(cv.polling_component_schema("5s")),
+    _link_problem_after_spans_two_polls,
 )
 
 # sec_touch.set_time_program (.specs/time-programs.md, "Bulk-set action").
@@ -578,6 +632,10 @@ async def to_code(config):
             config[CONF_TIME_PROGRAMS_UPDATE_INTERVAL]
         )
     )
+    cg.add(var.set_link_problem_after_ms(config[CONF_LINK_PROBLEM_AFTER]))
+    if link_problem := config.get(CONF_LINK_PROBLEM):
+        sens = await esphome_binary_sensor.new_binary_sensor(link_problem)
+        cg.add(var.set_link_problem_sensor(sens))
     for entry in config.get(CONF_LIVE_STATES, []):
         live_state = cg.new_Pvariable(entry[CONF_ID], var, entry[CONF_FAN_NUMBER])
         await cg.register_component(live_state, {})

@@ -107,3 +107,7 @@ _Avoid_: Current switch time, active switch time
 **Running level**:
 The level a pair's time program runs now: the level of the switch time in effect. A pair has one only while it is in Automatik Zeit.
 _Avoid_: Current level, program level
+
+**Panel link problem**:
+The panel has given no good answer for a set time while the hub kept asking it, so every reading may be stale. It ends with the next good answer. Time the hub spends scanning for the sniffer neither counts toward it nor ends it.
+_Avoid_: Offline, disconnected, Not Connected (a pair with no fan)

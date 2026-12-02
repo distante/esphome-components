@@ -48,6 +48,7 @@ Decided in [How do the sniffer goal and the catalogue reach the device–page co
 - Regular polling stops completely. Tasks already queued (e.g. pending fan SET commands) are discarded.
 - A request still in flight is dropped too. The first query waits until its reply arrives or times out, so a late reply ends no query.
 - Registered component listeners stop receiving updates.
+- The [panel link problem](../components/sec_touch/readme.md#panel-link-problem) freezes for as long as scan mode is on.
 - The sniffer queries the goal's IDs one at a time, from the goal's first ID. A discover start with an **ID list** (a narrowed capture, [contract](#devicepage-contract)) queries only the listed IDs, in ascending order. The next query is issued only after the previous answer (or timeout) is processed.
 - In discover, known IDs are skipped. Their query status is left as it is.
 

@@ -13,9 +13,6 @@ namespace {
 /// Fan pair 1's level property.
 constexpr int FAN_1_LEVEL_ID = FAN_LEVEL_IDS[0];
 
-/// A property id the panel never answers, so its GET always runs into the watchdog.
-constexpr int UNANSWERED_PROPERTY_ID = 500;
-
 /// `[STX]32[TAB]<id>[TAB]<value>[ETX]`: a data frame without its CRC field.
 std::vector<uint8_t> frame_without_crc(int property_id, const std::string &value) {
   return frame(std::to_string(COMMANDID_SET) + tab + std::to_string(property_id) + tab + value);

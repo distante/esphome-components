@@ -28,8 +28,9 @@ SecTouchFan = sec_touch_ns.class_("SecTouchFan", cg.Component, fan.Fan)
 CONF_SPLIT_SPECIAL_MODES = "split_special_modes"
 CONF_DEPRECATED_ELEVEN_SPEED_MODE = "deprecated_eleven_speed_mode"
 
+# Formatted with the fan's fan_number.
 ELEVEN_SPEED_MODE_DEPRECATED = (
-    f"Eleven-speed mode ({CONF_DEPRECATED_ELEVEN_SPEED_MODE}: true) is deprecated "
+    f"{CONF_FAN_NUMBER} {{fan_number}}: eleven-speed mode ({CONF_DEPRECATED_ELEVEN_SPEED_MODE}: true) is deprecated "
     "and will be removed in a later major version. Remove it to use split mode."
 )
 SPLIT_SPECIAL_MODES_REMOVED = (
@@ -40,7 +41,7 @@ SPLIT_SPECIAL_MODES_REMOVED = (
 
 def _warn_eleven_speed_mode(config):
     if config[CONF_DEPRECATED_ELEVEN_SPEED_MODE]:
-        _LOGGER.warning(ELEVEN_SPEED_MODE_DEPRECATED)
+        _LOGGER.warning(ELEVEN_SPEED_MODE_DEPRECATED.format(fan_number=config[CONF_FAN_NUMBER]))
     return config
 
 

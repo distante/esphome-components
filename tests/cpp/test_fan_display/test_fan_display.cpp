@@ -23,7 +23,7 @@ using esphome::sec_touch::ModeText;
 using esphome::sec_touch::NOT_CONNECTED_LEVEL;
 using esphome::sec_touch::OFF_LEVEL;
 using esphome::sec_touch::SLEEP_LEVEL;
-using sec_touch_test::NOT_SPLIT;
+using sec_touch_test::ELEVEN_SPEED;
 using sec_touch_test::OFF_AT_3;
 using sec_touch_test::ON_AT_4;
 using sec_touch_test::SPLIT;
@@ -52,8 +52,10 @@ class FanDisplay : public ::testing::TestWithParam<bool> {
 
 }  // namespace
 
-INSTANTIATE_TEST_SUITE_P(SplitMode, FanDisplay, ::testing::Values(NOT_SPLIT, SPLIT),
-                         [](const ::testing::TestParamInfo<bool> &info) { return info.param ? "Split" : "NotSplit"; });
+INSTANTIATE_TEST_SUITE_P(SplitMode, FanDisplay, ::testing::Values(ELEVEN_SPEED, SPLIT),
+                         [](const ::testing::TestParamInfo<bool> &info) {
+                           return info.param ? "Split" : "ElevenSpeed";
+                         });
 
 // ----- Automatik Zeit, following the running level (.specs/time-programs.md, "Live state") -----
 
@@ -121,7 +123,7 @@ TEST_P(FanDisplay, ANormalLevelShowsOnAtThatLevel) {
 // ----- Special levels without following -----
 
 TEST(FanDisplaySpecial, WithoutSplitASpecialLevelIsTheSpeed) {
-  expect_status(decide_fan_display(SLEEP_LEVEL, std::nullopt, ON_AT_4, NOT_SPLIT), FanStatus{true, SLEEP_LEVEL});
+  expect_status(decide_fan_display(SLEEP_LEVEL, std::nullopt, ON_AT_4, ELEVEN_SPEED), FanStatus{true, SLEEP_LEVEL});
 }
 
 TEST(FanDisplaySpecial, InSplitModeBurstPutsTheSliderAtMax) {

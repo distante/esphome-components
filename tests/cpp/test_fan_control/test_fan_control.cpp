@@ -19,28 +19,28 @@ using esphome::sec_touch::NORMAL_PRESET_LEVEL;
 using esphome::sec_touch::NOT_CONNECTED_LEVEL;
 using esphome::sec_touch::OFF_LEVEL;
 using esphome::sec_touch::SLEEP_LEVEL;
-using sec_touch_test::NOT_SPLIT;
+using sec_touch_test::ELEVEN_SPEED;
 using sec_touch_test::OFF_AT_3;
 using sec_touch_test::ON_AT_4;
 using sec_touch_test::SPLIT;
 
 // Issue #54: Home Assistant sent "State: OFF Speed: 1" to an off fan and the panel turned it on.
 TEST(DecideFanControl, OffWithASpeedLeavesAnOffFanOff) {
-  FanControl result = decide_fan_control(FanCommand{false, 1, {}}, OFF_AT_3, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{false, 1, {}}, OFF_AT_3, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, OFF_LEVEL);
   EXPECT_FALSE(result.on);
 }
 
 TEST(DecideFanControl, OffTurnsARunningFanOff) {
-  FanControl result = decide_fan_control(FanCommand{false, {}, {}}, ON_AT_4, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{false, {}, {}}, ON_AT_4, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, OFF_LEVEL);
   EXPECT_FALSE(result.on);
 }
 
 TEST(DecideFanControl, OffWithASpeedTurnsARunningFanOff) {
-  FanControl result = decide_fan_control(FanCommand{false, 2, {}}, ON_AT_4, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{false, 2, {}}, ON_AT_4, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, OFF_LEVEL);
   EXPECT_FALSE(result.on);
@@ -48,7 +48,7 @@ TEST(DecideFanControl, OffWithASpeedTurnsARunningFanOff) {
 
 // The fan may be on at the panel even though ESPHome thinks it is off, so OFF is sent anyway.
 TEST(DecideFanControl, OffOnAnOffFanStillWritesLevelZero) {
-  FanControl result = decide_fan_control(FanCommand{false, {}, {}}, OFF_AT_3, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{false, {}, {}}, OFF_AT_3, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, OFF_LEVEL);
   EXPECT_FALSE(result.on);
@@ -56,14 +56,14 @@ TEST(DecideFanControl, OffOnAnOffFanStillWritesLevelZero) {
 
 // An OFF that also picks a preset (the hub stores the preset) still turns the fan off.
 TEST(DecideFanControl, OffWithAPresetLeavesAnOffFanOff) {
-  FanControl result = decide_fan_control(FanCommand{false, {}, BURST_LEVEL}, OFF_AT_3, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{false, {}, BURST_LEVEL}, OFF_AT_3, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, OFF_LEVEL);
   EXPECT_FALSE(result.on);
 }
 
 TEST(DecideFanControl, OnWithoutASpeedStartsAFanWithNoStoredSpeedAtOne) {
-  FanControl result = decide_fan_control(FanCommand{true, {}, {}}, FanStatus{false, 0}, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{true, {}, {}}, FanStatus{false, 0}, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, MIN_NORMAL_LEVEL);
   EXPECT_TRUE(result.on);
@@ -71,7 +71,7 @@ TEST(DecideFanControl, OnWithoutASpeedStartsAFanWithNoStoredSpeedAtOne) {
 }
 
 TEST(DecideFanControl, ASpecialPresetWritesItsLevelAndShowsItAsTheSpeed) {
-  FanControl result = decide_fan_control(FanCommand{{}, {}, BURST_LEVEL}, ON_AT_4, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{{}, {}, BURST_LEVEL}, ON_AT_4, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, BURST_LEVEL);
   EXPECT_TRUE(result.on);
@@ -93,7 +93,7 @@ TEST(DecideFanControl, SplitSleepWritesItsLevelAndLeavesTheSliderAlone) {
 }
 
 TEST(DecideFanControl, NormalPresetRestartsAtLevelOne) {
-  FanControl result = decide_fan_control(FanCommand{{}, {}, NORMAL_PRESET_LEVEL}, ON_AT_4, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{{}, {}, NORMAL_PRESET_LEVEL}, ON_AT_4, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, MIN_NORMAL_LEVEL);
   EXPECT_EQ(result.speed, MIN_NORMAL_LEVEL);
@@ -115,7 +115,7 @@ TEST(DecideFanControl, SplitNormalPresetPullsAnOutOfRangeSliderBackToOne) {
 }
 
 TEST(DecideFanControl, ASpeedWithoutAPresetSetsTheLevelAndResetsThePresetToNormal) {
-  FanControl result = decide_fan_control(FanCommand{{}, 5, {}}, ON_AT_4, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{{}, 5, {}}, ON_AT_4, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, 5);
   EXPECT_TRUE(result.on);
@@ -124,7 +124,7 @@ TEST(DecideFanControl, ASpeedWithoutAPresetSetsTheLevelAndResetsThePresetToNorma
 }
 
 TEST(DecideFanControl, OnWithASpeedStartsAnOffFanAtThatSpeed) {
-  FanControl result = decide_fan_control(FanCommand{true, 2, {}}, OFF_AT_3, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{true, 2, {}}, OFF_AT_3, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, 2);
   EXPECT_TRUE(result.on);
@@ -142,7 +142,7 @@ TEST(DecideFanControl, OnWithoutASpeedResumesTheStoredSpeed) {
 
 // A special level from the panel is left alone: only normal levels mean Normal.
 TEST(DecideFanControl, ResendingASpecialLevelDoesNotResetThePreset) {
-  FanControl result = decide_fan_control(FanCommand{true, {}, {}}, FanStatus{true, AUTOMATIC_CO2_LEVEL}, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{true, {}, {}}, FanStatus{true, AUTOMATIC_CO2_LEVEL}, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, AUTOMATIC_CO2_LEVEL);
   EXPECT_FALSE(result.reset_preset_to_normal);
@@ -150,7 +150,8 @@ TEST(DecideFanControl, ResendingASpecialLevelDoesNotResetThePreset) {
 
 // The hub already stored the preset the command picked.
 TEST(DecideFanControl, APresetCommandLeavesThePresetAlone) {
-  EXPECT_FALSE(decide_fan_control(FanCommand{{}, {}, NORMAL_PRESET_LEVEL}, ON_AT_4, NOT_SPLIT).reset_preset_to_normal);
+  EXPECT_FALSE(
+      decide_fan_control(FanCommand{{}, {}, NORMAL_PRESET_LEVEL}, ON_AT_4, ELEVEN_SPEED).reset_preset_to_normal);
   EXPECT_FALSE(decide_fan_control(FanCommand{{}, {}, BURST_LEVEL}, ON_AT_4, SPLIT).reset_preset_to_normal);
 }
 
@@ -174,7 +175,7 @@ TEST(DecideFanControl, SplitSpeedWithoutAPresetMovesTheSlider) {
 
 // The preset's level wins over the speed that rides along.
 TEST(DecideFanControl, OnWithASpeedAndASpecialPresetWritesThePresetLevel) {
-  FanControl result = decide_fan_control(FanCommand{true, 2, BURST_LEVEL}, OFF_AT_3, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{true, 2, BURST_LEVEL}, OFF_AT_3, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, BURST_LEVEL);
   EXPECT_TRUE(result.on);
@@ -191,7 +192,7 @@ TEST(DecideFanControl, SplitOnWithASpeedAndSleepKeepsTheSpeedOnTheSlider) {
 }
 
 TEST(DecideFanControl, ASpeedWithTheNormalPresetRestartsAtLevelOne) {
-  FanControl result = decide_fan_control(FanCommand{{}, 5, NORMAL_PRESET_LEVEL}, ON_AT_4, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{{}, 5, NORMAL_PRESET_LEVEL}, ON_AT_4, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, MIN_NORMAL_LEVEL);
   EXPECT_EQ(result.speed, MIN_NORMAL_LEVEL);
@@ -222,7 +223,7 @@ TEST(DecideFanControl, SplitOnWithSleepStartsAFanWithNoStoredSpeedWithTheSliderA
 }
 
 TEST(DecideFanControl, OnWithTheNormalPresetStartsAnOffFanAtLevelOne) {
-  FanControl result = decide_fan_control(FanCommand{true, {}, NORMAL_PRESET_LEVEL}, OFF_AT_3, NOT_SPLIT);
+  FanControl result = decide_fan_control(FanCommand{true, {}, NORMAL_PRESET_LEVEL}, OFF_AT_3, ELEVEN_SPEED);
 
   EXPECT_EQ(result.level, MIN_NORMAL_LEVEL);
   EXPECT_TRUE(result.on);
@@ -246,7 +247,7 @@ INSTANTIATE_TEST_SUITE_P(OutOfRangeSpeeds, BareOnFromAnOutOfRangeSpeedTest,
                          ::testing::Combine(::testing::Values(BURST_LEVEL, AUTOMATIC_HUMIDITY_LEVEL,
                                                               AUTOMATIC_CO2_LEVEL, AUTOMATIC_TIME_LEVEL, SLEEP_LEVEL,
                                                               NOT_CONNECTED_LEVEL),
-                                            ::testing::Values(NOT_SPLIT, SPLIT)));
+                                            ::testing::Values(ELEVEN_SPEED, SPLIT)));
 
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);

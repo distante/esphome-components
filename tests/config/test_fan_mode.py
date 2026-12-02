@@ -7,8 +7,10 @@ from esphome.components.sec_touch.fan import ELEVEN_SPEED_MODE_DEPRECATED
 
 from esphome_run import FIXTURES_DIR, build_dir, run_esphome
 
-# Fan 1 sets deprecated_eleven_speed_mode, fan 2 takes the default.
 ELEVEN_SPEED_MODE_FIXTURE = FIXTURES_DIR / "valid" / "sec_touch_eleven_speed_mode.yaml"
+# The fixture's fan in eleven-speed mode, and its fan in split mode.
+ELEVEN_SPEED_FAN_NUMBER = 1
+SPLIT_FAN_NUMBER = 2
 
 
 def test_only_the_fan_in_eleven_speed_mode_warns() -> None:
@@ -16,7 +18,8 @@ def test_only_the_fan_in_eleven_speed_mode_warns() -> None:
 
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
-    assert output.count(ELEVEN_SPEED_MODE_DEPRECATED) == 1, output
+    assert output.count(ELEVEN_SPEED_MODE_DEPRECATED.format(fan_number=ELEVEN_SPEED_FAN_NUMBER)) == 1, output
+    assert ELEVEN_SPEED_MODE_DEPRECATED.format(fan_number=SPLIT_FAN_NUMBER) not in output, output
 
 
 def test_only_the_fan_in_eleven_speed_mode_is_built_without_split_mode() -> None:

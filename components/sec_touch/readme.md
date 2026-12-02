@@ -929,8 +929,9 @@ fan:
 | | v1.4 | v2.0.0 |
 |---|---|---|
 | Default | levels 1–11 are speeds | split mode: levels 1–6 are speeds, 7–11 are presets |
-| `split_special_modes:` (`true` or `false`) | `true` gives split mode | config error naming `deprecated_eleven_speed_mode`: delete it |
-| `deprecated_eleven_speed_mode: true` | — | [eleven-speed mode](#eleven-speed-mode-deprecated) (the v1.4 default), with a deprecation warning |
+| `split_special_modes: true` | split mode | config error: delete it |
+| `split_special_modes: false` | eleven-speed mode | config error: replace it with `deprecated_eleven_speed_mode: true` to keep the eleven-speed slider, or delete it for split mode |
+| `deprecated_eleven_speed_mode: true` | — | [eleven-speed mode](#eleven-speed-mode-deprecated) (the v1.4 slider), with a deprecation warning |
 | HA percentage of levels 1–6 | eleven-speed mode's | split mode's ([Percentages in Home Assistant](#percentages-in-home-assistant)) |
 
 - Automations, scenes and custom cards that set or match a percentage land on other levels: update them, or set `deprecated_eleven_speed_mode: true`.

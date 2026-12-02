@@ -35,7 +35,7 @@ pip install -r requirements_test.txt
 | --- | --- | --- |
 | C++ unit tests (PlatformIO `native` + GoogleTest) | `pio test -e native` | `tests/cpp/test_<name>/` |
 | Host component (real ESPHome core on the `host` platform + GoogleTest) | `python tests/host/run.py [component]` | `tests/host/<component>/` |
-| Config validation (`esphome config` + pytest) | `pytest tests/config` | `tests/config/{valid,invalid}/*.yaml` |
+| Config validation (`esphome config` + pytest; codegen checks with `esphome compile --only-generate`) | `pytest tests/config` | `tests/config/{valid,invalid}/*.yaml`, `tests/config/test_*.py` |
 | Config compile (`esphome compile` + pytest, opt-in) | `pytest tests/config --compile -m compile` | `tests/config/valid/*.yaml` |
 | Page JS (`node --test`, Node 22, no dependencies) | `npm test` | `components/<component>/web/*.test.mjs` |
 | Build scripts (pytest; the sniffer page bundle and its catalogue) | `pytest tests/python` | `tests/python/test_*.py` |

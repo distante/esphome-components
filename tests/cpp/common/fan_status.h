@@ -6,8 +6,8 @@
 
 namespace sec_touch_test {
 
-/// The split_special_modes flag.
-constexpr bool NOT_SPLIT = false;
+/// The split_mode flag.
+constexpr bool ELEVEN_SPEED = false;
 constexpr bool SPLIT = true;
 
 inline const esphome::sec_touch::FanStatus OFF_AT_3{/*on=*/false, /*speed=*/3};

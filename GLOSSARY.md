@@ -111,3 +111,11 @@ _Avoid_: Current level, program level
 **Panel link problem**:
 The panel has given no good answer for a set time while the hub kept asking it, so every reading may be stale. It ends with the next good answer. Time the hub spends scanning for the sniffer neither counts toward it nor ends it.
 _Avoid_: Offline, disconnected, Not Connected (a pair with no fan)
+
+**Split mode**:
+How a fan shows its pair's level: levels 1 to 6 are speeds and the special levels 7 to 11 are presets. A fan is in split mode unless its configuration asks for eleven-speed mode.
+_Avoid_: Split special modes, preset mode
+
+**Eleven-speed mode**:
+The deprecated way a fan shows its pair's level: every level 1 to 11 is a speed, so a fan can hold a special level as its speed.
+_Avoid_: Legacy mode, unsplit mode, default mode

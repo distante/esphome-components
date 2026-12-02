@@ -22,7 +22,7 @@ class SecTouchFan : public Component, public fan::Fan {
   const int level_id;
   const int label_id;
   SECTouchComponent *parent;
-  bool split_special_modes_{false};
+  bool split_mode_{true};
   void control(const fan::FanCall &call) override;
   static FanModeEnum::FanMode calculate_mode_from_speed(int speed);
   void update_label_mode();
@@ -49,9 +49,9 @@ class SecTouchFan : public Component, public fan::Fan {
  public:
   SecTouchFan(SECTouchComponent *parent, int level_id, int label_id);
 
-  // When true, the HA fan exposes only speeds 1..6 (continuous ventilation).
-  // Levels 7..11 (Burst, Automatic Humidity/CO2/Time, Sleep) remain reachable via preset_mode.
-  void set_split_special_modes(bool v) { this->split_special_modes_ = v; }
+  /// Split mode (the default): the HA fan offers only the normal levels as speeds, and the special levels as presets.
+  /// Without it (eleven-speed mode) every level up to MAX_LEVEL is a speed.
+  void set_split_mode(bool v) { this->split_mode_ = v; }
   /// In Automatik Zeit, show the pair's running level (.specs/time-programs.md, "Fan").
   void follow_time_program(TimeProgramLiveState *live_state);
   /// What the pair's mode entities show for the fan as it is shown now.
@@ -59,7 +59,7 @@ class SecTouchFan : public Component, public fan::Fan {
 
   void setup() override { this->set_supported_preset_modes(FanModeEnum::getPresetModePointers()); }
   fan::FanTraits get_traits() override {
-    auto traits = fan::FanTraits(false, true, false, this->split_special_modes_ ? MAX_NORMAL_LEVEL : MAX_LEVEL);
+    auto traits = fan::FanTraits(false, true, false, this->split_mode_ ? MAX_NORMAL_LEVEL : MAX_LEVEL);
     this->wire_preset_modes_(traits);
     return traits;
   }

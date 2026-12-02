@@ -249,7 +249,7 @@ What a following fan shows while its pair's level ID reads `AUTOMATIC_TIME_LEVEL
 | `BURST_LEVEL`, `AUTOMATIC_HUMIDITY_LEVEL`, `AUTOMATIC_CO2_LEVEL` | as not following | as not following | Automatic Time |
 | `none`, `conflict`, no state (a needed input never read well) | as not following | as not following | Automatic Time |
 
-"As not following" is the fan's display without this rule: on, at speed `AUTOMATIC_TIME_LEVEL`, or with `split_special_modes` a normal slider (kept, else `MIN_NORMAL_LEVEL`). Outside Automatik Zeit nothing changes.
+"As not following" is the fan's display without this rule: on, in split mode a normal slider (kept, else `MIN_NORMAL_LEVEL`), in eleven-speed mode speed `AUTOMATIC_TIME_LEVEL`. Outside Automatik Zeit nothing changes.
 
 | Decision | Rule |
 |---|---|
@@ -259,7 +259,7 @@ What a following fan shows while its pair's level ID reads `AUTOMATIC_TIME_LEVEL
 | Polling | As [Reading](#reading) says for a live state: the whole block on the time-program poll, always, and ID 2 on the global-settings poll. |
 | HA commands | On, off and speed set the level ID as not following, which switches the pair to Normal and ends Automatik Zeit. A preset change works as not following, except one to Automatic Time (next row). |
 | Picking Automatic Time | The fan shows at once the level its pair's program runs now, as if the pair were already in Automatik Zeit, by this table's rows. While an input that level needs (the mask, an enabled switch time's time or level, the panel clock) was never read well, it keeps what it showed until the SET's read-back. Nothing it publishes before the read-back undoes this, so it never shows on and then off. |
-| Bare on | An "on" without a speed from any off fan, following or not, whose speed is not a normal level (any special level, or `NOT_CONNECTED_LEVEL`) starts at `MIN_NORMAL_LEVEL`, with or without `split_special_modes`. [sec_touch: split mode becomes the fan's default in v2.0.0](https://github.com/distante/esphome-components/issues/158) plans to make split mode the default. |
+| Bare on | An "on" without a speed from any off fan, following or not, whose speed is not a normal level (any special level, or `NOT_CONNECTED_LEVEL`) starts at `MIN_NORMAL_LEVEL`, in split mode and in eleven-speed mode. |
 | Timing | The fan republishes when the live state recomputes (an input read, the next change), and only on a change. |
 | Mode change | The live state hears a level answer before the fan does. On every `not running` state the fan skips republishing and waits for its own level read, so leaving Automatik Zeit never flashes its display. |
 | Boot | The fan's level is read before the clock and the block. A following fan whose pair reads `AUTOMATIC_TIME_LEVEL` publishes nothing until its live state has a state, so a reboot never shows it on for those seconds. The wait ends without a state once a GET of each input (the block, ID 2 and the level ID) has ended, answered or not: the fan then shows as not following, as the table's no-state row says. Only the first publish since boot waits: a state lost later shows as not following. |

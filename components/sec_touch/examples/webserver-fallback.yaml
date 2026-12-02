@@ -36,13 +36,11 @@ fan:
   - platform: sec_touch
     fan_number: 1
     name: "Living Fan"
-    split_special_modes: true
     web_server:
       sorting_group_id: sg_living
   - platform: sec_touch
     fan_number: 2
     name: "Bedroom Fan"
-    split_special_modes: true
     web_server:
       sorting_group_id: sg_bedroom
 

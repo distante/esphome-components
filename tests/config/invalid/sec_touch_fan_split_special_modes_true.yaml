@@ -1,0 +1,30 @@
+# expect-error: split mode is now the fan's default. For the eleven-speed slider set deprecated_eleven_speed_mode: true
+
+# split_special_modes fails with the migration message, whatever its value.
+
+esphome:
+  name: sec-touch-split-modes-true
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch]
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Fan 1"
+    split_special_modes: true

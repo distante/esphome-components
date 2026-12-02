@@ -82,6 +82,10 @@ class FanFollowsTest : public LiveStateInputsTest {
     EXPECT_EQ(std::string(this->fan_.get_preset_mode().c_str()), preset);
   }
 
+  /// What a fan shows in Automatik Zeit when it doesn't follow the running level and was never on at a normal level:
+  /// on, with the split mode slider at its first normal level.
+  void expect_automatik_zeit_not_followed() { this->expect_shown(true, MIN_NORMAL_LEVEL, AUTOMATIC_TIME_NAME); }
+
   /// Every publish so far, and the fan now, show it on at `speed` in Normal.
   void expect_every_publish_on_at(int speed) {
     for (const Shown &shown : this->shown_) {
@@ -121,7 +125,7 @@ TEST_F(FanFollowsTest, ABootWithAnInputThatNeverReadsWellShowsAsNotFollowing) {
   this->panel_answers_every_input_with_an_unreadable_enabled_time();
 
   ASSERT_EQ(this->shown_.size(), 1u);
-  this->expect_shown(true, AUTOMATIC_TIME_LEVEL, AUTOMATIC_TIME_NAME);
+  this->expect_automatik_zeit_not_followed();
 }
 
 TEST_F(FanFollowsTest, ABootWhoseClockNeverAnswersShowsAsNotFollowing) {
@@ -141,7 +145,7 @@ TEST_F(FanFollowsTest, ABootWhoseClockNeverAnswersShowsAsNotFollowing) {
   }
 
   ASSERT_EQ(this->shown_.size(), 1u);
-  this->expect_shown(true, AUTOMATIC_TIME_LEVEL, AUTOMATIC_TIME_NAME);
+  this->expect_automatik_zeit_not_followed();
 }
 
 TEST_F(FanFollowsTest, ABootOutsideAutomatikZeitShowsTheLevelAtOnce) {
@@ -302,12 +306,12 @@ TEST_F(FanFollowsTest, TheNextChangeToTheSameDisplayPublishesNothing) {
 // follow_time_program: false.
 TEST_F(FanFollowsTest, AFanThatDoesNotFollowShowsAutomatikZeitAsOn) {
   this->panel_answers_every_input(AUTOMATIC_TIME_LEVEL, SOME_NORMAL_LEVEL, OFF_LEVEL);
-  this->expect_shown(true, AUTOMATIC_TIME_LEVEL, AUTOMATIC_TIME_NAME);
+  this->expect_automatik_zeit_not_followed();
   const size_t publishes = this->shown_.size();
 
   this->reach_the_next_change();
 
-  this->expect_shown(true, AUTOMATIC_TIME_LEVEL, AUTOMATIC_TIME_NAME);
+  this->expect_automatik_zeit_not_followed();
   EXPECT_EQ(this->shown_.size(), publishes);
 }
 
@@ -353,8 +357,10 @@ TEST_F(FanFollowsTest, AnOnWithASpeedWhileFollowingWritesThatLevel) {
   EXPECT_EQ(this->uart_.tx, set_frame(PAIR_LEVEL_ID, std::to_string(SOME_NORMAL_LEVEL)));
 }
 
-// With no switch time enabled the fan shows Automatik Zeit's level as the speed, and the running level off keeps it.
+// In eleven-speed mode, with no switch time enabled, the fan shows Automatik Zeit's level as the speed, and the
+// running level off keeps it.
 TEST_F(FanFollowsTest, ABareOnFromAutomatikZeitsSpeedWritesLevelOne) {
+  this->fan_.set_split_mode(false);
   this->follow();
   this->panel_answers_every_input(AUTOMATIC_TIME_LEVEL, OFF_LEVEL, OFF_LEVEL);
   this->panel_answers_enabled_mask(0);
@@ -427,7 +433,7 @@ TEST_F(FanFollowsTest, AFanShownOffShowsAsNotFollowingWhenTheLiveStateHasNoState
 
   this->panel_answers_enabled_mask(ENABLED_SWITCH_TIMES | switch_time_bit(NEVER_READ_SWITCH_TIME));
 
-  this->expect_shown(true, AUTOMATIC_TIME_LEVEL, AUTOMATIC_TIME_NAME);
+  this->expect_automatik_zeit_not_followed();
 }
 
 // One live state per pair, shared by the fan and the live-state entities: each ID is listened to and polled once.

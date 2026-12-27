@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. Question (issue #179): what does the sec_touch control page look like and how does it
+     behave on a phone? Three layouts, switchable via ?variant=A|B|C (bottom bar or arrow keys). Fake data, no device.
+     The bottom bar also picks how the next write ends, how many pairs the YAML declares, a panel link problem,
+     and how a failed write is shown (?fb=inline|toast). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE: sec_touch control page</title>
+<style>
+:root { --bg:#fafafa; --card:#fff; --text:#141414; --dim:#5e5e5e; --line:#e0e0e0; --soft:#f1f1f1; --accent:#ff9800;
+  --accent-soft:#fff3e0; --slider:#55b8d2; --slider-soft:#dcf0f4; --disabled:#bdbdbd; --on:#5aa95a; --on-soft:#dff0df;
+  --bad:#d32f2f; --bad-soft:#fdecea; }
+* { box-sizing:border-box; }
+body { margin:0; background:#e8e8e8; color:var(--text); font:15px/1.4 Roboto,system-ui,sans-serif; }
+.phone { max-width:400px; min-height:100vh; margin:auto; background:var(--bg); padding:0 0 190px; position:relative; }
+header { position:sticky; top:0; z-index:5; background:var(--card); border-bottom:1px solid var(--line); padding:10px 14px; display:flex; align-items:center; gap:10px; }
+header h1 { font-size:17px; margin:0; flex:1; }
+header small { color:var(--dim); text-align:right; line-height:1.2; }
+section { padding:12px 14px 0; }
+h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); margin:14px 0 8px; font-weight:500; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:12px; }
+.row { display:flex; align-items:center; gap:10px; }
+.grow { flex:1; min-width:0; }
+.dim { color:var(--dim); }
+small { font-size:12px; }
+svg { width:18px; height:18px; fill:currentColor; display:block; flex:none; }
+button { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px; cursor:pointer; min-width:0; }
+button.solid { background:var(--accent); color:#fff; border-color:var(--accent); }
+button.grey { background:var(--disabled); color:#fff; border-color:var(--disabled); }
+button.ring { background:var(--accent-soft); box-shadow:0 0 0 2px var(--accent); border-color:transparent; }
+.levels { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+.levels button { padding:12px 0; font-weight:bold; display:grid; justify-items:center; gap:2px; }
+.levels button svg { width:14px; height:14px; }
+.modes { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; }
+.modes button { padding:9px 4px; font-size:13px; }
+select, input[type=time] { font:inherit; color:inherit; background:var(--soft); border:0; border-radius:10px; padding:8px; min-width:0; }
+.big { font-size:22px; font-weight:500; }
+.disc { width:40px; height:40px; border-radius:50%; background:var(--soft); color:var(--disabled); display:grid; place-items:center; flex:none; }
+.disc.on { background:var(--on-soft); color:var(--on); }
+.disc.on svg { animation:spin 2s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .disc.on svg, .pending::after { animation:none !important; } }
+.chips { display:flex; gap:8px; overflow-x:auto; padding:12px 14px 2px; scrollbar-width:none; }
+.chips button { flex:none; text-align:left; padding:8px 12px; border-radius:20px; }
+.chips button small { display:block; color:inherit; opacity:.8; }
+.chips button.sel { background:var(--text); color:#fff; border-color:var(--text); }
+.prog { display:grid; gap:6px; }
+.prog .st { display:grid; grid-template-columns:auto 92px 1fr; gap:8px; align-items:center; padding:6px; border-radius:10px; }
+.prog .st.now { background:var(--accent-soft); }
+.prog .st.off { opacity:.55; }
+.prog .tag { font-size:11px; color:var(--accent); font-weight:bold; grid-column:1/-1; margin:-2px 0 0 30px; }
+.timeline { position:relative; height:26px; border-radius:8px; background:var(--soft); overflow:hidden; margin:4px 0 4px; }
+.timeline i { position:absolute; top:0; bottom:0; }
+.timeline b { position:absolute; top:-2px; bottom:-2px; width:2px; background:var(--text); }
+.ticks { display:flex; justify-content:space-between; font-size:10px; color:var(--dim); }
+.switch { width:46px; height:28px; border-radius:14px; background:var(--disabled); position:relative; padding:0; border:0; flex:none; }
+.switch::after { content:""; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; transition:left .15s; }
+.switch.on { background:var(--on); }
+.switch.on::after { left:21px; }
+.track { position:relative; height:44px; border-radius:12px; background:var(--slider-soft); overflow:hidden; cursor:pointer; margin-top:10px; }
+.track i { position:absolute; inset:0 auto 0 0; background:var(--slider); }
+.track span { position:absolute; inset:0; display:grid; place-items:center; font-weight:bold; }
+.track.auto i { background:repeating-linear-gradient(135deg,var(--slider) 0 8px,#8fd0e2 8px 16px); }
+.track.mode { background:#ebebeb; }
+.pending { position:relative; opacity:.6; pointer-events:none; }
+.pending::after { content:""; position:absolute; top:4px; right:4px; width:12px; height:12px; border-radius:50%; border:2px solid var(--accent); border-right-color:transparent; animation:spin .8s linear infinite; }
+.failed { box-shadow:0 0 0 2px var(--bad) !important; }
+.errline { color:var(--bad); font-size:13px; margin-top:6px; display:flex; gap:6px; align-items:center; }
+.banner { background:var(--bad-soft); color:var(--bad); padding:10px 14px; font-size:13px; display:flex; gap:8px; align-items:center; }
+.stale .card, .stale .chips { opacity:.6; }
+#toast { position:fixed; left:50%; transform:translateX(-50%); bottom:150px; background:#323232; color:#fff; border-radius:10px; padding:12px 16px; width:min(370px,92vw); z-index:20; display:none; box-shadow:0 4px 14px #0005; }
+#toast.show { display:block; }
+#toast b { color:#ffab91; }
+.list .item { display:flex; align-items:center; gap:10px; padding:12px; background:var(--card); border:1px solid var(--line); border-radius:14px; margin-bottom:8px; }
+.list .item .grow { cursor:pointer; }
+.list .item button { width:44px; height:44px; padding:0; font-size:22px; }
+.meter { display:flex; gap:3px; margin-top:5px; }
+.meter i { width:16px; height:6px; border-radius:3px; background:var(--soft); }
+.meter i.f { background:var(--slider); }
+.meter.auto i.f { background:var(--accent); }
+.scrim { position:fixed; inset:0; background:#0006; z-index:10; }
+.sheet { position:fixed; left:50%; transform:translateX(-50%); bottom:0; width:min(400px,100vw); max-height:88vh; overflow:auto; background:var(--bg); border-radius:18px 18px 0 0; z-index:11; padding:8px 14px 190px; }
+.sheet .grab { width:40px; height:4px; border-radius:2px; background:var(--disabled); margin:4px auto 10px; }
+nav { position:fixed; left:50%; transform:translateX(-50%); bottom:0; width:min(400px,100vw); background:var(--card); border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(3,1fr); z-index:6; padding-bottom:64px; }
+nav button { border:0; border-radius:0; display:grid; justify-items:center; gap:2px; font-size:12px; padding:8px 0; color:var(--dim); background:none; }
+nav button.sel { color:var(--accent); }
+.vt .ev { display:grid; grid-template-columns:52px 14px 1fr auto; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
+.vt .dot { width:14px; height:14px; border-radius:50%; border:2px solid var(--accent); }
+.vt .ev.on .dot { background:var(--accent); }
+.vt .nowline { display:flex; align-items:center; gap:6px; color:var(--accent); font-size:12px; font-weight:bold; padding:4px 0; }
+.vt .nowline::after { content:""; flex:1; height:2px; background:var(--accent); }
+.na { opacity:.5; }
+#bar { position:fixed; bottom:10px; left:50%; transform:translateX(-50%); background:#111; color:#fff; border-radius:16px; padding:8px 10px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; align-items:center; box-shadow:0 4px 18px #0006; width:min(560px,98vw); z-index:30; font-size:12px; }
+#bar button, #bar select { background:#333; color:#fff; border:0; border-radius:8px; font:inherit; padding:5px 9px; }
+#sim[hidden] { display:none !important; }
+#name { min-width:150px; text-align:center; font-weight:bold; }
+</style>
+</head>
+<body>
+<div class="phone" id="app"></div>
+<div id="toast"></div>
+<div id="bar">
+<button id="prev" aria-label="Previous variant">←</button><span id="name"></span><button id="next" aria-label="Next variant">→</button>
+<button id="simtoggle">Sim ▴</button><span id="sim" hidden style="display:contents">
+<label>Next write <select id="outcome"><option value="ok">lands</option><option value="refused">refused</option><option value="timeout">timeout</option><option value="not_kept">not kept</option></select></label>
+<label>Pairs <select id="pairs"><option value="1">1</option><option value="3">3</option><option value="5">5 (one not connected)</option></select></label>
+<label>Failed write <select id="fb"><option value="inline">inline</option><option value="toast">toast</option></select></label>
+<label><input type="checkbox" id="link"> Link problem</label>
+<button id="reset">Reset</button></span>
+</div>
+<script>
+const FAN = '<svg viewBox="0 0 24 24"><path d="M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12.5,2C17,2 17.11,5.57 14.75,6.75C13.76,7.24 13.32,8.29 13.13,9.22C13.61,9.42 14.03,9.73 14.35,10.13C18.05,8.13 22.03,8.92 22.03,12.5C22.03,17 18.46,17.1 17.28,14.73C16.78,13.74 15.72,13.3 14.79,13.11C14.59,13.59 14.28,14 13.88,14.34C15.87,18.03 15.08,22 11.5,22C7,22 6.91,18.42 9.27,17.24C10.25,16.75 10.69,15.71 10.89,14.79C10.4,14.59 9.97,14.27 9.65,13.87C5.96,15.85 2,15.07 2,11.5C2,7 5.56,6.89 6.74,9.26C7.24,10.25 8.29,10.68 9.22,10.87C9.41,10.39 9.73,9.97 10.14,9.65C8.15,5.96 8.94,2 12.5,2Z"/></svg>';
+const CLOCK = '<svg viewBox="0 0 24 24"><path d="M12,20A8,8 0 1,0 12,4A8,8 0 0,0 12,20M12,2A10,10 0 1,1 12,22A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7Z"/></svg>';
+const WARN = '<svg viewBox="0 0 24 24"><path d="M13,14H11V9H13M13,18H11V16H13M1,21H23L12,2L1,21Z"/></svg>';
+const GEAR = '<svg viewBox="0 0 24 24"><path d="M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8M12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12A2,2 0 0,0 12,10M10,22C9.75,22 9.54,21.82 9.5,21.58L9.13,18.93C8.5,18.68 7.96,18.34 7.44,17.94L4.95,18.95C4.73,19.03 4.46,18.95 4.34,18.73L2.34,15.27C2.21,15.05 2.27,14.78 2.46,14.63L4.57,12.97L4.5,12L4.57,11L2.46,9.37C2.27,9.22 2.21,8.95 2.34,8.73L4.34,5.27C4.46,5.05 4.73,4.96 4.95,5.05L7.44,6.05C7.96,5.66 8.5,5.32 9.13,5.07L9.5,2.42C9.54,2.18 9.75,2 10,2H14C14.25,2 14.46,2.18 14.5,2.42L14.87,5.07C15.5,5.32 16.04,5.66 16.56,6.05L19.05,5.05C19.27,4.96 19.54,5.05 19.66,5.27L21.66,8.73C21.79,8.95 21.73,9.22 21.54,9.37L19.43,11L19.5,12L19.43,13L21.54,14.63C21.73,14.78 21.79,15.05 21.66,15.27L19.66,18.73C19.54,18.95 19.27,19.04 19.05,18.95L16.56,17.95C16.04,18.34 15.5,18.68 14.87,18.93L14.5,21.58C14.46,21.82 14.25,22 14,22H10Z"/></svg>';
+
+// Fan pair levels as the readme lists them; 10 is Automatik Zeit. Short names fit a phone.
+const LEVEL_NAME = ['Off', 'Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5', 'Level 6', 'Burst', 'Humidity', 'CO2', 'Time program', 'Sleep'];
+const MODES = [7, 8, 9, 10, 11];
+const AUTO = 10;
+const PROGRAM_LEVELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+const FAIL_TEXT = { refused: 'the panel refused it', timeout: 'the panel did not answer', not_kept: 'the panel kept the old value' };
+const VARIANT_IDS = ['A', 'B', 'C'];
+const NAMES = { A: 'Pair tabs', B: 'Overview + sheet', C: 'Function tabs' };
+
+const prog = (...rows) => rows.map(([t, lvl, on]) => ({ t, lvl, on }));
+const START = () => ({
+  pairs: [
+    { n: 1, label: 'Wohnzimmer', level: 10, last: 3, prog: prog(['06:30', 3, true], ['08:30', 1, true], ['12:00', 7, false], ['17:00', 4, true], ['22:30', 0, true]) },
+    { n: 2, label: 'Schlafzimmer', level: 2, last: 2, prog: prog(['07:00', 2, true], ['09:00', 0, true], ['13:00', 3, false], ['18:00', 0, false], ['21:00', 2, true]) },
+    { n: 3, label: 'Bad', level: 8, last: 1, prog: prog(['06:00', 4, true], ['07:30', 8, true], ['12:00', 0, false], ['18:00', 0, false], ['23:00', 1, true]) },
+    { n: 4, label: 'Küche', level: 0, last: 4, prog: prog(['11:30', 5, true], ['13:30', 2, true], ['17:30', 5, true], ['19:30', 2, true], ['23:00', 0, true]) },
+    { n: 5, label: 'Bereich 5', level: -1, last: 1, prog: [] },
+  ],
+  summer: false,
+  drift: 94,
+});
+let S = START();
+const q = new URLSearchParams(location.search);
+let variant = VARIANT_IDS.includes(q.get('variant')) ? q.get('variant') : 'A';
+let pairCount = ['1', '3', '5'].includes(q.get('pairs')) ? +q.get('pairs') : 3;
+let fb = q.get('fb') === 'toast' ? 'toast' : 'inline';
+let link = false;
+let sel = 0, sheet = null, tab = 'fans', progPair = 0;
+const pending = {}, failed = {};
+
+const pairs = () => S.pairs.slice(0, pairCount === 5 ? 5 : pairCount);
+const pad = n => String(n).padStart(2, '0');
+const mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+function panelNow() { const d = new Date(Date.now() + S.drift * 1000); return d.getHours() * 60 + d.getMinutes(); }
+const hhmm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+function driftText() {
+  if (Math.abs(S.drift) < 5) return 'in sync';
+  const a = Math.abs(S.drift), m = Math.floor(a / 60), s = a % 60;
+  return (m ? m + ' min ' : '') + s + ' s ' + (S.drift > 0 ? 'ahead' : 'behind');
+}
+// The live state: which switch time runs now and which comes next, by the panel clock. Computed, like the hub does.
+function live(p) {
+  if (p.level !== AUTO) return null;
+  const en = p.prog.map((r, i) => ({ ...r, i, m: mins(r.t) })).filter(r => r.on).sort((a, b) => a.m - b.m);
+  if (!en.length) return { word: 'none' };
+  const now = panelNow();
+  const cur = [...en].reverse().find(r => r.m <= now) ?? en[en.length - 1];
+  const nxt = en.find(r => r.m > now) ?? en[0];
+  if (en.filter(r => r.m === cur.m).length > 1) return { word: 'conflict', next: nxt };
+  return { cur, next: nxt };
+}
+const runLevel = p => { const l = live(p); return l && l.cur ? l.cur.lvl : null; };
+function stateText(p) {
+  if (p.level < 0) return 'Not connected';
+  if (p.level !== AUTO) return LEVEL_NAME[p.level];
+  const l = live(p);
+  if (l.word === 'none') return 'Time program · no switch time on';
+  if (l.word === 'conflict') return 'Time program · two switch times clash';
+  return 'Time program · ' + LEVEL_NAME[l.cur.lvl];
+}
+function nextText(p) {
+  const l = live(p);
+  return l && l.next ? `${l.next.t} → ${LEVEL_NAME[l.next.lvl]}` : '';
+}
+const isOn = p => p.level > 0 && !(p.level === AUTO && runLevel(p) === 0);
+
+// A write: show the new value at once, then the read-back decides (as the hub's write path does).
+function write(key, apply) {
+  const before = JSON.stringify(S);
+  const outcome = document.getElementById('outcome').value;
+  apply();
+  pending[key] = true;
+  delete failed[key];
+  render();
+  setTimeout(() => {
+    delete pending[key];
+    if (outcome !== 'ok') {
+      S = JSON.parse(before);
+      failed[key] = outcome;
+      if (fb === 'toast') toast(key, outcome);
+      setTimeout(() => { delete failed[key]; render(); }, 6000);
+    }
+    render();
+  }, outcome === 'timeout' ? 3000 : 900);
+}
+function what(key) {
+  const [k, n, i, f] = key.split('.');
+  const p = S.pairs.find(x => x.n === +n);
+  if (k === 'lvl') return `${p.label}: level`;
+  if (k === 'prog') return `${p.label}: switch time ${+i + 1} ${f === 't' ? 'time' : f === 'l' ? 'level' : 'on/off'}`;
+  return k === 'clock' ? 'Panel clock' : 'Summer ventilation';
+}
+let toastTimer;
+function toast(key, outcome) {
+  const el = document.getElementById('toast');
+  el.innerHTML = `<b>Not saved</b> · ${what(key)}: ${FAIL_TEXT[outcome]}. It shows the panel's value again.`;
+  el.className = 'show';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 5000);
+}
+const cls = key => (pending[key] ? ' pending' : '') + (failed[key] && fb === 'inline' ? ' failed' : '');
+const err = key => failed[key] && fb === 'inline' ? `<div class="errline">${WARN}Not saved: ${FAIL_TEXT[failed[key]]}.</div>` : '';
+
+// ---- shared bits (each variant lays them out its own way) ----
+function levelButtons(p) {
+  const k = 'lvl.' + p.n, run = runLevel(p);
+  return `<div class="levels${cls(k)}">` + [0, 1, 2, 3, 4, 5, 6].map(n => {
+    let c = '';
+    if (p.level === AUTO && run === n) c = 'ring';
+    else if (p.level === n) c = n === 0 ? 'grey' : 'solid';
+    return `<button class="${c}" data-act="lvl" data-p="${p.n}" data-v="${n}">${c === 'ring' ? CLOCK : ''}${n === 0 ? 'Off' : n}</button>`;
+  }).join('') + '</div>';
+}
+const modeButtons = p => `<div class="modes${cls('lvl.' + p.n)}">` + MODES.map(m =>
+  `<button class="${p.level === m ? 'solid' : ''}" data-act="lvl" data-p="${p.n}" data-v="${m}">${m === AUTO ? CLOCK.replace('<svg', '<svg style="display:inline;width:13px;height:13px;vertical-align:-2px"') + ' ' : ''}${LEVEL_NAME[m]}</button>`).join('') + '</div>';
+function modeSelect(p) {
+  const k = 'lvl.' + p.n, v = p.level >= 1 && p.level <= 6 ? 'n' : p.level === 0 ? 'n' : p.level;
+  return `<select class="${cls(k)}" data-act="mode" data-p="${p.n}" aria-label="Mode"><option value="n" ${v === 'n' ? 'selected' : ''}>Normal</option>` +
+    MODES.map(m => `<option value="${m}" ${v === m ? 'selected' : ''}>${LEVEL_NAME[m]}</option>`).join('') + '</select>';
+}
+function track(p) {
+  const k = 'lvl.' + p.n, run = runLevel(p);
+  if (p.level === AUTO) return `<div class="track auto${cls(k)}" data-act="slide" data-p="${p.n}"><i style="width:${(run ?? 0) / 6 * 100}%"></i><span>Auto · ${run === null ? stateText(p).split(' · ')[1] : LEVEL_NAME[run]}</span></div>`;
+  if (p.level > 6) return `<div class="track mode${cls(k)}" data-act="slide" data-p="${p.n}"><i style="width:0"></i><span>${LEVEL_NAME[p.level]} · tap for a level</span></div>`;
+  return `<div class="track${cls(k)}" data-act="slide" data-p="${p.n}"><i style="width:${p.level / 6 * 100}%"></i><span>${LEVEL_NAME[p.level]}</span></div>`;
+}
+const LEVEL_COLOUR = l => l === 0 ? 'transparent' : l <= 6 ? `rgba(85,184,210,${0.25 + l * 0.12})` : '#ffcc80';
+function timeline(p) {
+  const en = p.prog.filter(r => r.on).map(r => ({ ...r, m: mins(r.t) })).sort((a, b) => a.m - b.m);
+  let html = '';
+  en.forEach((r, i) => {
+    const end = i + 1 < en.length ? en[i + 1].m : 1440;
+    html += `<i style="left:${r.m / 14.4}%;width:${(end - r.m) / 14.4}%;background:${LEVEL_COLOUR(r.lvl)}"></i>`;
+  });
+  if (en.length) html = `<i style="left:0;width:${en[0].m / 14.4}%;background:${LEVEL_COLOUR(en[en.length - 1].lvl)}"></i>` + html;
+  return `<div class="timeline">${html}<b style="left:${panelNow() / 14.4}%"></b></div><div class="ticks"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>`;
+}
+function progRows(p) {
+  const l = live(p);
+  return '<div class="prog">' + p.prog.map((r, i) => {
+    const base = `prog.${p.n}.${i}.`;
+    const now = l && l.cur && l.cur.i === i, next = l && l.next && l.next.i === i;
+    return `<div class="st${now ? ' now' : ''}${r.on ? '' : ' off'}">
+      <button class="switch${r.on ? ' on' : ''}${cls(base + 'e')}" data-act="pe" data-p="${p.n}" data-i="${i}" aria-label="Switch time ${i + 1} on"></button>
+      <input type="time" class="${cls(base + 't')}" value="${r.t}" data-act="pt" data-p="${p.n}" data-i="${i}" aria-label="Switch time ${i + 1} time">
+      <select class="${cls(base + 'l')}" data-act="pl" data-p="${p.n}" data-i="${i}" aria-label="Switch time ${i + 1} level">${PROGRAM_LEVELS.map(v => `<option value="${v}" ${v === r.lvl ? 'selected' : ''}>${LEVEL_NAME[v]}</option>`).join('')}</select>
+      ${now ? '<span class="tag">RUNNING NOW</span>' : next ? '<span class="tag">NEXT</span>' : ''}
+    </div>${err(base + 'e') + err(base + 't') + err(base + 'l')}`;
+  }).join('') + '</div>' + (p.level === AUTO ? '' : `<small class="dim">The program runs only in mode Time program.</small>`);
+}
+const clockLine = () => hhmm(panelNow());
+function houseCard() {
+  return `<div class="card">
+    <div class="row"><div class="grow"><b>Panel clock ${clockLine()}</b><br><small class="dim">${driftText()}</small></div>
+      <button class="${cls('clock')}" data-act="sync" ${Math.abs(S.drift) < 5 ? 'disabled' : ''}>Sync</button></div>${err('clock')}
+    <div class="row" style="margin-top:12px"><div class="grow"><b>Summer ventilation</b><br><small class="dim">${S.summer ? 'on' : 'off'}</small></div>
+      <button class="switch${S.summer ? ' on' : ''}${cls('summer')}" data-act="summer" aria-label="Summer ventilation"></button></div>${err('summer')}
+    <div class="row" style="margin-top:12px"><div class="grow"><b>Panel link</b><br><small class="dim">${link ? 'no answer for 45 s' : 'answering'}</small></div>
+      <span style="color:${link ? 'var(--bad)' : 'var(--on)'}">●</span></div>
+  </div>`;
+}
+const banner = () => link ? `<div class="banner">${WARN}The panel has not answered for 45 s. Values may be out of date.</div>` : '';
+const head = sub => `<header><h1>Ventilation</h1><small>${sub}</small></header>${banner()}`;
+const ncCard = p => `<div class="card na"><b>${p.label}</b><br><small class="dim">Not connected: the panel reports no fan on pair ${p.n}.</small></div>`;
+
+// ---- Variant A: one pair per screen, pair chips on top ----
+function variantA() {
+  const ps = pairs(), p = ps[Math.min(sel, ps.length - 1)];
+  const chips = ps.length > 1 ? `<div class="chips">${ps.map((x, i) => `<button class="${x === p ? 'sel' : ''}" data-act="sel" data-i="${i}">${x.label}<small>${x.level < 0 ? 'not connected' : stateText(x).replace('Time program · ', '⏱ ')}</small></button>`).join('')}</div>` : '';
+  if (p.level < 0) return head(`Panel ${clockLine()}`) + chips + `<section>${ncCard(p)}${houseCard()}</section>`;
+  return head(`Panel ${clockLine()}`) + chips + `<section>
+    <div class="card">
+      <div class="row"><div class="disc${isOn(p) ? ' on' : ''}">${FAN}</div><div class="grow"><div class="big">${stateText(p)}</div><small class="dim">${p.level === AUTO ? 'Next: ' + nextText(p) + ' · a level ends the program' : 'Pair ' + p.n}</small></div></div>
+      <h2>Level</h2>${levelButtons(p)}
+      <h2>Mode</h2>${modeButtons(p)}${err('lvl.' + p.n)}
+    </div>
+    <h2>Time program</h2>
+    <div class="card">${timeline(p)}<div style="height:8px"></div>${progRows(p)}</div>
+    <h2>House</h2>${houseCard()}
+  </section>`;
+}
+
+// ---- Variant B: every pair on one list, a sheet for the details ----
+function stepLevel(p, d) {
+  const from = p.level >= 0 && p.level <= 6 ? p.level : p.level === AUTO ? (runLevel(p) ?? p.last) : p.last;
+  return Math.max(0, Math.min(6, from + d));
+}
+function meter(p) {
+  const v = p.level === AUTO ? runLevel(p) ?? 0 : p.level <= 6 ? p.level : 0;
+  return `<div class="meter${p.level === AUTO ? ' auto' : ''}">${[1, 2, 3, 4, 5, 6].map(n => `<i class="${n <= v ? 'f' : ''}"></i>`).join('')}</div>`;
+}
+function variantB() {
+  const ps = pairs();
+  let html = head(`${clockLine()} · ${driftText()}`) + `<section>
+    <div class="card row"><div class="grow"><b>Summer ventilation</b></div><button class="switch${S.summer ? ' on' : ''}${cls('summer')}" data-act="summer" aria-label="Summer ventilation"></button></div>${err('summer')}
+    <div class="list">` + ps.map(p => p.level < 0 ? ncCard(p) : `<div class="item${cls('lvl.' + p.n)}">
+      <div class="disc${isOn(p) ? ' on' : ''}">${FAN}</div>
+      <div class="grow" data-act="open" data-p="${p.n}"><b>${p.label}</b><br><small class="dim">${stateText(p)}</small>${meter(p)}</div>
+      <button data-act="lvl" data-p="${p.n}" data-v="${stepLevel(p, -1)}" aria-label="Lower">−</button>
+      <button data-act="lvl" data-p="${p.n}" data-v="${stepLevel(p, 1)}" aria-label="Higher">+</button>
+    </div>${err('lvl.' + p.n)}`).join('') + `</div>
+    <small class="dim">Tap a room for modes and its time program. − and + set a level, which ends a mode.</small>
+    <h2>Panel</h2>${houseCard()}</section>`;
+  const p = sheet && ps.find(x => x.n === sheet);
+  if (p) {
+    html += `<div class="scrim" data-act="close"></div><div class="sheet"><div class="grab"></div>
+      <div class="row"><div class="grow"><div class="big">${p.label}</div><small class="dim">${stateText(p)}${p.level === AUTO ? ' · next ' + nextText(p) : ''}</small></div><button data-act="close">Done</button></div>
+      <h2>Level</h2>${levelButtons(p)}
+      <h2>Mode</h2>${modeSelect(p)}${err('lvl.' + p.n)}
+      <details ${p.level === AUTO ? 'open' : ''} style="margin-top:14px"><summary><b>Time program</b></summary><div class="card" style="margin-top:8px">${timeline(p)}<div style="height:8px"></div>${progRows(p)}</div></details>
+    </div>`;
+  }
+  return html;
+}
+
+// ---- Variant C: bottom tabs by job: Fans, Programs, Panel ----
+function variantC() {
+  const ps = pairs();
+  let body;
+  if (tab === 'fans') {
+    body = ps.map(p => p.level < 0 ? ncCard(p) : `<div class="card">
+      <div class="row"><div class="disc${isOn(p) ? ' on' : ''}">${FAN}</div><div class="grow"><b>${p.label}</b><br><small class="dim">${p.level === AUTO ? 'next ' + nextText(p) : 'pair ' + p.n}</small></div>${modeSelect(p)}</div>
+      ${track(p)}${err('lvl.' + p.n)}</div>`).join('');
+  } else if (tab === 'prog') {
+    const live_ = ps.filter(p => p.level >= 0), p = live_[Math.min(progPair, live_.length - 1)], l = live(p), now = panelNow();
+    const rows = p.prog.map((r, i) => ({ ...r, i, m: mins(r.t) })).sort((a, b) => a.m - b.m);
+    let vt = '', drew = false;
+    rows.forEach(r => {
+      if (!drew && r.m > now) { vt += `<div class="nowline">${clockLine()} panel</div>`; drew = true; }
+      const base = `prog.${p.n}.${r.i}.`;
+      vt += `<div class="ev${r.on ? ' on' : ''}">
+        <input type="time" class="${cls(base + 't')}" value="${r.t}" data-act="pt" data-p="${p.n}" data-i="${r.i}" style="padding:4px;width:100%">
+        <span class="dot"></span>
+        <select class="${cls(base + 'l')}" data-act="pl" data-p="${p.n}" data-i="${r.i}">${PROGRAM_LEVELS.map(v => `<option value="${v}" ${v === r.lvl ? 'selected' : ''}>${LEVEL_NAME[v]}</option>`).join('')}</select>
+        <button class="switch${r.on ? ' on' : ''}${cls(base + 'e')}" data-act="pe" data-p="${p.n}" data-i="${r.i}" aria-label="On"></button>
+      </div>${err(base + 'e') + err(base + 't') + err(base + 'l')}`;
+    });
+    if (!drew) vt += `<div class="nowline">${clockLine()} panel</div>`;
+    body = (live_.length > 1 ? `<select data-act="progpair" style="width:100%;margin-bottom:10px">${live_.map((x, i) => `<option value="${i}" ${x === p ? 'selected' : ''}>${x.label}</option>`).join('')}</select>` : '') +
+      `<div class="card"><b>${p.level === AUTO ? 'Running: ' + stateText(p).split(' · ')[1] : 'Not running'}</b><br><small class="dim">${p.level === AUTO ? 'next ' + nextText(p) : 'mode is ' + LEVEL_NAME[p.level] + '. '}</small>
+        ${p.level === AUTO ? '' : `<button data-act="lvl" data-p="${p.n}" data-v="${AUTO}" class="${cls('lvl.' + p.n)}" style="margin-top:8px;width:100%">${CLOCK.replace('<svg', '<svg style="display:inline;vertical-align:-3px"')} Run this program</button>`}${err('lvl.' + p.n)}</div>
+      <div class="card vt">${vt}<small class="dim">Sorted by time. The switch time before the line runs now.</small></div>`;
+  } else {
+    body = houseCard();
+  }
+  const tb = (id, icon, label) => `<button class="${tab === id ? 'sel' : ''}" data-act="tab" data-t="${id}">${icon}${label}</button>`;
+  return head(`Panel ${clockLine()}`) + `<section>${body}</section><nav>${tb('fans', FAN, 'Fans')}${tb('prog', CLOCK, 'Programs')}${tb('panel', GEAR, 'Panel')}</nav>`;
+}
+
+const VARIANTS = { A: variantA, B: variantB, C: variantC };
+function render() {
+  if (document.activeElement && document.activeElement.matches('#app input, #app select')) return;
+  try { history.replaceState(null, '', `?variant=${variant}&pairs=${pairCount}&fb=${fb}`); } catch { /* sandboxed page */ }
+  document.getElementById('name').textContent = `${variant} (${NAMES[variant]})`;
+  const app = document.getElementById('app');
+  const y = scrollY;
+  app.className = 'phone' + (link ? ' stale' : '');
+  app.innerHTML = VARIANTS[variant]();
+  scrollTo(0, y);
+}
+const pairOf = el => S.pairs.find(x => x.n === +el.dataset.p);
+function setLevel(p, v) {
+  write('lvl.' + p.n, () => {
+    const x = pairOf({ dataset: { p: p.n } });
+    if (v >= 1 && v <= 6) x.last = v;
+    x.level = v;
+  });
+}
+const app = document.getElementById('app');
+app.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.matches('select, input')) return;
+  const act = el.dataset.act;
+  if (act === 'lvl') return setLevel(pairOf(el), +el.dataset.v);
+  if (act === 'slide') { const r = el.getBoundingClientRect(); return setLevel(pairOf(el), Math.round((e.clientX - r.left) / r.width * 6)); }
+  if (act === 'sel') sel = +el.dataset.i;
+  if (act === 'open') sheet = +el.dataset.p;
+  if (act === 'close') sheet = null;
+  if (act === 'tab') tab = el.dataset.t;
+  if (act === 'sync') return write('clock', () => { S.drift = 0; });
+  if (act === 'summer') return write('summer', () => { S.summer = !S.summer; });
+  if (act === 'pe') { const p = pairOf(el), i = +el.dataset.i; return write(`prog.${p.n}.${i}.e`, () => { const r = pairOf(el).prog[i]; r.on = !r.on; }); }
+  render();
+});
+app.addEventListener('change', e => {
+  const el = e.target, act = el.dataset.act;
+  el.blur();
+  if (act === 'mode') { const p = pairOf(el); return setLevel(p, el.value === 'n' ? p.last : +el.value); }
+  if (act === 'progpair') { progPair = +el.value; return render(); }
+  const p = pairOf(el), i = +el.dataset.i;
+  if (act === 'pt') write(`prog.${p.n}.${i}.t`, () => { pairOf(el).prog[i].t = el.value; });
+  if (act === 'pl') write(`prog.${p.n}.${i}.l`, () => { pairOf(el).prog[i].lvl = +el.value; });
+});
+function step(d) { variant = VARIANT_IDS[(VARIANT_IDS.indexOf(variant) + d + VARIANT_IDS.length) % VARIANT_IDS.length]; sheet = null; render(); }
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+document.getElementById('pairs').value = String(pairCount);
+document.getElementById('pairs').onchange = e => { pairCount = +e.target.value; sel = 0; progPair = 0; render(); };
+document.getElementById('fb').value = fb;
+document.getElementById('fb').onchange = e => { fb = e.target.value; render(); };
+document.getElementById('link').onchange = e => { link = e.target.checked; render(); };
+document.getElementById('simtoggle').onclick = e => { const s = document.getElementById('sim'); s.hidden = !s.hidden; e.target.textContent = s.hidden ? 'Sim ▴' : 'Sim ▾'; };
+document.getElementById('reset').onclick = () => { S = START(); render(); };
+addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea,select,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+setInterval(render, 20000);
+render();
+</script>
+</body>
+</html>

@@ -2,7 +2,8 @@
 <!-- PROTOTYPE, throwaway. Question (issue #179): what does the sec_touch control page look like and how does it
      behave on a phone? Three layouts, switchable via ?variant=A|B|C (bottom bar or arrow keys). Fake data, no device.
      The bottom bar also picks how the next write ends, how many pairs the YAML declares, a panel link problem,
-     and how a failed write is shown (?fb=inline|toast). -->
+     and how a failed write is shown (?fb=inline|toast).
+     Decided: B with mode buttons in its sheet, failed writes as a toast (the defaults below). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -106,7 +107,7 @@ nav button.sel { color:var(--accent); }
 <button id="simtoggle">Sim ▴</button><span id="sim" hidden style="display:contents">
 <label>Next write <select id="outcome"><option value="ok">lands</option><option value="refused">refused</option><option value="timeout">timeout</option><option value="not_kept">not kept</option></select></label>
 <label>Pairs <select id="pairs"><option value="1">1</option><option value="3">3</option><option value="5">5 (one not connected)</option></select></label>
-<label>Failed write <select id="fb"><option value="inline">inline</option><option value="toast">toast</option></select></label>
+<label>Failed write <select id="fb"><option value="toast">toast</option><option value="inline">inline</option></select></label>
 <label><input type="checkbox" id="link"> Link problem</label>
 <button id="reset">Reset</button></span>
 </div>
@@ -139,9 +140,9 @@ const START = () => ({
 });
 let S = START();
 const q = new URLSearchParams(location.search);
-let variant = VARIANT_IDS.includes(q.get('variant')) ? q.get('variant') : 'A';
+let variant = VARIANT_IDS.includes(q.get('variant')) ? q.get('variant') : 'B';
 let pairCount = ['1', '3', '5'].includes(q.get('pairs')) ? +q.get('pairs') : 3;
-let fb = q.get('fb') === 'toast' ? 'toast' : 'inline';
+let fb = q.get('fb') === 'inline' ? 'inline' : 'toast';
 let link = false;
 let sel = 0, sheet = null, tab = 'fans', progPair = 0;
 const pending = {}, failed = {};
@@ -324,7 +325,7 @@ function variantB() {
     html += `<div class="scrim" data-act="close"></div><div class="sheet"><div class="grab"></div>
       <div class="row"><div class="grow"><div class="big">${p.label}</div><small class="dim">${stateText(p)}${p.level === AUTO ? ' · next ' + nextText(p) : ''}</small></div><button data-act="close">Done</button></div>
       <h2>Level</h2>${levelButtons(p)}
-      <h2>Mode</h2>${modeSelect(p)}${err('lvl.' + p.n)}
+      <h2>Mode</h2>${modeButtons(p)}${err('lvl.' + p.n)}
       <details ${p.level === AUTO ? 'open' : ''} style="margin-top:14px"><summary><b>Time program</b></summary><div class="card" style="margin-top:8px">${timeline(p)}<div style="height:8px"></div>${progRows(p)}</div></details>
     </div>`;
   }

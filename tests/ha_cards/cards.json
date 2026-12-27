@@ -1,0 +1,27 @@
+[
+  {
+    "file": "button-card-7.1.1.js",
+    "url": "https://github.com/custom-cards/button-card/releases/download/v7.1.1/button-card.js",
+    "sha256": "c0a6266473621edb052170eb4a8793f634c568115e7ec0f9e928a64d3f290521"
+  },
+  {
+    "file": "button-card-6.0.0.js",
+    "url": "https://github.com/custom-cards/button-card/releases/download/v6.0.0/button-card.js",
+    "sha256": "a446da59fafd443f94d8fbbd2c2530347cf89aae784082b01ed108936cf6619e"
+  },
+  {
+    "file": "custom-card-features-4.11.3.js",
+    "url": "https://raw.githubusercontent.com/Nerwyn/custom-card-features/4.11.3/dist/custom-card-features.min.js",
+    "sha256": "8f0d58e059195b2961ef6b4ee4b2901f317098e68913b921c22f67d9776a0e7c"
+  },
+  {
+    "file": "card-mod-4.2.1.js",
+    "url": "https://raw.githubusercontent.com/thomasloven/lovelace-card-mod/v4.2.1/card-mod.js",
+    "sha256": "5e7e71ad61796f59070f8c4621e69fa8e71a9864d0be0922bc4dbc72f990cd35"
+  },
+  {
+    "file": "mushroom-5.5.1.js",
+    "url": "https://github.com/piitaya/lovelace-mushroom/releases/download/v5.5.1/mushroom.js",
+    "sha256": "ec8537e4c066894d7db940c44969ecc4547f1867331486d0c6c31b09647ec4b8"
+  }
+]

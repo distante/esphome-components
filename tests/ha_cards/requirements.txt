@@ -1,0 +1,2 @@
+# Home Assistant's template engine, for the card templates' Jinja (jinja_server.py). Needs Python 3.13.
+homeassistant==2026.2.3

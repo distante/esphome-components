@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. Question (issue #160): how do the HA fan cards show a pair in Automatik Zeit?
+     Today's cards plus three variants, switchable via ?variant=0|A|B|C (bottom bar or arrow keys).
+     ?sensor=0 hides the optional Running level / Next change / Next level sensors from the cards. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE: fan cards in Automatik Zeit</title>
+<style>
+:root { --bg:#fafafa; --card:#fff; --text:#141414; --dim:#5e5e5e; --line:#e0e0e0; --soft:#f1f1f1; --accent:#ff9800;
+  --accent-soft:#fff3e0; --slider:#55b8d2; --slider-soft:#dcf0f4; --disabled:#bdbdbd; --on:#5aa95a; --on-soft:#dff0df; }
+* { box-sizing:border-box; }
+body { margin:0; padding:24px 20px 110px; background:var(--bg); color:var(--text); font:14px/1.4 Roboto,system-ui,sans-serif; }
+main { max-width:1180px; margin:auto; }
+h1 { font-size:20px; margin:0 0 4px; }
+h2 { font-size:16px; font-weight:500; margin:0 0 8px; }
+#about { color:var(--dim); margin:0 0 20px; max-width:80ch; min-height:60px; }
+.scene { margin-bottom:30px; }
+.pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr)); gap:20px; align-items:start; }
+.outer { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; display:grid; gap:8px; }
+.box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px; min-width:0; }
+.top { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.slide { display:grid; grid-template-columns:100px 1fr; gap:8px; }
+.state { text-align:center; }
+.state b { display:block; font-weight:500; }
+.state small { color:var(--dim); }
+.disc { width:36px; height:36px; border-radius:50%; background:var(--soft); color:var(--disabled); display:grid; place-items:center; margin:0 auto 6px; }
+.on .disc { background:var(--on-soft); color:var(--on); }
+.on .disc svg { animation:spin 2s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .on .disc svg { animation:none; } }
+svg { width:20px; height:20px; fill:currentColor; display:block; }
+select { width:100%; border:0; background:var(--soft); border-radius:10px; padding:10px; font:inherit; color:inherit; }
+.preset label { display:block; font-weight:500; margin-bottom:10px; }
+.buttons { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:8px; }
+.buttons button, .sliderrow button { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:12px; font-family:inherit; font-size:14px; font-weight:bold; cursor:pointer; min-width:0; }
+.buttons button { padding:10px 0; }
+.buttons svg { margin:0 auto 2px; width:17px; height:17px; }
+.sliderrow { display:grid; grid-template-columns:auto 1fr; gap:8px; margin-top:8px; }
+.sliderrow button { padding:0 12px; display:flex; gap:5px; align-items:center; }
+.sliderrow .track { margin-top:0; }
+main button.solid { background:var(--accent); color:#fff; border-color:var(--accent); }
+main button.grey { background:var(--disabled); color:#fff; }
+main button.ring { background:var(--accent-soft); box-shadow:0 0 0 2px var(--accent); border-color:transparent; }
+.strip { display:flex; gap:10px; align-items:center; background:var(--accent-soft); border-radius:10px; padding:9px 12px; }
+.strip svg { color:var(--accent); flex:none; }
+.strip small { color:var(--dim); display:block; }
+.track { position:relative; height:38px; border-radius:10px; background:var(--slider-soft); overflow:hidden; cursor:pointer; margin-top:8px; }
+.track i { position:absolute; inset:0 auto 0 0; background:var(--slider); }
+.track span { position:absolute; inset:0; display:grid; place-items:center; font-weight:bold; font-size:13px; }
+.track.off { background:#ebebeb; }
+.track.off i { background:#9e9e9e; }
+.track.auto i { background:repeating-linear-gradient(135deg,var(--slider) 0 8px,#8fd0e2 8px 16px); }
+pre { margin:8px 0 0; color:var(--dim); font-size:12px; white-space:pre-wrap; }
+#bar { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#111; color:#fff; border-radius:16px; padding:8px 12px; display:flex; flex-wrap:wrap; justify-content:center; gap:10px; align-items:center; box-shadow:0 4px 18px #0006; width:max-content; max-width:96vw; }
+#bar button { background:#333; color:#fff; border:0; border-radius:10px; font:inherit; padding:6px 12px; cursor:pointer; }
+#name { min-width:170px; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+<h1>PROTOTYPE: fan cards in Automatik Zeit (#160)</h1>
+<p id="about"></p>
+<div id="scenes"></div>
+</main>
+<div id="bar">
+<button id="prev" aria-label="Previous variant">←</button><span id="name"></span><button id="next" aria-label="Next variant">→</button>
+<label><input type="checkbox" id="sensor"> Running level sensor</label><button id="reset">Reset</button>
+</div>
+<script>
+const FAN = '<svg viewBox="0 0 24 24"><path d="M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12.5,2C17,2 17.11,5.57 14.75,6.75C13.76,7.24 13.32,8.29 13.13,9.22C13.61,9.42 14.03,9.73 14.35,10.13C18.05,8.13 22.03,8.92 22.03,12.5C22.03,17 18.46,17.1 17.28,14.73C16.78,13.74 15.72,13.3 14.79,13.11C14.59,13.59 14.28,14 13.88,14.34C15.87,18.03 15.08,22 11.5,22C7,22 6.91,18.42 9.27,17.24C10.25,16.75 10.69,15.71 10.89,14.79C10.4,14.59 9.97,14.27 9.65,13.87C5.96,15.85 2,15.07 2,11.5C2,7 5.56,6.89 6.74,9.26C7.24,10.25 8.29,10.68 9.22,10.87C9.41,10.39 9.73,9.97 10.14,9.65C8.15,5.96 8.94,2 12.5,2Z"/></svg>';
+const CLOCK = '<svg viewBox="0 0 24 24"><path d="M12,20A8,8 0 1,0 12,4A8,8 0 0,0 12,20M12,2A10,10 0 1,1 12,22A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7Z"/></svg>';
+const AUTO = 'Automatic Time';
+const PRESETS = ['Normal', 'Burst', 'Automatic Humidity', 'Automatic CO2', AUTO, 'Sleep'];
+const PCT = [0, 16, 33, 50, 66, 83, 100];
+const NAMES = {
+  '0': ['Today', 'The templates as documented now, on a split-mode fan. The Slider Card also mislabels plain levels: level 3 reads "Speed 6".'],
+  A: ['Lit level button', 'Same layout. In Automatik Zeit the running level\'s button gets an orange ring and a clock (solid stays "you set this"). While the program runs level 0, no button is marked. The slider is striped and says "Auto".'],
+  B: ['Status strip', 'The buttons and slider show manual levels only and stay neutral in Automatik Zeit. A strip says what the program runs, what comes next, and that picking a level ends it.'],
+  C: ['Auto button', 'Automatik Zeit becomes a button beside the levels, plus an Off button. Auto is solid while the program is in charge, and the level it runs has a ring, Off included. One tap ends it, one tap brings it back. The Button Card has no preset dropdown: the other special modes move to more-info.'],
+};
+const VARIANT_IDS = ['0', 'A', 'B', 'C'];
+const SCENES = [
+  ['Normal, level 3', {on:true, lvl:3, preset:'Normal', run:'not running'}],
+  ['Normal, off (last level 3)', {on:false, lvl:3, preset:'Normal', run:'not running'}],
+  ['Automatik Zeit, program runs level 3', {on:true, lvl:3, preset:AUTO, run:'3', next:'off', at:'19:47'}],
+  ['Automatik Zeit, program runs level 0', {on:false, lvl:3, preset:AUTO, run:'off', next:'6', at:'19:52'}],
+  ['Automatik Zeit, program runs Burst (fan keeps its old speed, 3)', {on:true, lvl:3, preset:AUTO, run:'Burst', next:'2', at:'20:30'}],
+  ['Automatik Zeit, two switch times at once (fan keeps its old speed, 3)', {on:true, lvl:3, preset:AUTO, run:'conflict', next:'2', at:'20:30'}],
+  ['Sleep (fan keeps its old speed, 3)', {on:true, lvl:3, preset:'Sleep', run:'not running'}],
+];
+const fresh = () => SCENES.map(s => ({...s[1]}));
+let states = fresh();
+const q = new URLSearchParams(location.search);
+let variant = VARIANT_IDS.includes(q.get('variant')) ? q.get('variant') : '0';
+let sensor = q.get('sensor') !== '0';
+
+const isAuto = s => s.preset === AUTO;
+// The level the program runs, 0-6, or null when the card can't tell. Without the sensor it trusts the fan's speed.
+function running(s) {
+  if (!isAuto(s)) return null;
+  if (!sensor) return s.on ? s.lvl : 0;
+  return s.run === 'off' ? 0 : /^[1-6]$/.test(s.run) ? +s.run : null;
+}
+function runText(s) {
+  const r = running(s);
+  if (r === 0) return 'Off';
+  if (r !== null) return 'Speed ' + r;
+  return s.run === 'conflict' ? 'Conflict' : s.run;
+}
+const btn = (label, act, cls = '', icon = FAN) => `<button data-act="${act}" class="${cls}">${icon}${label}</button>`;
+const stateBox = (s, text) => `<div class="box state ${s.on ? 'on' : ''}"><div class="disc">${FAN}</div><b>${text}</b><small>5 min ago</small></div>`;
+const select = s => `<select data-act="preset" aria-label="Preset">${PRESETS.map(p => `<option ${p === s.preset ? 'selected' : ''}>${p}</option>`).join('')}</select>`;
+const presetBox = s => `<div class="box preset"><label>Preset</label>${select(s)}</div>`;
+const track = (fill, text, cls) => `<div class="track ${cls}" data-act="slide"><i style="width:${fill}%"></i><span>${text}</span></div>`;
+const levels = cls => [1, 2, 3, 4, 5, 6].map(n => btn(n, n, cls(n))).join('');
+const manual = (s, n) => s.lvl !== n || s.preset !== 'Normal' ? '' : s.on ? 'solid' : 'grey';
+const manualTrack = s => s.preset !== 'Normal' ? track(0, s.preset, 'off')
+  : track(s.on ? PCT[s.lvl] : 0, s.on ? 'Speed ' + s.lvl : 'Off', s.on ? '' : 'off');
+const onOff = s => s.on ? 'On' : 'Off';
+
+const strip = s => !isAuto(s) ? '' : `<div class="strip">${CLOCK}<div><b>Automatik Zeit: ${runText(s)}</b><small>` +
+  (sensor && s.at ? `${s.at} → ${s.next === 'off' ? 'Off' : 'Speed ' + s.next} · ` : '') + 'picking a level ends it</small></div></div>';
+
+const VARIANTS = {
+  '0': {
+    button: s => `<div class="top">${stateBox(s, s.on ? PCT[s.lvl] + '%' : 'Off')}${presetBox(s)}</div><div class="buttons">` +
+      levels(n => s.lvl !== n ? '' : !s.on ? 'grey' : s.preset === 'Normal' ? 'solid' : '') + '</div>',
+    slider: s => {
+      const p = PCT[s.lvl];
+      const label = p === 0 ? 'Off' : p <= 600 / 11 ? 'Speed ' + (Math.floor(p / 10) + 1) : 'Special Mode';
+      const fill = Math.min(100, (p - 9.09) / 45.46 * 100);
+      return `<div class="slide">${stateBox(s, onOff(s))}<div class="box">${select(s)}${track(fill, label, s.on ? '' : 'off')}</div></div>`;
+    },
+  },
+  A: {
+    button: s => `<div class="top">${stateBox(s, isAuto(s) ? 'Auto · ' + runText(s) : onOff(s))}${presetBox(s)}</div><div class="buttons">` +
+      [1, 2, 3, 4, 5, 6].map(n => running(s) === n ? btn(n, n, 'ring', CLOCK) : btn(n, n, manual(s, n))).join('') + '</div>',
+    slider: s => `<div class="slide">${stateBox(s, onOff(s))}<div class="box">${select(s)}` +
+      (isAuto(s) ? track(PCT[running(s) ?? 0], 'Auto · ' + runText(s), running(s) ? 'auto' : 'off') : manualTrack(s)) + '</div></div>',
+  },
+  B: {
+    button: s => `<div class="top">${stateBox(s, onOff(s))}${presetBox(s)}</div>${strip(s)}<div class="buttons">${levels(n => manual(s, n))}</div>`,
+    slider: s => `${strip(s)}<div class="slide">${stateBox(s, onOff(s))}<div class="box">${select(s)}${isAuto(s) ? track(0, 'Set a level', 'off') : manualTrack(s)}</div></div>`,
+  },
+  C: {
+    button: s => `<div class="buttons">${btn('Auto', 'auto', isAuto(s) ? 'solid' : '', CLOCK)}` +
+      btn('Off', 0, running(s) === 0 ? 'ring' : !s.on && !isAuto(s) ? 'solid' : '') +
+      levels(n => running(s) === n ? 'ring' : s.on ? manual(s, n) : '') + '</div>' +
+      (isAuto(s) && running(s) === null ? `<small>Program: ${runText(s)}</small>` : !isAuto(s) && s.preset !== 'Normal' ? `<small>Mode: ${s.preset}</small>` : ''),
+    slider: s => `<div class="slide">${stateBox(s, onOff(s))}<div class="box">${select(s)}<div class="sliderrow">` +
+      `<button data-act="auto" class="${isAuto(s) ? 'solid' : ''}">${CLOCK}Auto</button>` +
+      (isAuto(s) ? track(PCT[running(s) ?? 0], runText(s), running(s) ? 'auto' : 'off') : manualTrack(s)) + '</div></div></div>',
+  },
+};
+
+function render() {
+  try { history.replaceState(null, '', `?variant=${variant}&sensor=${sensor ? 1 : 0}`); } catch { /* sandboxed page */ }
+  document.getElementById('name').textContent = `${variant} (${NAMES[variant][0]})`;
+  document.getElementById('about').textContent = NAMES[variant][1];
+  document.getElementById('sensor').checked = sensor;
+  document.getElementById('scenes').innerHTML = states.map((s, i) => `<section class="scene" data-i="${i}">
+    <h2>${i + 1}. ${SCENES[i][0]}</h2>
+    <div class="pair"><div class="outer">${VARIANTS[variant].button(s)}</div><div class="outer">${VARIANTS[variant].slider(s)}</div></div>
+    <pre>fan: ${s.on ? 'on' : 'off'}, percentage ${PCT[s.lvl]}, preset ${s.preset}   |   running level: ${sensor ? s.run : '(no sensor)'}</pre></section>`).join('');
+}
+function backToAuto(i) {
+  const start = SCENES[i][1];
+  states[i] = {...(start.preset === AUTO ? start : SCENES[2][1])};
+}
+function setLevel(i, level) {
+  states[i] = {on:level > 0, lvl:level || states[i].lvl, preset:'Normal', run:'not running'};
+}
+function setPreset(i, preset) {
+  if (preset === AUTO) return backToAuto(i);
+  states[i] = {on:true, lvl:preset === 'Burst' ? 6 : states[i].lvl, preset, run:'not running'};
+}
+const scenes = document.getElementById('scenes');
+scenes.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.tagName === 'SELECT') return;
+  const i = +el.closest('.scene').dataset.i;
+  if (el.dataset.act === 'auto') {
+    backToAuto(i);
+  } else if (el.dataset.act === 'slide') {
+    const r = el.getBoundingClientRect();
+    setLevel(i, Math.max(1, Math.ceil((e.clientX - r.left) / r.width * 6)));
+  } else {
+    setLevel(i, +el.dataset.act);
+  }
+  render();
+});
+scenes.addEventListener('change', e => { setPreset(+e.target.closest('.scene').dataset.i, e.target.value); render(); });
+function step(d) {
+  variant = VARIANT_IDS[(VARIANT_IDS.indexOf(variant) + d + VARIANT_IDS.length) % VARIANT_IDS.length];
+  render();
+}
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+document.getElementById('reset').onclick = () => { states = fresh(); render(); };
+document.getElementById('sensor').onchange = e => { sensor = e.target.checked; render(); };
+addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea,select,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+render();
+</script>
+</body>
+</html>

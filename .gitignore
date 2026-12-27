@@ -164,3 +164,8 @@ sdkconfig.*
 .claude/worktrees/
 
 .temp
+
+# HA card tests (tests/ha_cards/setup.sh)
+tests/ha_cards/node_modules/
+tests/ha_cards/.browsers/
+tests/ha_cards/.cards/

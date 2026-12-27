@@ -149,3 +149,19 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm test
+
+  ha-cards:
+    name: HA cards (headless Chromium)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tests/ha_cards/requirements.txt
+      - run: tests/ha_cards/setup.sh --with-deps
+      - run: node tests/ha_cards/run.mjs

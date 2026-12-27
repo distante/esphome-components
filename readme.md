@@ -39,6 +39,9 @@ pip install -r requirements_test.txt
 | Config compile (`esphome compile` + pytest, opt-in) | `pytest tests/config --compile -m compile` | `tests/config/valid/*.yaml` |
 | Page JS (`node --test`, Node 22, no dependencies) | `npm test` | `components/<component>/web/*.test.mjs` |
 | Build scripts (pytest; the sniffer page bundle and its catalogue) | `pytest tests/python` | `tests/python/test_*.py` |
+| HA cards (the cards of `home_assistant.md` in the real card bundles, headless Chromium, Home Assistant's Jinja) | `tests/ha_cards/setup.sh` once, then `node tests/ha_cards/run.mjs` | `tests/ha_cards/rows.mjs` |
+
+The HA cards layer keeps its own Node packages, Chromium, Python 3.13 venv (for `homeassistant`) and card bundles in gitignored folders under `tests/ha_cards/`; `setup.sh` fetches them and checks each card bundle against its pinned sha256 in `cards.json`. Without `python3.13` on the `PATH` it uses `uv`. Set `HA_CARDS_DOC` to run the tests on another copy of `components/sec_touch/home_assistant.md`.
 
 Which layer a change needs, and the TDD With teeth steps: [.claude/skills/coding-standards/SKILL.md](.claude/skills/coding-standards/SKILL.md#tests).
 

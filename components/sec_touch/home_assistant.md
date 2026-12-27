@@ -4,7 +4,7 @@ Home assistant has the problem that all fans show their speed as percentage. But
 
 By default a fan is in [split mode](readme.md#bulb-split-mode): the slider holds levels 1–6 and the special modes 7–11 are in the preset dropdown.
 
-HA reports the `percentage` attribute as a truncated integer. Match `entity.attributes.percentage` in custom cards against the exact values per level and mode in the [percentage table](readme.md#percentages-in-home-assistant).
+HA reports the `percentage` attribute as a truncated integer ([percentage table](readme.md#percentages-in-home-assistant)). In custom cards, get the level with `round(percentage / percentage_step)`: it works in both fan modes.
 
 Selecting presets will carry the fan speed/percent to their corresponding level. In split mode, selecting `Normal` preserves the current slider level when it is already within `1`-`6`, and only clamps invalid values into that range. In [eleven-speed mode](readme.md#eleven-speed-mode-deprecated), selecting `Normal` puts the speed to 1.
 
@@ -170,8 +170,10 @@ cards:
                 {%- endif -%}
               {%- elif not is_state(fan, 'on') -%}
                 {{ states(fan) | capitalize }}
-              {%- elif preset == 'Normal' -%}
+              {%- elif preset == 'Normal' and fan_level != 'unknown' -%}
                 {{ fan_level | replace('level', 'Speed') }}
+              {%- elif preset == 'Normal' -%}
+                On
               {%- else -%}
                 {{ preset }}
               {%- endif -%}
@@ -270,7 +272,7 @@ button_card_templates:
         - border-radius: 12px
         - padding: 12px
         - font-weight: bold
-        - box-shadow: "[[[ return variables.shown === 'running' ? '0 0 0 2px var(--accent-color)' : 'none'; ]]]"
+        - box-shadow: "[[[ return variables.shown === 'running' ? '0 0 0 2px var(--accent-color)' : 'var(--ha-card-box-shadow, none)'; ]]]"
         - background-color: |
             [[[
               return {

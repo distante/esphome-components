@@ -74,8 +74,10 @@ This one is made for a Sections board.
 If you are using the configuration written above, you just need to search and replace `fan_1` with the corresponding fan number to get more cards.
 
 <div class="text-center">
-  <img src="images/ha-slider-card.webp" alt="Slider Card" />
+  <img src="images/ha-slider-card.png" alt="Slider Card: Normal at level 3, and Automatik Zeit running level 3, level 0 and Burst" />
 </div>
+
+Preview from the design prototype; on your dashboard the theme decides colours and fonts.
 
 <details>
   <summary>Click to see the Slider Card Code</summary>
@@ -234,8 +236,10 @@ Two-part setup, both in the dashboard's raw configuration:
 Updating from an older version of this page? Replace both.
 
 <div class="text-center">
-  <img src="images/ha-button-card.png" alt="Button Card" />
+  <img src="images/ha-button-card.png" alt="Button Card: Normal at level 3, and Automatik Zeit running level 3, level 0 and Burst" />
 </div>
+
+Preview from the design prototype; on your dashboard the theme decides colours and fonts.
 
 <details>
   <summary>Step 1 — Add to your HA button_card_templates config (once)</summary>

@@ -20,7 +20,7 @@ If you prefer full control you can also build a custom card (examples below).
 | [button-card](https://github.com/custom-cards/button-card) | — | yes |
 | [decluttering-card](https://github.com/custom-cards/decluttering-card) | — | yes |
 
-Both cards work in split mode and in eleven-speed mode without changes: they read the size of one level from the fan's `percentage_step`.
+Both cards work in split mode and in eleven-speed mode without changes.
 
 ### What the cards show
 
@@ -226,7 +226,12 @@ column_span: 1
 ### Button Card
 The headers are standard Home Assistant Heading cards.
 
-> **Two-part setup:** Step 1 registers the shared `sec_touch_fan_button` template in your HA `button_card_templates` config (once, globally). Step 2 is the `decluttering-card` template that uses it — each fan button shrinks to just its name and level. Updating from an older version of this page? Replace both.
+Two-part setup, both in the dashboard's raw configuration:
+
+1. **Step 1:** the shared `sec_touch_fan_button` template, under `button_card_templates:` (once).
+2. **Step 2:** the `decluttering-card` template that uses it, under `decluttering_templates:`. Each fan button is just its name and level.
+
+Updating from an older version of this page? Replace both.
 
 <div class="text-center">
   <img src="images/ha-button-card.png" alt="Button Card" />
@@ -242,6 +247,7 @@ button_card_templates:
       level: 1
       running_level_entity: ''
       # 'set': you set this level, 'last': off, this was the last level, 'running': the program runs it
+      # button-card before 7.0.0 evaluates variables alphabetically: this name must sort after the two above
       shown: |
         [[[
           if (!entity) return '';

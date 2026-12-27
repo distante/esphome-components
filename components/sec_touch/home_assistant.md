@@ -427,7 +427,6 @@ template: sec_touch_fan_control_template
 variables:
   - FAN_ENTITY_ID: fan.esp_ventilation_controller_dachboden
   - RUNNING_LEVEL_ENTITY_ID: sensor.esp_ventilation_controller_running_level_dachboden # optional
-  - TITLE: Dach
 card_mod:
   style: |
     div#root {
@@ -437,11 +436,6 @@ card_mod:
       border-width: var(--ha-card-border-width, 1px);
       border-color: var(--ha-card-border-color, var(--divider-color, #e0e0e0));
       border-style: solid;
-    }
-      background: var(--ha-card-background,var(--card-background-color,#fff));
-      padding: 1em;
-      border-radius: var(--ha-card-border-radius, 12px);
-      border-width: var(--ha-card-border-width, 1px);
     }
 
 ```

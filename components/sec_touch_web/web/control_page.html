@@ -1,32 +1,254 @@
 <!doctype html>
 <!--
   The control page. At build time sec_touch's page_bundle.py inlines every ./*.mjs module the page imports, with
-  manifest.mjs and strings.mjs supplied by control_page.py, and gzips it into flash; the device serves it at GET /.
+  manifest.mjs, strings.mjs and protocol.mjs supplied by control_page.py, and gzips it into flash; the device serves
+  it at GET /. Live state comes from web_server's /events, level writes go to its REST API, mode writes to ours.
 -->
 <html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>SEC-Touch</title>
+    <style>
+      :root { --bg: #fafafa; --card: #fff; --text: #141414; --dim: #5e5e5e; --line: #e0e0e0; --soft: #f1f1f1;
+        --accent: #ff9800; --accent-soft: #fff3e0; --level: #55b8d2; --grey: #bdbdbd; --on: #5aa95a;
+        --on-soft: #dff0df; }
+      * { box-sizing: border-box; }
+      body { margin: 0 auto; max-width: 480px; background: var(--bg); color: var(--text);
+        font: 15px/1.4 system-ui, sans-serif; }
+      h1 { font-size: 17px; margin: 0; padding: 12px 14px; background: var(--card);
+        border-bottom: 1px solid var(--line); }
+      h3 { font-size: 13px; text-transform: uppercase; color: var(--dim); font-weight: 500; margin: 14px 0 8px; }
+      main { padding: 12px 14px; }
+      ul { list-style: none; margin: 0; padding: 0; }
+      small, .hint { font-size: 12px; color: var(--dim); }
+      svg { width: 18px; height: 18px; fill: currentColor; }
+      button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+        border-radius: 12px; padding: 10px; cursor: pointer; }
+      button:disabled { cursor: default; opacity: .4; }
+      .item { display: flex; align-items: center; gap: 10px; padding: 12px; margin-bottom: 8px; background: var(--card);
+        border: 1px solid var(--line); border-radius: 14px; }
+      .item > div { flex: 1; min-width: 0; cursor: pointer; }
+      .item > button { width: 44px; height: 44px; padding: 0; font-size: 22px; }
+      .na { opacity: .5; }
+      .na > div { cursor: default; }
+      .disc { width: 40px; height: 40px; border-radius: 50%; background: var(--soft); color: var(--grey);
+        display: grid; place-items: center; flex: none; }
+      .on .disc { background: var(--on-soft); color: var(--on); }
+      .on .disc svg { animation: spin 2s linear infinite; }
+      .meter { display: flex; gap: 3px; margin-top: 5px; }
+      .meter i { width: 16px; height: 6px; border-radius: 3px; background: var(--soft); }
+      .meter .f { background: var(--level); }
+      .auto .f { background: var(--accent); }
+      .levels, .modes { display: grid; gap: 6px; }
+      .levels { grid-auto-flow: column; grid-auto-columns: 1fr; }
+      .levels button { padding: 12px 0; font-weight: bold; }
+      .modes { grid-template-columns: repeat(3, 1fr); }
+      .modes button { padding: 9px 4px; font-size: 13px; }
+      .solid { background: var(--accent); color: #fff; border-color: var(--accent); }
+      .grey { background: var(--grey); color: #fff; border-color: var(--grey); }
+      .ring { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); border-color: transparent; }
+      .pending { position: relative; opacity: .6; pointer-events: none; }
+      .pending::after { content: ""; position: absolute; top: 4px; right: 4px; width: 12px; height: 12px;
+        border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent;
+        animation: spin .8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+      dialog { width: 100%; max-width: 480px; margin: auto auto 0; border: 0; border-radius: 18px 18px 0 0;
+        padding: 14px 14px 28px; background: var(--bg); color: inherit; }
+      dialog::backdrop { background: #0006; }
+      dialog header { display: flex; align-items: center; gap: 10px; }
+      dialog header div { flex: 1; }
+      dialog b { font-size: 20px; font-weight: 500; }
+      #toast { inset: auto auto 24px 50%; margin: 0; transform: translateX(-50%); width: min(370px, 92vw);
+        padding: 12px 16px; border: 0; border-radius: 10px; background: #323232; color: #fff; }
+    </style>
   </head>
   <body>
     <h1 id="title"></h1>
-    <ul id="pairs"></ul>
+    <main>
+      <ul id="pairs"></ul>
+      <p class="hint" id="hint"></p>
+    </main>
+    <dialog id="sheet">
+      <header>
+        <div><b id="sheet-title"></b><br /><small id="sheet-state"></small></div>
+        <form method="dialog"><button id="done"></button></form>
+      </header>
+      <h3 id="level-heading"></h3>
+      <div class="levels" id="levels"></div>
+      <h3 id="mode-heading"></h3>
+      <div class="modes" id="modes"></div>
+    </dialog>
+    <!-- A popover, so it shows above the open sheet: both sit in the top layer, the later one on top. -->
+    <output id="toast" popover="manual"></output>
 <script type="module">
 import { MANIFEST } from "./manifest.mjs";
 import { LANGUAGE, STRINGS } from "./strings.mjs";
+import { PROTOCOL } from "./protocol.mjs";
+import { visiblePairs } from "./hidden_pairs.mjs";
+import { applyState } from "./live_states.mjs";
+import { levelLabel, modeLabel, pairView, stateText, stepLevel } from "./pair_view.mjs";
+import {
+  FAILURE_WINDOW_MS,
+  dropWrite,
+  failureText,
+  levelWrite,
+  modeWrite,
+  pendingWrite,
+  settleWrites,
+  startWrite,
+  takeFailure,
+} from "./writes.mjs";
+
+const FAN_ICON =
+  '<svg viewBox="0 0 24 24"><path d="M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12.5,2C17,2 17.11,5.57 14.75,6.75C13.76,7.24 13.32,8.29 13.13,9.22C13.61,9.42 14.03,9.73 14.35,10.13C18.05,8.13 22.03,8.92 22.03,12.5C22.03,17 18.46,17.1 17.28,14.73C16.78,13.74 15.72,13.3 14.79,13.11C14.59,13.59 14.28,14 13.88,14.34C15.87,18.03 15.08,22 11.5,22C7,22 6.91,18.42 9.27,17.24C10.25,16.75 10.69,15.71 10.89,14.79C10.4,14.59 9.97,14.27 9.65,13.87C5.96,15.85 2,15.07 2,11.5C2,7 5.56,6.89 6.74,9.26C7.24,10.25 8.29,10.68 9.22,10.87C9.41,10.39 9.73,9.97 10.14,9.65C8.15,5.96 8.94,2 12.5,2Z"/></svg>';
+
+const pairs = visiblePairs(MANIFEST.pairs, location.search);
+const states = new Map();
+const writes = new Map();
+const sheet = document.getElementById("sheet");
+const toast = document.getElementById("toast");
+let sheetPair = null;
+let toastTimer;
 
 document.documentElement.lang = LANGUAGE;
 document.title = STRINGS.title;
-document.getElementById("title").textContent = STRINGS.title;
-const pairList = document.getElementById("pairs");
-for (const pair of MANIFEST.pairs) {
-  const row = document.createElement("li");
-  row.textContent = pair.name;
-  pairList.append(row);
+for (const [id, text] of [["title", STRINGS.title], ["hint", STRINGS.hint], ["done", STRINGS.done],
+  ["level-heading", STRINGS.level], ["mode-heading", STRINGS.mode]]) {
+  document.getElementById(id).textContent = text;
 }
-if (MANIFEST.pairs.length === 0) {
-  pairList.replaceWith(STRINGS.no_pairs);
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) {
+    node.textContent = text;
+  }
+  return node;
+}
+
+function button(text, className, disabled, onClick) {
+  const node = element("button", className, text);
+  node.disabled = disabled;
+  node.onclick = onClick;
+  return node;
+}
+
+const viewOf = (pair) => pairView(pair, states, PROTOCOL, pendingWrite(writes, pair.fan_number, Date.now()));
+
+function showToast(text) {
+  toast.textContent = text;
+  toast.togglePopover(false);
+  toast.togglePopover(true);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.togglePopover(false), 5000);
+}
+
+function send(pair, write) {
+  startWrite(writes, pair, write, states, PROTOCOL, Date.now());
+  setTimeout(render, FAILURE_WINDOW_MS);
+  render();
+  fetch(write.url, { method: "POST" })
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(response.status);
+      }
+    })
+    .catch(() => {
+      dropWrite(writes, pair.fan_number, write);
+      showToast(failureText(viewOf(pair).label, write, STRINGS.unsent, PROTOCOL, STRINGS));
+      render();
+    });
+}
+
+function meter(view) {
+  const node = element("div", view.ring === null ? "meter" : "meter auto");
+  const filled = view.level ?? view.ring ?? PROTOCOL.offLevel;
+  for (let level = PROTOCOL.offLevel + 1; level <= PROTOCOL.maxNormalLevel; level++) {
+    node.append(element("i", level <= filled ? "f" : ""));
+  }
+  return node;
+}
+
+function row(pair) {
+  const view = viewOf(pair);
+  const look = `${view.on ? " on" : ""}${view.connected ? "" : " na"}${view.pending ? " pending" : ""}`;
+  const item = element("li", `item${look}`);
+  const disc = element("span", "disc");
+  disc.innerHTML = FAN_ICON;
+  const text = element("div", "");
+  const state = element("small", "", stateText(view, PROTOCOL, STRINGS));
+  text.append(element("b", "", view.label), document.createElement("br"), state);
+  item.append(disc, text);
+  if (!view.connected) {
+    return item;
+  }
+  text.append(meter(view));
+  text.onclick = () => {
+    sheetPair = pair;
+    render();
+    sheet.showModal();
+  };
+  for (const [sign, label, delta] of [["−", STRINGS.lower, -1], ["+", STRINGS.higher, 1]]) {
+    const level = stepLevel(view, delta, PROTOCOL);
+    const step = button(sign, "", false, () => send(pair, levelWrite(pair, level, PROTOCOL)));
+    step.ariaLabel = label;
+    item.append(step);
+  }
+  return item;
+}
+
+function renderSheet() {
+  const view = viewOf(sheetPair);
+  document.getElementById("sheet-title").textContent = view.label;
+  document.getElementById("sheet-state").textContent = stateText(view, PROTOCOL, STRINGS);
+  const levels = document.getElementById("levels");
+  const modes = document.getElementById("modes");
+  levels.className = `levels${view.pending ? " pending" : ""}`;
+  modes.className = `modes${view.pending ? " pending" : ""}`;
+  levels.replaceChildren();
+  for (let level = PROTOCOL.offLevel; level <= PROTOCOL.maxNormalLevel; level++) {
+    let look = "";
+    if (view.ring === level) {
+      look = "ring";
+    } else if (view.level === level) {
+      look = level === PROTOCOL.offLevel ? "grey" : "solid";
+    }
+    const name = level === PROTOCOL.offLevel ? STRINGS.off : String(level);
+    const write = () => send(sheetPair, levelWrite(sheetPair, level, PROTOCOL));
+    levels.append(button(name, look, !view.connected, write));
+    levels.lastChild.ariaLabel = levelLabel(level, PROTOCOL, STRINGS);
+  }
+  modes.replaceChildren(...PROTOCOL.modes.map((mode) =>
+    button(modeLabel(mode, PROTOCOL, STRINGS), view.mode === mode ? "solid" : "", !view.connected,
+      () => send(sheetPair, modeWrite(sheetPair, mode, PROTOCOL)))));
+}
+
+function render() {
+  document.getElementById("pairs").replaceChildren(...pairs.map(row));
+  if (sheetPair !== null) {
+    renderSheet();
+  }
+}
+
+sheet.onclose = () => (sheetPair = null);
+sheet.onclick = (event) => event.target === sheet && sheet.close();
+
+if (pairs.length === 0) {
+  document.getElementById("pairs").replaceWith(STRINGS.no_pairs);
+} else {
+  render();
+  new EventSource("/events").addEventListener("state", (event) => {
+    const fired = applyState(states, JSON.parse(event.data));
+    settleWrites(writes, pairs, states, PROTOCOL);
+    const pair = fired && pairs.find((p) => p.write_failed === fired.id);
+    const write = pair && takeFailure(writes, pair.fan_number, Date.now());
+    if (write) {
+      showToast(failureText(viewOf(pair).label, write, fired.type, PROTOCOL, STRINGS));
+    }
+    render();
+  });
 }
 </script>
   </body>

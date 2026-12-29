@@ -1,15 +1,15 @@
 """Reads the constants and tables of this component's plain C++ headers, with regexes and no compiler.
 
-Two readers use it: this component's codegen (__init__.py takes SWITCH_TIME_COUNT from protocol_ids.h) and the
-sniffer page (../sec_touch_sniffer/sniffer_page.py builds the page catalogue from them). Either way,
-the header stays each value's one source.
+Its readers: this component's codegen (__init__.py takes SWITCH_TIME_COUNT from protocol_ids.h), the sniffer page
+(../sec_touch_sniffer/sniffer_page.py builds the page catalogue from them) and the control page
+(../sec_touch_web/control_page.py builds its protocol module). Either way, the header stays each value's one source.
 
 Each declaration read from a header must keep one of these forms:
 
 - `constexpr [const] int` or `constexpr [const] uint8_t` set to a (possibly negative) decimal or a hex (`0x0A`) int
   literal, or an earlier such constant
-- `constexpr const char *` set to a string literal
-- a `std::array` of ints or of {value, name} pairs
+- `constexpr const char *` or `constexpr std::string_view` set to a string literal
+- a `std::array` of ints, of {value, name} pairs or of `const char *` string literals
 - the NAME_MAPPING string table
 
 Anything a reader uses that it cannot read raises. An int constant it cannot read (an expression such as
@@ -27,11 +27,12 @@ import re
 _STRING_OR_COMMENT = re.compile(r'"(?:[^"\\\n]|\\.)*"|//[^\n]*|/\*.*?\*/', re.S)
 _STRING = re.compile(r'"(?:[^"\\\n]|\\.)*"')
 _INT_CONSTANT = re.compile(r"\bconstexpr\s+(?:const\s+)?(?:int|uint8_t)\s+(\w+)\s*=\s*([^;]*);")
-_STRING_CONSTANT = re.compile(r"\bconstexpr\s+const\s+char\s*\*\s*(\w+)\s*=\s*([^;]*);")
+_STRING_CONSTANT = re.compile(r"\bconstexpr\s+(?:const\s+char\s*\*|std::string_view)\s*(\w+)\s*=\s*([^;]*);")
 _INT_ARRAY = re.compile(r"\bconstexpr\s+(?:const\s+)?std::array<int,\s*(\w+)>\s+(\w+)\s*=\s*\{([^{}]*)\};")
 _PAIR_TABLE = re.compile(r"\bconstexpr\s+(?:const\s+)?std::array<\w+,\s*(\w+)>\s+(\w+)\s*=\s*\{\{(.*?)\}\};", re.S)
 _PAIR = re.compile(r"\{([^{}]*)\}")
 _STRING_TABLE = re.compile(r"\bconstexpr\s+const\s+char\s*\*\s*(\w+)\[(\w+)\]\s*=\s*\{(.*?)\};", re.S)
+_STRING_ARRAY = re.compile(r"\bconstexpr\s+std::array<const\s+char\s*\*,\s*(\w+)>\s+(\w+)\s*=\s*\{([^{}]*)\};")
 
 
 def _strip_comments(source: str) -> str:
@@ -136,7 +137,9 @@ class HeaderReader:
                 entries.append(tuple(self._value(token, f"{where}: {name}") for token in tokens))
             _only_separators(_PAIR.sub("", body), f"{where}: {name}")
             self._define(self.pair_tables, name, self._sized(size, entries, name, where), where)
-        for name, size, body in _STRING_TABLE.findall(source):
+        string_tables = [(name, size, body) for name, size, body in _STRING_TABLE.findall(source)]
+        string_tables += [(name, size, body) for size, name, body in _STRING_ARRAY.findall(source)]
+        for name, size, body in string_tables:
             items = [_string_literal(item, f"{where}: {name}") for item in _STRING.findall(body)]
             _only_separators(_STRING.sub("", body), f"{where}: {name}")
             self._define(self.string_tables, name, self._sized(size, items, name, where), where)

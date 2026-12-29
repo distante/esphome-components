@@ -1,4 +1,30 @@
 {
   "title": "Lüftung",
-  "no_pairs": "Diese Konfiguration hat keine Lüfterpaare."
+  "no_pairs": "Diese Konfiguration hat keine Lüfterpaare.",
+  "not_connected": "Nicht verbunden",
+  "waiting": "Warte auf das Panel",
+  "off": "Aus",
+  "level": "Stufe",
+  "level_n": "Stufe {level}",
+  "mode": "Modus",
+  "lower": "Niedriger",
+  "higher": "Höher",
+  "done": "Fertig",
+  "hint": "Tippe auf einen Raum für seine Modi. − und + setzen eine Stufe und beenden einen Modus.",
+  "modes": {
+    "Normal": "Normal",
+    "Burst": "Stoßlüften",
+    "Automatic Humidity": "Feuchte",
+    "Automatic CO2": "CO2",
+    "Automatic Time": "Zeitprogramm",
+    "Sleep": "Schlafen"
+  },
+  "failures": {
+    "refused": "das Panel hat abgelehnt",
+    "timeout": "das Panel hat nicht geantwortet",
+    "not_kept": "das Panel behielt den alten Wert",
+    "mask_unreadable": "das Panel war nicht lesbar"
+  },
+  "unsent": "das Gerät hat es nicht angenommen",
+  "toast": "Nicht gespeichert · {pair}, {what}: {reason}."
 }

@@ -1,10 +1,12 @@
-"""The control page (web/control_page.html), bundled by sec_touch's page_bundle.py with two virtual modules built
+"""The control page (web/control_page.html), bundled by sec_touch's page_bundle.py with three virtual modules built
 at every bundle:
 
 - `manifest.mjs`: `MANIFEST`, the entities of each shown pair and of the panel, as the component's to_code reads
   them from the full config.
 - `strings.mjs`: `LANGUAGE` and `STRINGS`, the page's text in the one language the YAML picks, from
   web/strings/<language>.json.
+- `protocol.mjs`: `PROTOCOL`, what the page writes and matches the device's words against, read from HEADER_FILES
+  by sec_touch's header_reader.py; its docstring lists the declaration forms it can read.
 
 Plain standard library, no ESPHome imports, like page_bundle.py.
 """
@@ -19,10 +21,18 @@ STRINGS_DIR = WEB_DIR / "strings"
 SEC_TOUCH_DIR = Path(__file__).parent.parent / "sec_touch"
 MANIFEST_MODULE = "manifest.mjs"
 STRINGS_MODULE = "strings.mjs"
+PROTOCOL_MODULE = "protocol.mjs"
 # The consts the virtual modules export.
 MANIFEST_CONST = "MANIFEST"
 LANGUAGE_CONST = "LANGUAGE"
 STRINGS_CONST = "STRINGS"
+PROTOCOL_CONST = "PROTOCOL"
+HEADER_FILES = [
+    Path(__file__).parent / "control_paths.h",
+    SEC_TOUCH_DIR / "fan_level.h",
+    SEC_TOUCH_DIR / "fan" / "fan_display.h",
+    SEC_TOUCH_DIR / "property_write.h",
+]
 
 
 def _load_sec_touch_module(name: str):
@@ -35,6 +45,7 @@ def _load_sec_touch_module(name: str):
 
 
 _page_bundle = _load_sec_touch_module("page_bundle")
+HeaderReader = _load_sec_touch_module("header_reader").HeaderReader
 
 
 def languages() -> list[str]:
@@ -46,12 +57,35 @@ def language_strings(language: str) -> dict:
     return json.loads((STRINGS_DIR / f"{language}.json").read_text(encoding="utf-8"))
 
 
+def parse_protocol(header_files=HEADER_FILES) -> dict:
+    """The contents of protocol.mjs, read from `header_files`."""
+    header = HeaderReader()
+    for path in header_files:
+        header.read(path)
+    level_names = {level: name for level, name in header.get(header.pair_tables, "LEVEL_NAMES")}
+    first_mode = header.get(header.ints, "BURST_LEVEL")
+    last_mode = header.get(header.ints, "SLEEP_LEVEL")
+    return {
+        "modePath": header.get(header.strings, "CONTROL_MODE_PATH"),
+        "offLevel": header.get(header.ints, "OFF_LEVEL"),
+        "maxNormalLevel": header.get(header.ints, "MAX_NORMAL_LEVEL"),
+        "levelNames": {str(level): name for level, name in level_names.items()},
+        "modes": [name for level, name in sorted(level_names.items()) if first_mode <= level <= last_mode],
+        "normalMode": header.get(header.strings, "NORMAL_PRESET_NAME"),
+        "automaticTimeMode": header.get(header.strings, "AUTOMATIC_TIME_NAME"),
+        "modeTextOff": header.get(header.strings, "MODE_TEXT_OFF"),
+        "modeTextNotConnected": header.get(header.strings, "MODE_TEXT_NOT_CONNECTED"),
+        "failures": header.get(header.string_tables, "WRITE_FAILURE_NAMES"),
+    }
+
+
 def _virtual_modules(manifest: dict, language: str) -> dict:
     return {
         MANIFEST_MODULE: lambda: _page_bundle.json_const_module(**{MANIFEST_CONST: manifest}),
         STRINGS_MODULE: lambda: _page_bundle.json_const_module(
             **{LANGUAGE_CONST: language, STRINGS_CONST: language_strings(language)}
         ),
+        PROTOCOL_MODULE: lambda: _page_bundle.json_const_module(**{PROTOCOL_CONST: parse_protocol()}),
     }
 
 

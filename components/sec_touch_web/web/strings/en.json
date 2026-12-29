@@ -1,4 +1,30 @@
 {
   "title": "Ventilation",
-  "no_pairs": "This configuration has no fan pairs."
+  "no_pairs": "This configuration has no fan pairs.",
+  "not_connected": "Not connected",
+  "waiting": "Waiting for the panel",
+  "off": "Off",
+  "level": "Level",
+  "level_n": "Level {level}",
+  "mode": "Mode",
+  "lower": "Lower",
+  "higher": "Higher",
+  "done": "Done",
+  "hint": "Tap a room for its modes. − and + set a level, which ends a mode.",
+  "modes": {
+    "Normal": "Normal",
+    "Burst": "Burst",
+    "Automatic Humidity": "Humidity",
+    "Automatic CO2": "CO2",
+    "Automatic Time": "Time program",
+    "Sleep": "Sleep"
+  },
+  "failures": {
+    "refused": "the panel refused it",
+    "timeout": "the panel did not answer",
+    "not_kept": "the panel kept the old value",
+    "mask_unreadable": "the panel could not be read"
+  },
+  "unsent": "the device did not take it",
+  "toast": "Not saved · {pair}, {what}: {reason}."
 }

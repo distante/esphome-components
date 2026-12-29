@@ -2,6 +2,8 @@
 
 import json
 from pathlib import Path
+import re
+import shutil
 import sys
 
 import pytest
@@ -11,12 +13,15 @@ sys.path.insert(0, str(REPO / "components" / "sec_touch_web"))
 
 from bundled_page import bundled_const  # noqa: E402
 from control_page import (  # noqa: E402
+    HEADER_FILES,
     LANGUAGE_CONST,
     MANIFEST_CONST,
+    PROTOCOL_CONST,
     STRINGS_CONST,
     bundle_page,
     languages,
     language_strings,
+    parse_protocol,
 )
 
 MANIFEST = {"pairs": [{"fan_number": 1, "name": "Küche", "fan": "fan/Küche"}], "panel": {}}
@@ -32,6 +37,8 @@ def test_every_language_has_the_same_strings() -> None:
 @pytest.mark.parametrize("language", languages())
 def test_only_the_chosen_language_is_bundled(language) -> None:
     page = bundle_page(MANIFEST, language)
+    # The device's own words, such as the mode text Off, are in the protocol in every language.
+    page_without_protocol = re.sub(rf"^const {PROTOCOL_CONST} = .*;$", "", page, flags=re.M)
 
     assert bundled_const(page, LANGUAGE_CONST) == language
     assert bundled_const(page, STRINGS_CONST) == language_strings(language)
@@ -40,8 +47,89 @@ def test_only_the_chosen_language_is_bundled(language) -> None:
             continue
         differing = [v for k, v in language_strings(other).items() if v != language_strings(language)[k]]
         assert differing, f"{other} and {language} have the same strings"
-        assert not any(json.dumps(v, ensure_ascii=False) in page for v in differing)
+        assert not any(json.dumps(v, ensure_ascii=False) in page_without_protocol for v in differing)
 
 
 def test_the_manifest_is_bundled() -> None:
     assert bundled_const(bundle_page(MANIFEST, languages()[0]), MANIFEST_CONST) == MANIFEST
+
+
+# ── protocol.mjs ──
+
+
+@pytest.fixture
+def headers(tmp_path: Path) -> dict:
+    """Copies of the headers the protocol is read from, by file name, for a test to edit."""
+    copies = {}
+    for header in HEADER_FILES:
+        copies[header.name] = Path(shutil.copy(header, tmp_path / header.name))
+    return copies
+
+
+def edit(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    assert old in text, f"fixture edit: {old!r} not in {path.name}"
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def test_the_protocol_holds_what_the_page_writes_and_matches() -> None:
+    protocol = parse_protocol()
+
+    assert protocol["modePath"].startswith("/")
+    assert protocol["offLevel"] < protocol["maxNormalLevel"]
+    assert protocol["levelNames"][str(protocol["offLevel"])]
+    assert protocol["normalMode"] not in protocol["modes"]
+    assert protocol["automaticTimeMode"] in protocol["modes"]
+    assert protocol["modeTextOff"] and protocol["modeTextNotConnected"]
+    assert protocol["failures"]
+
+
+def test_the_protocol_is_read_from_the_headers(headers: dict) -> None:
+    edit(headers["control_paths.h"], '"/sec_touch/mode"', '"/elsewhere"')
+    edit(headers["fan_level.h"], 'SLEEP_NAME = "Sleep"', 'SLEEP_NAME = "Nap"')
+    edit(headers["fan_level.h"], 'NORMAL_PRESET_NAME = "Normal"', 'NORMAL_PRESET_NAME = "Usual"')
+    edit(headers["fan_level.h"], 'AUTOMATIC_TIME_NAME = "Automatic Time"', 'AUTOMATIC_TIME_NAME = "Clock"')
+    edit(headers["fan_level.h"], "MAX_NORMAL_LEVEL = 6;", "MAX_NORMAL_LEVEL = 5;")
+    edit(headers["fan_display.h"], 'MODE_TEXT_OFF = "Off"', 'MODE_TEXT_OFF = "Aus"')
+    edit(headers["fan_display.h"], 'MODE_TEXT_NOT_CONNECTED = "Not Connected"', 'MODE_TEXT_NOT_CONNECTED = "Gone"')
+    edit(headers["property_write.h"], '"not_kept"', '"kept_old"')
+
+    protocol = parse_protocol(headers.values())
+
+    assert protocol["modePath"] == "/elsewhere"
+    assert protocol["modes"][-1] == "Nap"
+    assert protocol["normalMode"] == "Usual"
+    assert protocol["automaticTimeMode"] == "Clock"
+    assert protocol["maxNormalLevel"] == 5
+    assert protocol["modeTextOff"] == "Aus"
+    assert protocol["modeTextNotConnected"] == "Gone"
+    assert "kept_old" in protocol["failures"]
+
+
+def test_the_modes_are_the_special_levels_in_level_order(headers: dict) -> None:
+    edit(headers["fan_level.h"], "AUTOMATIC_HUMIDITY_LEVEL = 8;", "AUTOMATIC_HUMIDITY_LEVEL = 9;")
+    edit(headers["fan_level.h"], "AUTOMATIC_CO2_LEVEL = 9;", "AUTOMATIC_CO2_LEVEL = 8;")
+
+    before = parse_protocol()["modes"]
+
+    assert parse_protocol(headers.values())["modes"] == [before[0], before[2], before[1], *before[3:]]
+
+
+def test_a_header_it_cannot_read_fails_the_page_build(headers: dict) -> None:
+    edit(headers["control_paths.h"], 'CONTROL_MODE_PATH = "/sec_touch/mode"', "CONTROL_MODE_PATH = OTHER")
+
+    with pytest.raises(ValueError, match=re.escape("CONTROL_MODE_PATH")):
+        parse_protocol(headers.values())
+
+
+def test_the_protocol_is_bundled() -> None:
+    assert bundled_const(bundle_page(MANIFEST, languages()[0]), PROTOCOL_CONST) == parse_protocol()
+
+
+@pytest.mark.parametrize("language", languages())
+def test_every_language_names_every_mode_and_failure(language) -> None:
+    protocol = parse_protocol()
+    strings = language_strings(language)
+
+    assert set(strings["modes"]) == {protocol["normalMode"], *protocol["modes"]}
+    assert set(strings["failures"]) == set(protocol["failures"])

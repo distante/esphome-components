@@ -8,14 +8,12 @@
 #include "../sec_touch/http_method.h"
 #include "../sec_touch/protocol_ids.h"
 #include "../sec_touch/uri_query.h"
+#include "control_paths.h"
 
 namespace esphome {
 namespace sec_touch {
 
 enum class ControlRoute : uint8_t { ROUTE_NONE, ROUTE_PAGE, ROUTE_MODE };
-
-constexpr std::string_view CONTROL_PAGE_PATH = "/";
-constexpr std::string_view CONTROL_MODE_PATH = "/sec_touch/mode";
 
 /// Longest `mode` a mode write takes, as sent (percent-encoded): room for every mode select option.
 constexpr size_t MODE_VALUE_CAP = 32;

@@ -7,7 +7,7 @@ from esphome.core import CORE
 
 from esphome.components.sec_touch import CONF_SEC_TOUCH_ID, sec_touch_ns, SECTouchComponent
 
-from .page_bundle import PROPERTY_SLOTS_FILE, SNIFFER_HEADER_DIR, HeaderReader, gzipped_page
+from .sniffer_page import PROPERTY_SLOTS_FILE, SNIFFER_HEADER_DIR, HeaderReader, gzipped_page
 
 DEPENDENCIES = ["sec_touch"]
 

@@ -1,7 +1,7 @@
 #pragma once
 
 // Plain C++, no ESPHome includes: built on the host by tests/cpp/test_scan_goal.
-// ../sec_touch/header_reader.py parses it for page_bundle.py at every build: keep its declarations in the forms that
+// ../sec_touch/header_reader.py parses it for sniffer_page.py at every build: keep its declarations in the forms that
 // file's docstring lists.
 //
 // The sniffer goals' scans (.specs/sniffer.md, "Sniffer goals" and "Active scan"): which IDs a run queries, in what
@@ -14,7 +14,7 @@
 
 #include "../sec_touch/known_property_meaning.h"
 #include "property_slots.h"
-#include "uri_query.h"
+#include "../sec_touch/uri_query.h"
 
 namespace esphome {
 namespace sec_touch {

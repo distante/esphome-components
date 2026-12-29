@@ -15,7 +15,7 @@
 #include "property_slots.h"
 #include "property_store.h"
 #include "scan_goal.h"
-#include "uri_query.h"
+#include "../sec_touch/uri_query.h"
 #include "write_probe.h"
 
 namespace esphome {

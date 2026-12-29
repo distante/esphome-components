@@ -15,7 +15,7 @@
 #include "../sec_touch/known_property_meaning.h"
 #include "../sec_touch/scan_outcome.h"
 #include "property_slots.h"
-#include "uri_query.h"
+#include "../sec_touch/uri_query.h"
 
 namespace esphome {
 namespace sec_touch {

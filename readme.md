@@ -38,7 +38,7 @@ pip install -r requirements_test.txt
 | Config validation (`esphome config` + pytest; codegen checks with `esphome compile --only-generate`) | `pytest tests/config` | `tests/config/{valid,invalid}/*.yaml`, `tests/config/test_*.py` |
 | Config compile (`esphome compile` + pytest, opt-in) | `pytest tests/config --compile -m compile` | `tests/config/valid/*.yaml` |
 | Page JS (`node --test`, Node 22, no dependencies) | `npm test` | `components/<component>/web/*.test.mjs` |
-| Build scripts (pytest; the sniffer page bundle and its catalogue) | `pytest tests/python` | `tests/python/test_*.py` |
+| Build scripts (pytest; the page bundler and the sniffer catalogue) | `pytest tests/python` | `tests/python/test_*.py` |
 | HA cards (the cards of `home_assistant.md` in the real card bundles, headless Chromium, Home Assistant's Jinja) | `tests/ha_cards/setup.sh` once, then `node tests/ha_cards/run.mjs` | `tests/ha_cards/rows.mjs` |
 
 The HA cards layer keeps its own Node packages, Chromium, Python 3.13 venv (for `homeassistant`) and card bundles in gitignored folders under `tests/ha_cards/`; `setup.sh` fetches them and checks each card bundle against its pinned sha256 in `cards.json`. Without `python3.13` on the `PATH` it uses `uv`. Set `HA_CARDS_DOC` to run the tests on another copy of `components/sec_touch/home_assistant.md`.
@@ -56,7 +56,7 @@ The compile layer also fails on any compiler warning from `components/`. Each ru
 The sniffer page (`components/sec_touch_sniffer/web/`) can be previewed without flashing. Bundle it into one file the way the build does, serve it locally, and point it at a device with `?device=`:
 
 ```sh
-python -c "import sys; sys.path.insert(0, 'components/sec_touch_sniffer'); from page_bundle import bundle_page; open('sniffer.html', 'w').write(bundle_page())"
+python -c "import sys; sys.path.insert(0, 'components/sec_touch_sniffer'); from sniffer_page import bundle_page; open('sniffer.html', 'w').write(bundle_page())"
 python -m http.server 8000   # then open http://localhost:8000/sniffer.html?device=http://<device-ip>
 ```
 

@@ -1,5 +1,5 @@
 /**
- * Test fixture only, never imported by the page: a small catalogue in the shape catalogue.mjs has (page_bundle.py),
+ * Test fixture only, never imported by the page: a small catalogue in the shape catalogue.mjs has (sniffer_page.py),
  * with made-up IDs so the `node --test` suites don't lean on the real ones.
  */
 

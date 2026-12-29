@@ -133,7 +133,7 @@ Decided in [Where does the known-property catalogue live, and how does the page 
 - **Matching.** Levels and labels match the trimmed raw value read as a whole decimal integer. Property 48 matches the raw string `0A00`/`0800`, not a number. Date and clock always match and show the trimmed value.
 - **Unexpected value.** A known property whose value matches no entry shows as `unexpected value x` (`x` the trimmed raw value). That also covers corrupted values. Beyond the tables, there are two decode rules, both for time programs: the enabled mask and `HH:MM:SS` times ([Time programs](time-programs.md#known-property-catalogue)).
 - **Device:** the sniffer uses the known-ID list to pick what a scan queries.
-- **Page:** `page_bundle.py` parses both headers at every build and generates a **virtual** module, `catalogue.mjs`, with the IDs and meanings. The resolver serves that name from memory instead of `web/`; no file is written. Only `sniffer_page.html` imports it. Tested modules (export, check cards, discover filtering) take the catalogue as an argument, so their `node --test` suites pass a fixture. A Python test covers the header parse.
+- **Page:** `sniffer_page.py` parses both headers at every build and generates a **virtual** module, `catalogue.mjs`, with the IDs and meanings. The resolver serves that name from memory instead of `web/`; no file is written. Only `sniffer_page.html` imports it. Tested modules (export, check cards, discover filtering) take the catalogue as an argument, so their `node --test` suites pass a fixture. A Python test covers the header parse.
 
 ---
 
@@ -367,7 +367,7 @@ Decided in [What is the contract between the device and the page?](https://githu
 
 | Endpoint | Does |
 |---|---|
-| `GET /sniffer` | the page, gzipped, served from flash (no RAM copy). Every build bundles `web/` and the virtual catalogue module into one HTML file (`page_bundle.py`), gzips it and emits it as an `extern const uint8_t[]`, as `web_server` ships `js_include`. |
+| `GET /sniffer` | the page, gzipped, served from flash (no RAM copy). Every build bundles `web/` and the virtual catalogue module into one HTML file (`sniffer_page.py`, on sec_touch's `page_bundle.py`), gzips it and emits it as an `extern const uint8_t[]`, as `web_server` ships `js_include`. |
 | `GET /sniffer/data?since=S` | JSON, see below |
 | `POST /sniffer/scan/start?goal=G&from=F&to=T` or `?goal=discover&ids=L` | start a scan; empty body; 200 with the `scan` object, 400, or 409 when busy |
 | `POST /sniffer/scan/stop` | stop the scan, either goal; empty body; 200 with the `scan` object |

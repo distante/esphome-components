@@ -1,6 +1,6 @@
 #pragma once
 
-// Plain C++, no ESPHome includes: built on the host by tests/cpp/test_sniffer_data and tests/cpp/test_scan_goal.
+// Plain C++, no ESPHome includes, so host tests build it.
 //
 // Reads a request URI's query string in place, without the server's heap-allocated parameters
 // (.specs/sniffer.md, "Concurrency and RAM").

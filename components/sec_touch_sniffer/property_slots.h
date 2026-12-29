@@ -1,7 +1,7 @@
 #pragma once
 
 // Plain C++, no ESPHome includes: shared by the property store and the history pool.
-// ../sec_touch/header_reader.py parses it for page_bundle.py at every build: keep its declarations in the forms that
+// ../sec_touch/header_reader.py parses it for sniffer_page.py at every build: keep its declarations in the forms that
 // file's docstring lists.
 
 #include <cstddef>

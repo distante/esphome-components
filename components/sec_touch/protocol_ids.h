@@ -3,7 +3,7 @@
 // Plain C++, no ESPHome includes: the command and property ids of the SEC-Touch protocol and the label and summer
 // ventilation meaning tables, shared by _definitions.h, the host-built tests in tests/cpp and the sniffer page. The
 // level and preset names live in fan_level.h, beside the level constants they are keyed by.
-// header_reader.py parses this header at every build (for __init__.py and ../sec_touch_sniffer/page_bundle.py): keep
+// header_reader.py parses this header at every build (for __init__.py and ../sec_touch_sniffer/sniffer_page.py): keep
 // its declarations in the forms that file's docstring lists.
 
 #include <array>

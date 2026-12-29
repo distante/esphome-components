@@ -26,7 +26,7 @@ All 66 IDs (101–166) become known properties in one change. From then on they 
 
 - A `static_assert` checks the stride of 11 between pairs. The arrays are the IDs' one source ([Reuse existing definitions](../.claude/skills/coding-standards/SKILL.md#reuse-existing-definitions)): no `101 + 11·(n−1)` anywhere.
 - `GLOBAL_SETTING_IDS` stays `{48, 1, 2}`. `is_known_property()`, `max_known_property_id()` and the page's `knownIds()` add the three arrays.
-- `page_bundle.py` parses them with its existing forms; it needs no new form.
+- `sniffer_page.py` parses them with its existing forms; it needs no new form.
 - The `time_programs` codegen passes only the pair number (1–6) and switch-time numbers (1–5); C++ looks the IDs up.
 
 **Meaning** (in `known_property_meaning.h` and `known_meaning.mjs`, once each, like the existing rules). This table is the only definition of each field's valid values:

@@ -171,7 +171,7 @@ Done when each grown set has its grep, and each listing comment is reported with
 
 Enforces [Tests](../coding-standards/SKILL.md#tests): every change lands with tests, and a new case is a change on every path its siblings take.
 
-1. For each case the diff adds to an existing rule (a drop reason, a check that earns a retry, a task end), grep `tests/` for the tests of the cases already there and list the edge cases they pin.
+1. For each case the diff adds to an existing rule (a drop reason, a check that earns a retry, a task end), grep `tests/` for the tests of the cases already there and list the edge cases they pin, assertion by assertion: a new test with a sibling's name can still skip one of its assertions. Example: #184's fan SET-timeout test checked the event but not the read-back GET that `AnUnansweredSetIsATimeout` pins.
 2. For each edge case a sibling pins and the new case has no test for, report it. Example: `DATA_STX_LOST` joined the CRC-mismatch drop, but had no test for a late reply after a scan-mode drop, which `MalformedReplyAfterScanStoppedIsNotRetried` pins for CRC.
 
 Done when each new case lists its siblings' edge-case tests, and each one missing for the new case is reported with the sibling test it mirrors.
@@ -226,7 +226,7 @@ Done when each stated number has its recount, each key its schema line and each 
 Enforces the "Facts match their source" bullet of [Docs and PR text](../coding-standards/SKILL.md#docs-and-pr-text) for the specs in `.specs/`: the code is the source of what a spec's criteria and rules state.
 
 1. For each behaviour the diff changes or adds in a component that a spec in `.specs/` describes, read that spec's acceptance criteria and rules, untouched sections included, and check that each still holds. Example: the sniffer's packed raw values could leave a value unstored, while AC 1 still said "every data message is recorded" and AC 6 said every change enters the history.
-2. Check that each new behaviour (a config key, a flag, a page mark, a log) has a criterion.
+2. Check that each new behaviour (a config key, a flag, a page mark, a log) has a criterion. A new config error counts too: it needs its own row in the spec's configuration table, so the criterion covering "a config the table calls an error" covers its invalid fixture. Example: #184 made `write_failed` under `time_programs:` an error, and the table had no row for it.
 
 Done when each changed behaviour lists the criteria it touches, and each criterion that no longer holds, or new behaviour without one, is reported with its `file:line`.
 

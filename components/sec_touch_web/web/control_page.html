@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
-  The control page. The build bundles it with control_page.py (which inlines any ./*.mjs module the page imports,
-  and builds manifest.mjs and strings.mjs) and gzips it into flash; the device serves it at GET /.
+  The control page. At build time sec_touch's page_bundle.py inlines every ./*.mjs module the page imports, with
+  manifest.mjs and strings.mjs supplied by control_page.py, and gzips it into flash; the device serves it at GET /.
 -->
 <html>
   <head>

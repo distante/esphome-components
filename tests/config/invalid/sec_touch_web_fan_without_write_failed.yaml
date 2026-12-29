@@ -1,4 +1,4 @@
-# expect-error: sec_touch_web shows every sec_touch fan that isn't internal and reports its failed writes: add `write_failed:` to the fan with fan_number 2
+# expect-error: sec_touch_web shows every sec_touch fan web_server serves and reports its failed writes: add `write_failed:` to the fan with fan_number 2
 
 # Pair 1's fan has the event, pair 2's has none.
 

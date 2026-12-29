@@ -1,9 +1,7 @@
 """sec_touch/page_bundle.py: a page and the ES modules it imports, inlined into one gzipped HTML file."""
 
 import gzip
-import json
 from pathlib import Path
-import re
 import sys
 
 import pytest
@@ -11,6 +9,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "components" / "sec_touch"))
 
+from bundled_page import bundled_const  # noqa: E402
 from page_bundle import bundle_page, gzipped_page, json_const_module  # noqa: E402
 
 PAGE = "page.html"
@@ -122,4 +121,4 @@ def test_a_json_const_cannot_close_the_module_script(tmp_path: Path) -> None:
 
     assert page.count("</script") == 1
     assert "<!--" not in page
-    assert json.loads(re.search(r"^const A = (.*);$", page, re.M).group(1)) == "</script><!--"
+    assert bundled_const(page, "A") == "</script><!--"

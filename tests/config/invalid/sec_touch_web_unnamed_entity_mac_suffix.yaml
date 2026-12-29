@@ -1,4 +1,4 @@
-# expect-error: sec_touch_web can't name a sec_touch switch without `name:` when `name_add_mac_suffix` is on: give it a name
+# expect-error: sec_touch_web can't name the sec_touch switch `summer_ventilation` without `name:` when `name_add_mac_suffix` is on: give it a name
 
 # The summer ventilation switch has no name and no device, so it takes the friendly name, which gets the MAC suffix
 # only at runtime.

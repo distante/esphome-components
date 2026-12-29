@@ -2,19 +2,51 @@
 flash, and the control page carries the manifest and strings of its YAML."""
 
 import gzip
-import json
 import re
 
 import pytest
 
 from esphome.components import sec_touch_sniffer, sec_touch_web
-from esphome.components.sec_touch_web import control_page
+from esphome.components.sec_touch import (
+    CONF_ENABLED,
+    CONF_FAN_NUMBER,
+    CONF_LINK_PROBLEM,
+    CONF_NEXT_CHANGE,
+    CONF_NEXT_LEVEL,
+    CONF_RUNNING_LEVEL,
+    CONF_SWITCH_TIME,
+    CONF_SWITCH_TIME_IN_EFFECT,
+    CONF_WRITE_FAILED,
+)
+from esphome.components.sec_touch.button import CONF_PROGRAM_TEXT_UPDATE, CONF_SYNC_CLOCK
+from esphome.components.sec_touch.select import CONF_MODE_SELECT
+from esphome.components.sec_touch.sensor import CONF_CLOCK_DRIFT
+from esphome.components.sec_touch.text_sensor import CONF_LABEL_TEXT, CONF_MODE_TEXT
+from esphome.components.sec_touch_web import (
+    BINARY_SENSOR,
+    BUTTON,
+    EVENT,
+    FAN,
+    PAIRS,
+    PANEL,
+    SELECT,
+    SENSOR,
+    SUMMER_VENTILATION,
+    SWITCH,
+    SWITCH_TIMES,
+    TEXT_SENSOR,
+    TIME,
+    control_page,
+)
+from esphome.const import CONF_LEVEL, CONF_NAME, CONF_REFRESH, CONF_TIME
 
+from bundled_page import bundled_const
 from esphome_run import FIXTURES_DIR, build_dir, run_esphome
 
 DEFAULTS = FIXTURES_DIR / "valid" / "sec_touch_web_defaults.yaml"
 OPTIONS = FIXTURES_DIR / "valid" / "sec_touch_web_options_captive_portal_sniffer.yaml"
 MANIFEST = FIXTURES_DIR / "valid" / "sec_touch_web_manifest.yaml"
+INCLUDE_INTERNAL = FIXTURES_DIR / "valid" / "sec_touch_web_manifest_include_internal.yaml"
 # The query OPTIONS sets.
 OPTIONS_STOCK_UI_QUERY = "stock-ui=1"
 
@@ -50,12 +82,6 @@ def bundled_control_page(fixture) -> str:
     return gzip.decompress(bytes(int(b) for b in array.group(1).split(","))).decode("utf-8")
 
 
-def bundled_const(page: str, name: str):
-    found = re.findall(rf"^const {name} = (.*);$", page, re.M)
-    assert len(found) == 1, f"one const {name} expected, found {len(found)}"
-    return json.loads(found[0])
-
-
 PAIR_1_DEVICE = "Kellerraum Zeitprogramm"
 
 
@@ -63,44 +89,62 @@ def test_the_manifest_lists_each_shown_pair_and_the_panel() -> None:
     page = bundled_control_page(MANIFEST)
 
     assert bundled_const(page, "MANIFEST") == {
-        "pairs": [
+        PAIRS: [
             {
-                "fan_number": 1,
-                "name": "Kellerraum",
-                "fan": "fan/Kellerraum",
-                "write_failed": "event/Kellerraum write failed",
-                "mode_select": "select/Kellerraum Mode Select",
-                "mode_text": "text_sensor/Kellerraum Mode",
-                "label_text": "text_sensor/Kellerraum Label",
-                "refresh": f"button/{PAIR_1_DEVICE}/Refresh",
-                "switch_time_in_effect": f"text_sensor/{PAIR_1_DEVICE}/Switch time in effect",
-                "running_level": f"text_sensor/{PAIR_1_DEVICE}/Running level",
-                "next_level": f"text_sensor/{PAIR_1_DEVICE}/Next level",
-                "next_change": f"text_sensor/{PAIR_1_DEVICE}/Next change",
-                "switch_times": [
+                CONF_FAN_NUMBER: 1,
+                CONF_NAME: "Kellerraum",
+                FAN: f"{FAN}/Kellerraum",
+                CONF_WRITE_FAILED: f"{EVENT}/Kellerraum write failed",
+                CONF_MODE_SELECT: f"{SELECT}/Kellerraum Mode Select",
+                CONF_MODE_TEXT: f"{TEXT_SENSOR}/Kellerraum Mode",
+                CONF_LABEL_TEXT: f"{TEXT_SENSOR}/Kellerraum Label",
+                CONF_REFRESH: f"{BUTTON}/{PAIR_1_DEVICE}/Refresh",
+                CONF_SWITCH_TIME_IN_EFFECT: f"{TEXT_SENSOR}/{PAIR_1_DEVICE}/Switch time in effect",
+                CONF_RUNNING_LEVEL: f"{TEXT_SENSOR}/{PAIR_1_DEVICE}/Running level",
+                CONF_NEXT_LEVEL: f"{TEXT_SENSOR}/{PAIR_1_DEVICE}/Next level",
+                CONF_NEXT_CHANGE: f"{TEXT_SENSOR}/{PAIR_1_DEVICE}/Next change",
+                SWITCH_TIMES: [
                     {
-                        "switch_time": n,
-                        "time": f"time/{PAIR_1_DEVICE}/Switch time {n} time",
-                        "level": f"select/{PAIR_1_DEVICE}/Switch time {n} level",
-                        "enabled": f"switch/{PAIR_1_DEVICE}/Switch time {n} enabled",
+                        CONF_SWITCH_TIME: n,
+                        CONF_TIME: f"{TIME}/{PAIR_1_DEVICE}/Switch time {n} time",
+                        CONF_LEVEL: f"{SELECT}/{PAIR_1_DEVICE}/Switch time {n} level",
+                        CONF_ENABLED: f"{SWITCH}/{PAIR_1_DEVICE}/Switch time {n} enabled",
                     }
                     for n in (2, 4)
                 ],
             },
             {
-                "fan_number": 2,
-                "name": "Küche",
-                "fan": "fan/Küche",
-                "write_failed": "event/Küche write failed",
+                CONF_FAN_NUMBER: 2,
+                CONF_NAME: "Küche",
+                FAN: f"{FAN}/Küche",
+                CONF_WRITE_FAILED: f"{EVENT}/Küche write failed",
             },
         ],
-        "panel": {
-            "link_problem": "binary_sensor/Link Problem",
-            "summer_ventilation": "switch/Lüftung",
-            "program_text_update": "button/Program Labels Update",
-            "sync_clock": "button/Sync Panel Clock",
-            "clock_drift": "sensor/Panel Clock Drift",
+        PANEL: {
+            CONF_LINK_PROBLEM: f"{BINARY_SENSOR}/Link Problem",
+            SUMMER_VENTILATION: f"{SWITCH}/Lüftung",
+            CONF_PROGRAM_TEXT_UPDATE: f"{BUTTON}/Program Labels Update",
+            CONF_SYNC_CLOCK: f"{BUTTON}/Sync Panel Clock",
+            CONF_CLOCK_DRIFT: f"{SENSOR}/Panel Clock Drift",
         },
+    }
+
+
+def test_with_include_internal_the_manifest_lists_internal_entities() -> None:
+    page = bundled_control_page(INCLUDE_INTERNAL)
+
+    assert bundled_const(page, "MANIFEST") == {
+        PAIRS: [
+            {
+                CONF_FAN_NUMBER: 1,
+                CONF_NAME: "Bad",
+                FAN: f"{FAN}/Bad",
+                CONF_WRITE_FAILED: f"{EVENT}/Bad write failed",
+                CONF_MODE_SELECT: f"{SELECT}/Bad Mode Select",
+                CONF_MODE_TEXT: f"{TEXT_SENSOR}/Bad Anzeige/Bad Anzeige",
+            },
+        ],
+        PANEL: {},
     }
 
 
@@ -110,3 +154,7 @@ def test_the_page_carries_the_chosen_language(fixture, language) -> None:
 
     assert bundled_const(page, "LANGUAGE") == language
     assert bundled_const(page, "STRINGS") == control_page.language_strings(language)
+
+
+def test_the_default_language_has_strings() -> None:
+    assert sec_touch_web.DEFAULT_LANGUAGE in sec_touch_web.LANGUAGES

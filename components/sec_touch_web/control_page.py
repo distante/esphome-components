@@ -16,20 +16,21 @@ from pathlib import Path
 WEB_DIR = Path(__file__).parent / "web"
 PAGE_FILE = "control_page.html"
 STRINGS_DIR = WEB_DIR / "strings"
+SEC_TOUCH_DIR = Path(__file__).parent.parent / "sec_touch"
 MANIFEST_MODULE = "manifest.mjs"
 STRINGS_MODULE = "strings.mjs"
 
 
-def _load_page_bundle():
-    """sec_touch's page_bundle.py, loaded by path so this module runs without ESPHome."""
-    path = Path(__file__).parent.parent / "sec_touch" / "page_bundle.py"
-    spec = importlib.util.spec_from_file_location("sec_touch_page_bundle", path)
+def _load_sec_touch_module(name: str):
+    """A module of sec_touch's, loaded by path: this file runs both as part of the ESPHome component and on its own
+    (tests/python), where `esphome.components.sec_touch` doesn't resolve."""
+    spec = importlib.util.spec_from_file_location(f"sec_touch_{name}", SEC_TOUCH_DIR / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-_page_bundle = _load_page_bundle()
+_page_bundle = _load_sec_touch_module("page_bundle")
 
 
 def languages() -> list[str]:
@@ -38,12 +39,10 @@ def languages() -> list[str]:
 
 
 def language_strings(language: str) -> dict:
-    """The page's strings in `language`."""
     return json.loads((STRINGS_DIR / f"{language}.json").read_text(encoding="utf-8"))
 
 
 def _virtual_modules(manifest: dict, language: str) -> dict:
-    """The page's virtual modules, for page_bundle."""
     return {
         MANIFEST_MODULE: lambda: _page_bundle.json_const_module(MANIFEST=manifest),
         STRINGS_MODULE: lambda: _page_bundle.json_const_module(LANGUAGE=language, STRINGS=language_strings(language)),
@@ -56,5 +55,4 @@ def bundle_page(manifest: dict, language: str) -> str:
 
 
 def gzipped_page(manifest: dict, language: str) -> bytes:
-    """The bundled control page, gzipped."""
     return _page_bundle.gzipped_page(WEB_DIR, PAGE_FILE, _virtual_modules(manifest, language))

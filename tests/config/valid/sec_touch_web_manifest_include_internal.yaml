@@ -1,0 +1,67 @@
+# The control page's manifest when web_server serves internal entities: pair 1's fan and mode select are internal,
+# and the page lists both. Its mode text has no name of its own and sits on a sub-device, so it takes the device's
+# name rather than the friendly name.
+# The wifi credentials are placeholders: the build never connects.
+
+esphome:
+  name: sec-touch-web-internal
+  friendly_name: "Lüftung"
+  devices:
+    - id: pair_1_panel
+      name: "Bad Anzeige"
+      relation: child
+
+esp32:
+  board: esp32dev
+
+logger:
+  # Compiles every ESP_LOG* call, so the compile test sees -Wformat warnings.
+  level: VERY_VERBOSE
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+  include_internal: true
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Bad"
+    internal: true
+    write_failed:
+      name: "Bad write failed"
+
+select:
+  - platform: sec_touch
+    fan_number: 1
+    mode_select:
+      name: "Bad Mode Select"
+      internal: true
+
+text_sensor:
+  - platform: sec_touch
+    fan_number: 1
+    mode_text:
+      name: None
+      device_id: pair_1_panel
+
+sec_touch_web:
+  id: control_page

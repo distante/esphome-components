@@ -125,7 +125,7 @@ The sec_touch_web page at `/` from which a household user runs the ventilation o
 _Avoid_: Dashboard, web UI (when the stock UI could be meant)
 
 **Page manifest**:
-What the build bakes into the control page from the YAML: each shown pair with the web_server id of every entity it declares, and the panel's entities. A pair is shown when its sec_touch fan isn't internal.
+What the build bakes into the control page from the YAML: each shown pair with the web_server id of every entity it declares, and the panel's entities. A pair is shown when web_server serves its sec_touch fan: the fan isn't internal, or `web_server: include_internal: true` is set. Any other entity web_server doesn't serve is left out.
 _Avoid_: Entity list, config endpoint
 
 **Stock UI**:

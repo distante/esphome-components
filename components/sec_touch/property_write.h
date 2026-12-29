@@ -6,7 +6,6 @@
 #include <array>
 #include <cstdint>
 #include <optional>
-#include <utility>
 
 #include "scan_outcome.h"
 
@@ -86,10 +85,11 @@ class PropertyWrite {
     }
     return std::nullopt;
   }
-  /// The SET with `ticket` ended with `end`; `dropped` when it left the queue unsent (BaseTask::dropped).
+  /// The SET with `ticket` ended with `end`; `dropped` when it left the queue unsent (BaseTask::dropped). A SET without
+  /// a ticket was queued outside this write: never its latest.
   SetEnd set_ended(uint32_t ticket, TaskEnd end, bool dropped) {
     const std::optional<WriteFailure> failure = set_write_failure(end);
-    if (ticket != this->set_ticket_) {
+    if (ticket == NO_TICKET || ticket != this->set_ticket_) {
       return {failure, false, false};
     }
     this->reported_ = failure.has_value();
@@ -97,9 +97,11 @@ class PropertyWrite {
     this->armed_ = !dropped;
     return {failure, true, !dropped};
   }
-  /// Whether the read-back GET set_ended() asked for could be queued. Returns the failure to report.
-  std::optional<WriteFailure> read_back_queued(bool queued) {
-    if (queued) {
+  /// The read-back GET set_ended() asked for was queued with `ticket`, NO_TICKET when none could be queued. Returns the
+  /// failure to report.
+  std::optional<WriteFailure> read_back_queued(uint32_t ticket) {
+    if (ticket != NO_TICKET) {
+      this->read_back_ticket_ = ticket;
       return std::nullopt;
     }
     // No read-back, nothing to compare: a timeout, unless the SET already reported.
@@ -109,9 +111,10 @@ class PropertyWrite {
     }
     return WriteFailure::TIMEOUT;
   }
-  /// The ID answered `actual`, or UNEXPECTED_ANSWER.
+  /// The ID answered `actual`, or UNEXPECTED_ANSWER. While the read-back waits, any answer of the ID is the read-back:
+  /// it is a read after the SET ended.
   Answer answered(int actual) {
-    const bool matched = actual == this->expected_;
+    const bool matched = this->expected_.has_value() && actual == *this->expected_;
     if (!this->armed_) {
       return {matched, std::nullopt};
     }
@@ -121,24 +124,30 @@ class PropertyWrite {
     }
     return {matched, WriteFailure::NOT_KEPT};
   }
-  /// A GET of the ID ended: a delivered answer already took the read-back, a failed one leaves nothing to compare.
-  /// A GET of the ID ended. A read-back still waiting then got no compared answer (unanswered, refused, malformed after
-  /// its retry, or a scan took it): a timeout, unless the SET already reported. Returns the failure to report.
-  std::optional<WriteFailure> get_ended() {
-    const bool waiting = std::exchange(this->armed_, false);
-    if (!waiting || this->reported_) {
+  /// A GET of the ID with `ticket` ended. When it is the read-back GET and the read-back still waits, it got no
+  /// compared answer (unanswered, refused, malformed, or a scan took it; only after a garbled reply does the hub send
+  /// the GET once more first, get_retry.h): a timeout, unless the SET already reported. Another GET of the ID changes
+  /// nothing. Returns the failure to report.
+  std::optional<WriteFailure> get_ended(uint32_t ticket) {
+    if (!this->armed_ || ticket == NO_TICKET || ticket != this->read_back_ticket_) {
+      return std::nullopt;
+    }
+    this->armed_ = false;
+    if (this->reported_) {
       return std::nullopt;
     }
     return WriteFailure::TIMEOUT;
   }
 
  protected:
-  int expected_{-1};
-  /// From the latest SET's end until the next GET of the ID ends or a newer SET is queued.
+  /// What the latest SET sent; nullopt before the first, so no answer matches.
+  std::optional<int> expected_{};
+  /// From the latest SET's end until the read-back is compared, its GET ends, or a newer SET is queued.
   bool armed_{false};
   /// The latest SET itself failed: its read-back is then no second report.
   bool reported_{false};
   uint32_t set_ticket_{NO_TICKET};
+  uint32_t read_back_ticket_{NO_TICKET};
 };
 
 }  // namespace sec_touch

@@ -5,15 +5,13 @@
 #include "esphome/core/component.h"
 #include "esphome/components/fan/fan.h"
 #include "esphome/components/text_sensor/text_sensor.h"
-#ifdef USE_EVENT
-#include "esphome/components/event/event.h"
-#endif
 #include "../sec_touch.h"
 #include "_fan_mode.h"
 #include "fan_control.h"
 #include "fan_display.h"
 #include "../fan_level.h"
 #include "../property_write.h"
+#include "../write_failed_event.h"
 #include "../time_program_live_state.h"
 
 namespace esphome {

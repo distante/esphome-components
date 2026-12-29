@@ -86,12 +86,6 @@ class LiveStateInputsTest : public HubOnFakeBusTest {
     this->hub_.last_global_settings_update_ms_ = millis();
   }
 
-  void panel_answers_get(int property_id, const std::string &value) {
-    this->uart_.push_rx(ack_frame());
-    this->uart_.push_rx(data_frame(property_id, value));
-    this->hub_.loop_times(3);
-  }
-
   /// Queues every input once, as the boot poll does, and the panel answers each with `panel_value`.
   void panel_answers_every_input(int pair_level = AUTOMATIC_TIME_LEVEL, int first = FIRST_LEVEL,
                                  int second = SECOND_LEVEL) {

@@ -84,11 +84,10 @@ Request parse_request(const std::vector<uint8_t> &bytes) {
   return Request{is_get, std::stoi(fields[1]), is_get ? "" : fields[2]};
 }
 
-class SetTimeProgramTest : public ::testing::Test {
+class SetTimeProgramTest : public HubOnFakeBusTest {
  protected:
   void SetUp() override {
-    this->hub_.set_uart_parent(&this->uart_);
-    this->hub_.set_inter_task_delay(0);
+    HubOnFakeBusTest::SetUp();
     this->hub_.last_time_programs_update_ms_ = millis();
     this->hub_.last_global_settings_update_ms_ = millis();
     this->action_.set_parent(&this->hub_);
@@ -109,18 +108,14 @@ class SetTimeProgramTest : public ::testing::Test {
   std::vector<Request> run_panel(const std::set<int> &refuse = {}, const std::set<int> &ignore_first_get = {}) {
     std::vector<Request> sent;
     std::set<int> ignored;
-    this->uart_.tx.clear();
-    this->hub_.loop();
-    std::vector<uint8_t> out = this->uart_.tx;
+    std::vector<uint8_t> out = this->send_next_task();
     while (true) {
       const std::vector<uint8_t> ack = ack_frame();
       if (out.size() >= ack.size() && std::equal(ack.begin(), ack.end(), out.begin())) {
         out.erase(out.begin(), out.begin() + ack.size());
       }
       if (out.empty()) {
-        this->uart_.tx.clear();
-        this->hub_.loop();
-        out = this->uart_.tx;
+        out = this->send_next_task();
         if (out.empty()) {
           return sent;
         }
@@ -128,23 +123,16 @@ class SetTimeProgramTest : public ::testing::Test {
       }
       const Request request = parse_request(out);
       sent.push_back(request);
-      this->uart_.tx.clear();
       if (request.is_get && ignore_first_get.count(request.id) > 0 && ignored.insert(request.id).second) {
-        this->hub_.age_task_past_watchdog();
-        this->hub_.loop();
-        this->hub_.loop();
+        out = this->panel_stays_silent();
       } else if (request.is_get) {
-        this->uart_.push_rx(concat(ack_frame(), data_frame(request.id, this->panel_[request.id])));
-        this->hub_.loop_times(3);
+        out = this->panel_answers_get(request.id, this->panel_[request.id]);
       } else if (refuse.count(request.id) > 0) {
-        this->uart_.push_rx(nak_frame());
-        this->hub_.loop_times(3);
+        out = this->panel_replies(nak_frame());
       } else {
         this->panel_[request.id] = request.value;
-        this->uart_.push_rx(ack_frame());
-        this->hub_.loop_times(3);
+        out = this->panel_replies(ack_frame());
       }
-      out = this->uart_.tx;
     }
   }
 
@@ -171,8 +159,6 @@ class SetTimeProgramTest : public ::testing::Test {
     return out;
   }
 
-  FakeUART uart_;
-  TestableSECTouch hub_;
   TimeProgram program_{&this->hub_, PAIR};
   TimeProgramTime time_{&this->program_, SWITCH_TIME};
   TimeProgramLevelSelect level_{&this->program_, SWITCH_TIME};
@@ -305,11 +291,9 @@ TEST_F(SetTimeProgramTest, AnEntityWriteThatReplacesABulkValueIsNotKept) {
 // own and confirms it.
 TEST_F(SetTimeProgramTest, AnEntityMaskSetInFlightIsNotTheCallsMaskSet) {
   this->enabled_.turn_on();
-  this->hub_.loop();  // the fresh mask GET goes out
-  this->uart_.tx.clear();
-  this->uart_.push_rx(concat(ack_frame(), data_frame(MASK_ID, this->panel_[MASK_ID])));
-  this->hub_.loop_times(3);  // its answer queues the entity's mask SET, which goes out
-  std::vector<uint8_t> out = this->uart_.tx;
+  this->send_next_task();  // the fresh mask GET goes out
+  // Its answer queues the entity's mask SET, which goes out.
+  std::vector<uint8_t> out = this->panel_answers_get(MASK_ID, this->panel_[MASK_ID]);
   const std::vector<uint8_t> ack = ack_frame();
   ASSERT_TRUE(out.size() > ack.size() && std::equal(ack.begin(), ack.end(), out.begin()));
   out.erase(out.begin(), out.begin() + ack.size());
@@ -380,6 +364,9 @@ TEST_F(SetTimeProgramTest, ACallDuringAScanIsNotConfirmed) {
   expected += failed_mask_write(WriteFailure::MASK_UNREADABLE);
   EXPECT_EQ(this->errors_, std::vector<std::string>{expected});
   EXPECT_EQ(this->successes_, 0);
+  std::vector<std::string> expected_events(2 * SWITCH_TIME_COUNT, write_failure_name(WriteFailure::TIMEOUT));
+  expected_events.emplace_back(write_failure_name(WriteFailure::MASK_UNREADABLE));
+  EXPECT_EQ(this->events_, expected_events);
 }
 
 // Only the call's own SET of a field counts for it: an entity SET of that field still in flight when the call starts

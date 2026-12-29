@@ -326,7 +326,7 @@ void TimeProgram::on_task_end_(const BaseTask &task, TaskEnd end) {
     }
     // A SET that ends during a scan gets its read-back: writes stay allowed then, so its GET does too.
     const uint32_t read_back_ticket = this->hub_->add_priority_get_task(TaskTargetType::TIME_PROGRAM, task.property_id);
-    const std::optional<WriteFailure> unread = write->read_back_queued(read_back_ticket != NO_TICKET);
+    const std::optional<WriteFailure> unread = write->read_back_queued(read_back_ticket);
     if (read_back_ticket == NO_TICKET) {
       this->bulk_.fail(*slot, WriteFailure::TIMEOUT);
     }
@@ -337,7 +337,7 @@ void TimeProgram::on_task_end_(const BaseTask &task, TaskEnd end) {
     return;
   }
 
-  const std::optional<WriteFailure> uncompared = write->get_ended();
+  const std::optional<WriteFailure> uncompared = write->get_ended(task.ticket);
   if (uncompared.has_value()) {
     this->report_(task.property_id, *uncompared);
   }
@@ -418,9 +418,7 @@ void TimeProgram::report_(int id, WriteFailure failure) {
              time_program_field_name(slot->field), write_failure_name(failure));
   }
 #ifdef USE_EVENT
-  if (this->write_failed_ != nullptr) {
-    this->write_failed_->trigger(write_failure_name(failure));
-  }
+  fire_write_failed(this->write_failed_, failure);
 #endif
 }
 

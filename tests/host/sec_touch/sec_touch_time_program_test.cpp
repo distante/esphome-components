@@ -46,10 +46,6 @@ class TimeProgramTest : public HubOnFakeBusTest {
         [this](StringRef type) { this->events_.push_back(std::string(type.c_str())); });
   }
 
-  std::vector<uint8_t> panel_answers_get(int property_id, const std::string &value) {
-    return this->panel_replies(concat(ack_frame(), data_frame(property_id, value)));
-  }
-
   /// Sends every queued task, each left unanswered. Returns each request that went out, in order.
   std::vector<std::vector<uint8_t>> drain() {
     std::vector<std::vector<uint8_t>> sent;
@@ -365,6 +361,25 @@ TEST_F(TimeProgramTest, APollMaskAnswerIsNotTheWritesFreshMask) {
             concat(ack_frame(), get_frame(MASK_ID)));
   EXPECT_EQ(this->panel_answers_get(MASK_ID, mask_text(0)),
             concat(ack_frame(), set_frame(MASK_ID, mask_text(switch_time_bit(SWITCH_TIME)))));
+}
+
+// A second switch write's fresh mask GET goes ahead of the first write's read-back. Its failure is that write's
+// mask_unreadable, no timeout of the first: the read-back's own answer still decides.
+TEST_F(TimeProgramTest, AFreshMaskGetThatFailsBeforeTheReadBackLeavesItToTheReadBack) {
+  this->enabled_.turn_on();
+  this->send_next_task();
+  ASSERT_EQ(this->panel_answers_get(MASK_ID, mask_text(0)),
+            concat(ack_frame(), set_frame(MASK_ID, mask_text(switch_time_bit(SWITCH_TIME)))));
+  this->uart_.push_rx(ack_frame());
+  this->hub_.loop();  // the SET ends: its read-back GET is queued, not sent yet
+  this->first_enabled_.turn_on();
+
+  ASSERT_EQ(this->send_next_task(), get_frame(MASK_ID));
+  ASSERT_EQ(this->panel_stays_silent(), get_frame(MASK_ID));
+  EXPECT_EQ(this->events_, events({WriteFailure::MASK_UNREADABLE}));
+
+  this->panel_answers_get(MASK_ID, mask_text(0));
+  EXPECT_EQ(this->events_, events({WriteFailure::MASK_UNREADABLE, WriteFailure::NOT_KEPT}));
 }
 
 // Entities: an unexpected mask leaves the switches as they were and writes nothing.

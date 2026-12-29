@@ -182,6 +182,12 @@ class HubOnFakeBusTest : public ::testing::Test {
     return this->uart_.tx;
   }
 
+  /// The panel answers the GET in flight: its ACK, then `value` for `property_id`. Returns what the hub sent meanwhile:
+  /// the ACK of the data frame, then the next task.
+  std::vector<uint8_t> panel_answers_get(int property_id, const std::string &value) {
+    return this->panel_replies(concat(ack_frame(), data_frame(property_id, value)));
+  }
+
   /// The task in flight gets no answer. Returns the next task the hub sent.
   std::vector<uint8_t> panel_stays_silent() {
     this->uart_.tx.clear();

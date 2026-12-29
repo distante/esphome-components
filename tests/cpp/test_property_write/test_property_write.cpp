@@ -15,6 +15,8 @@ constexpr int OTHER = 6;
 constexpr uint32_t OLDER = 7;
 constexpr uint32_t LATEST = 8;
 constexpr uint32_t NEWER = 9;
+constexpr uint32_t READ_BACK = 10;
+constexpr uint32_t OTHER_GET = 11;
 
 /// A write of SENT whose latest SET carries LATEST.
 PropertyWrite queued() {
@@ -23,11 +25,11 @@ PropertyWrite queued() {
   return write;
 }
 
-/// queued(), its SET answered and its read-back GET queued.
+/// queued(), its SET answered and its read-back GET queued with READ_BACK.
 PropertyWrite awaiting_read_back() {
   PropertyWrite write = queued();
   write.set_ended(LATEST, TaskEnd::TASK_END_ANSWERED, false);
-  write.read_back_queued(true);
+  write.read_back_queued(READ_BACK);
   return write;
 }
 
@@ -95,19 +97,19 @@ TEST(PropertyWrite, AnOlderSetAnsweredDoesNothing) {
 TEST(PropertyWrite, AReadBackThatCantBeQueuedIsATimeout) {
   PropertyWrite write = queued();
   write.set_ended(LATEST, TaskEnd::TASK_END_ANSWERED, false);
-  EXPECT_EQ(write.read_back_queued(false), WriteFailure::TIMEOUT);
+  EXPECT_EQ(write.read_back_queued(NO_TICKET), WriteFailure::TIMEOUT);
 }
 
 TEST(PropertyWrite, AReadBackThatCantBeQueuedAfterAFailedSetIsNoSecondReport) {
   PropertyWrite write = queued();
   write.set_ended(LATEST, TaskEnd::TASK_END_NAK, false);
-  EXPECT_FALSE(write.read_back_queued(false).has_value());
+  EXPECT_FALSE(write.read_back_queued(NO_TICKET).has_value());
 }
 
 TEST(PropertyWrite, AQueuedReadBackReportsNothing) {
   PropertyWrite write = queued();
   write.set_ended(LATEST, TaskEnd::TASK_END_ANSWERED, false);
-  EXPECT_FALSE(write.read_back_queued(true).has_value());
+  EXPECT_FALSE(write.read_back_queued(READ_BACK).has_value());
 }
 
 TEST(PropertyWrite, AReadBackOfWhatWasSentMatches) {
@@ -147,56 +149,56 @@ TEST(PropertyWrite, AnAnswerBeforeTheSetEndsIsNoReadBack) {
 TEST(PropertyWrite, AReadBackAfterAFailedSetIsNoSecondReport) {
   PropertyWrite write = queued();
   write.set_ended(LATEST, TaskEnd::TASK_END_NAK, false);
-  write.read_back_queued(true);
+  write.read_back_queued(READ_BACK);
   EXPECT_FALSE(write.answered(OTHER).failure.has_value());
 }
 
 TEST(PropertyWrite, AGetThatEndsWithoutAnAnswerEndsTheReadBack) {
   PropertyWrite write = awaiting_read_back();
-  write.get_ended();
+  write.get_ended(READ_BACK);
   EXPECT_FALSE(write.answered(OTHER).failure.has_value());
 }
 
 TEST(PropertyWrite, AReadBackGetThatEndsWithoutAComparedAnswerIsATimeout) {
   PropertyWrite write = awaiting_read_back();
-  EXPECT_EQ(write.get_ended(), WriteFailure::TIMEOUT);
+  EXPECT_EQ(write.get_ended(READ_BACK), WriteFailure::TIMEOUT);
 }
 
 TEST(PropertyWrite, AReadBackGetThatEndsUncomparedAfterAFailedSetIsNoSecondReport) {
   PropertyWrite write = queued();
   write.set_ended(LATEST, TaskEnd::TASK_END_NAK, false);
-  write.read_back_queued(true);
-  EXPECT_FALSE(write.get_ended().has_value());
+  write.read_back_queued(READ_BACK);
+  EXPECT_FALSE(write.get_ended(READ_BACK).has_value());
 }
 
 TEST(PropertyWrite, AGetThatEndsAfterTheComparedReadBackReportsNothing) {
   PropertyWrite write = awaiting_read_back();
   write.answered(OTHER);
-  EXPECT_FALSE(write.get_ended().has_value());
+  EXPECT_FALSE(write.get_ended(READ_BACK).has_value());
 }
 
 TEST(PropertyWrite, AGetThatEndsBeforeTheSetEndsReportsNothing) {
   PropertyWrite write = queued();
-  EXPECT_FALSE(write.get_ended().has_value());
+  EXPECT_FALSE(write.get_ended(READ_BACK).has_value());
 }
 
 TEST(PropertyWrite, ATimedOutReadBackIsReportedOnce) {
   PropertyWrite write = awaiting_read_back();
-  write.get_ended();
-  EXPECT_FALSE(write.get_ended().has_value());
+  write.get_ended(READ_BACK);
+  EXPECT_FALSE(write.get_ended(READ_BACK).has_value());
 }
 
 // The newer SET gets its own read-back; the hub skips an answer that comes while it is queued.
 TEST(PropertyWrite, ANewerSetQueuedEndsTheOlderReadBack) {
   PropertyWrite write = awaiting_read_back();
   write.set_queued(OTHER, NEWER);
-  EXPECT_FALSE(write.get_ended().has_value());
+  EXPECT_FALSE(write.get_ended(READ_BACK).has_value());
 }
 
 TEST(PropertyWrite, AReadBackThatCantBeQueuedEndsTheReadBack) {
   PropertyWrite write = queued();
   write.set_ended(LATEST, TaskEnd::TASK_END_ANSWERED, false);
-  write.read_back_queued(false);
+  write.read_back_queued(NO_TICKET);
   EXPECT_FALSE(write.answered(OTHER).failure.has_value());
 }
 
@@ -205,6 +207,43 @@ TEST(PropertyWrite, ADroppedSetLeavesNoReadBack) {
   PropertyWrite write = queued();
   write.set_ended(LATEST, TaskEnd::TASK_END_ANSWERED, true);
   EXPECT_FALSE(write.answered(OTHER).failure.has_value());
+}
+
+TEST(PropertyWrite, AFreshWriteMatchesNoAnswer) {
+  PropertyWrite write;
+  EXPECT_FALSE(write.answered(UNEXPECTED_ANSWER).matched);
+}
+
+// Another GET of the ID, such as a fresh mask GET queued ahead of the read-back, has nothing to do with it.
+TEST(PropertyWrite, AnotherGetOfTheIdEndingIsNoTimeout) {
+  PropertyWrite write = awaiting_read_back();
+  EXPECT_FALSE(write.get_ended(OTHER_GET).has_value());
+}
+
+TEST(PropertyWrite, AnotherGetOfTheIdEndingLeavesTheReadBackWaiting) {
+  PropertyWrite write = awaiting_read_back();
+  write.get_ended(OTHER_GET);
+  EXPECT_EQ(write.get_ended(READ_BACK), WriteFailure::TIMEOUT);
+}
+
+TEST(PropertyWrite, AnAnswerAfterAnotherGetOfTheIdEndedIsStillTheReadBack) {
+  PropertyWrite write = awaiting_read_back();
+  write.get_ended(OTHER_GET);
+  EXPECT_EQ(write.answered(OTHER).failure, WriteFailure::NOT_KEPT);
+}
+
+// A poll's GET carries no ticket.
+TEST(PropertyWrite, AGetWithoutATicketIsNoReadBack) {
+  PropertyWrite write = queued();
+  write.set_ended(LATEST, TaskEnd::TASK_END_ANSWERED, false);
+  EXPECT_FALSE(write.get_ended(NO_TICKET).has_value());
+}
+
+TEST(PropertyWrite, ASetWithoutATicketIsNoSetOfTheWrite) {
+  PropertyWrite write;
+  const PropertyWrite::SetEnd end = write.set_ended(NO_TICKET, TaskEnd::TASK_END_ANSWERED, false);
+  EXPECT_FALSE(end.latest);
+  EXPECT_FALSE(end.read_back);
 }
 
 int main(int argc, char **argv) {

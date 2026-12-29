@@ -19,9 +19,6 @@
 #ifdef USE_BUTTON
 #include "esphome/components/button/button.h"
 #endif
-#ifdef USE_EVENT
-#include "esphome/components/event/event.h"
-#endif
 
 #include "sec_touch.h"
 #include "time_program_bulk.h"
@@ -29,6 +26,7 @@
 #include "time_program_ids.h"
 #include "time_program_mask.h"
 #include "property_write.h"
+#include "write_failed_event.h"
 
 namespace esphome {
 namespace sec_touch {

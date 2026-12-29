@@ -18,6 +18,7 @@ Plain standard library, no ESPHome imports: it runs both as part of an ESPHome c
 
 from collections.abc import Callable, Mapping
 import gzip
+import json
 from pathlib import Path
 import re
 
@@ -28,6 +29,19 @@ _LEFTOVER = re.compile(r"^[ \t]*(?:import|export)\b", re.M)
 _TOP_LEVEL_NAME = re.compile(r"^(?:async )?(?:function\*?|const|let|class) (\w+)", re.M)
 
 VirtualModules = Mapping[str, Callable[[], str]]
+
+
+def json_const_module(**consts) -> str:
+    """The source of a virtual module that exports each keyword as a `const` holding its value as JSON.
+
+    `<` is written as \\u003c (the same string to JSON and JS) so no value can close the page's inline script with
+    `</script` or open an HTML comment with `<!--`.
+    """
+    lines = []
+    for name, value in consts.items():
+        literal = json.dumps(value, ensure_ascii=False).replace("<", "\\u003c")
+        lines.append(f"export const {name} = {literal};\n")
+    return "".join(lines)
 
 
 def _module_body(source: str, name: str, page_file: str, virtual: VirtualModules, resolve) -> str:

@@ -10,7 +10,6 @@ catalogue uses that it cannot read fails the build.
 """
 
 import importlib.util
-import json
 from pathlib import Path
 
 WEB_DIR = Path(__file__).parent / "web"
@@ -110,13 +109,8 @@ def parse_catalogue(header_dir: Path = HEADER_DIR, sniffer_header_dir: Path = SN
 
 
 def catalogue_module(header_dir: Path = HEADER_DIR) -> str:
-    """The source of the virtual catalogue.mjs: one `CATALOGUE` const, built from the headers at every call.
-
-    `<` is written as \\u003c (the same string to JSON and JS) so no name can close the page's inline script with
-    `</script` or open an HTML comment with `<!--`.
-    """
-    catalogue = json.dumps(parse_catalogue(header_dir), ensure_ascii=False).replace("<", "\\u003c")
-    return f"export const CATALOGUE = {catalogue};\n"
+    """The source of the virtual catalogue.mjs: one `CATALOGUE` const, built from the headers at every call."""
+    return _page_bundle.json_const_module(CATALOGUE=parse_catalogue(header_dir))
 
 
 def _virtual_modules(header_dir: Path) -> dict:

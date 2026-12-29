@@ -1,7 +1,9 @@
 """sec_touch/page_bundle.py: a page and the ES modules it imports, inlined into one gzipped HTML file."""
 
 import gzip
+import json
 from pathlib import Path
+import re
 import sys
 
 import pytest
@@ -9,7 +11,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "components" / "sec_touch"))
 
-from page_bundle import bundle_page, gzipped_page  # noqa: E402
+from page_bundle import bundle_page, gzipped_page, json_const_module  # noqa: E402
 
 PAGE = "page.html"
 
@@ -105,3 +107,19 @@ def test_the_gzipped_page_is_the_bundled_page_and_the_same_at_every_build(tmp_pa
     assert gzip.decompress(first).decode("utf-8") == bundle_page(tmp_path, PAGE)
     # The gzip header's MTIME field (RFC 1952): zero, so the build's clock never changes the bytes.
     assert first[4:8] == bytes(4)
+
+
+def test_a_json_const_module_exports_each_value_as_one_const() -> None:
+    module = json_const_module(A={"x": [1, "ä"]}, B="b")
+
+    assert module == 'export const A = {"x": [1, "ä"]};\nexport const B = "b";\n'
+
+
+def test_a_json_const_cannot_close_the_module_script(tmp_path: Path) -> None:
+    write_page(tmp_path, 'import { A } from "./a.mjs";\nconsole.log(A);\n')
+
+    page = bundle_page(tmp_path, PAGE, {"a.mjs": lambda: json_const_module(A="</script><!--")})
+
+    assert page.count("</script") == 1
+    assert "<!--" not in page
+    assert json.loads(re.search(r"^const A = (.*);$", page, re.M).group(1)) == "</script><!--"

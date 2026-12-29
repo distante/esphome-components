@@ -1,4 +1,4 @@
-# expect-error: Unknown value 'fr', valid options are 'en', 'de'
+# expect-error: Unknown value 'fr', valid options are 'de', 'en'
 
 esphome:
   name: sec-touch-web-language-unknown

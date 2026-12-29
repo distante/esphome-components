@@ -1,0 +1,47 @@
+# expect-error: sec_touch_web can't name a sec_touch switch without `name:` when `name_add_mac_suffix` is on: give it a name
+
+# The summer ventilation switch has no name and no device, so it takes the friendly name, which gets the MAC suffix
+# only at runtime.
+
+esphome:
+  name: sec-touch-web-mac
+  friendly_name: "Lüftung"
+  name_add_mac_suffix: true
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
+
+switch:
+  - platform: sec_touch
+    name: None
+
+sec_touch_web:

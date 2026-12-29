@@ -124,6 +124,10 @@ _Avoid_: Legacy mode, unsplit mode, default mode
 The sec_touch_web page at `/` from which a household user runs the ventilation on a phone, without Home Assistant.
 _Avoid_: Dashboard, web UI (when the stock UI could be meant)
 
+**Page manifest**:
+What the build bakes into the control page from the YAML: each shown pair with the web_server id of every entity it declares, and the panel's entities. A pair is shown when its sec_touch fan isn't internal.
+_Avoid_: Entity list, config endpoint
+
 **Stock UI**:
 ESPHome's own `web_server` page, which the control page replaces at `/`. It stays reachable at `/` with the query that sec_touch_web's `stock_ui_query` option sets. It also answers a plain `/` while a captive portal runs on a fallback AP.
 _Avoid_: Default UI, ESPHome UI, old UI

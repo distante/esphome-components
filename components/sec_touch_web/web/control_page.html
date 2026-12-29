@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
-  The control page. The build bundles it with sec_touch's page_bundle.py (which inlines any ./*.mjs module the page
-  imports) and gzips it into flash; the device serves it at GET /.
+  The control page. The build bundles it with control_page.py (which inlines any ./*.mjs module the page imports,
+  and builds manifest.mjs and strings.mjs) and gzips it into flash; the device serves it at GET /.
 -->
 <html>
   <head>
@@ -10,7 +10,24 @@
     <title>SEC-Touch</title>
   </head>
   <body>
-    <h1>SEC-Touch</h1>
-    <script type="module"></script>
+    <h1 id="title"></h1>
+    <ul id="pairs"></ul>
+<script type="module">
+import { MANIFEST } from "./manifest.mjs";
+import { LANGUAGE, STRINGS } from "./strings.mjs";
+
+document.documentElement.lang = LANGUAGE;
+document.title = STRINGS.title;
+document.getElementById("title").textContent = STRINGS.title;
+const pairList = document.getElementById("pairs");
+for (const pair of MANIFEST.pairs) {
+  const row = document.createElement("li");
+  row.textContent = pair.name;
+  pairList.append(row);
+}
+if (MANIFEST.pairs.length === 0) {
+  pairList.replaceWith(STRINGS.no_pairs);
+}
+</script>
   </body>
 </html>

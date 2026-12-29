@@ -1,0 +1,112 @@
+# The control page's manifest: every entity it lists, German strings. Pair 1 has every pair entity, its time program
+# sits on a sub-device with two switch times; pair 2 has only its fan, on the main device; pair 3's fan is internal,
+# so the page leaves it out and it needs no write_failed. The panel entities are all declared; the summer ventilation switch has no name of its
+# own, so it takes the friendly name.
+# The wifi credentials are placeholders: the build never connects.
+
+esphome:
+  name: sec-touch-web-manifest
+  friendly_name: "Lüftung"
+  devices:
+    - id: pair_1_time_program
+      name: "Kellerraum Zeitprogramm"
+      relation: child
+
+esp32:
+  board: esp32dev
+
+logger:
+  # Compiles every ESP_LOG* call, so the compile test sees -Wformat warnings.
+  level: VERY_VERBOSE
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+time:
+  - platform: sntp
+    id: sntp_time
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+  link_problem:
+    name: "Link Problem"
+  time_programs:
+    - fan_number: 1
+      device_id: pair_1_time_program
+      switch_times: [2, 4]
+      refresh:
+        name: "Refresh"
+      switch_time_in_effect:
+        name: "Switch time in effect"
+      running_level:
+        name: "Running level"
+      next_level:
+        name: "Next level"
+      next_change:
+        name: "Next change"
+
+fan:
+  - platform: sec_touch
+    fan_number: 2
+    name: "Küche"
+    write_failed:
+      name: "Küche write failed"
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
+  - platform: sec_touch
+    fan_number: 3
+    name: "Bad"
+    internal: true
+
+text_sensor:
+  - platform: sec_touch
+    fan_number: 1
+    mode_text:
+      name: "Kellerraum Mode"
+    label_text:
+      name: "Kellerraum Label"
+
+select:
+  - platform: sec_touch
+    fan_number: 1
+    mode_select:
+      name: "Kellerraum Mode Select"
+
+switch:
+  - platform: sec_touch
+    name: None
+
+button:
+  - platform: sec_touch
+    program_text_update:
+      name: "Program Labels Update"
+    sync_clock:
+      name: "Sync Panel Clock"
+
+sensor:
+  - platform: sec_touch
+    clock_drift:
+      name: "Panel Clock Drift"
+
+sec_touch_web:
+  id: control_page
+  language: de

@@ -9,6 +9,7 @@
 
 #ifdef USE_ESP32
 #include "esphome/core/application.h"
+#include "../sec_touch/web_page.h"
 #endif
 
 // The page's requests run on the httpd task, whose stack web_server_idf sets to 4512 bytes, with no overflow check:
@@ -448,13 +449,8 @@ void SecTouchSniffer::on_message_(int command_id, int property_id, const std::st
 #ifdef USE_ESP32
 
 static SnifferRoute route_of(AsyncWebServerRequest *request) {
-  SnifferMethod method = SnifferMethod::METHOD_OTHER;
-  if (request->method() == HTTP_GET) {
-    method = SnifferMethod::METHOD_GET;
-  } else if (request->method() == HTTP_POST) {
-    method = SnifferMethod::METHOD_POST;
-  }
-  if (method == SnifferMethod::METHOD_OTHER) {
+  const HttpMethod method = http_method_of(*request);
+  if (method == HttpMethod::METHOD_OTHER) {
     return SnifferRoute::ROUTE_NONE;
   }
   char url_buf[AsyncWebServerRequest::URL_BUF_SIZE];
@@ -483,7 +479,7 @@ void SecTouchSniffer::handleBody(AsyncWebServerRequest *request, uint8_t *data, 
 void SecTouchSniffer::handleRequest(AsyncWebServerRequest *request) {
   switch (route_of(request)) {
     case SnifferRoute::ROUTE_PAGE:
-      this->serve_page_(request);
+      send_gzipped_page(request, SEC_TOUCH_SNIFFER_PAGE, SEC_TOUCH_SNIFFER_PAGE_SIZE);
       break;
     case SnifferRoute::ROUTE_DATA:
       this->serve_data_(*request);
@@ -508,14 +504,6 @@ void SecTouchSniffer::handleRequest(AsyncWebServerRequest *request) {
   }
   // The body belongs to this request only.
   this->body_received_ = 0;
-}
-
-// Straight from flash, as web_server serves its own page.
-void SecTouchSniffer::serve_page_(AsyncWebServerRequest *request) {
-  AsyncWebServerResponse *response =
-      request->beginResponse(200, "text/html", SEC_TOUCH_SNIFFER_PAGE, SEC_TOUCH_SNIFFER_PAGE_SIZE);
-  response->addHeader("Content-Encoding", "gzip");
-  request->send(response);
 }
 
 bool SecTouchSniffer::send_chunk_(void *request, const char *data, size_t len) {

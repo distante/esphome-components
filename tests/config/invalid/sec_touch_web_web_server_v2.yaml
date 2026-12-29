@@ -1,6 +1,6 @@
 # expect-error: sec_touch_web needs `web_server:` with `version: 3`
 
-# web_server defaults to version 2, whose REST URLs use object IDs instead of entity names.
+# A bare `web_server:` is version 2.
 
 esphome:
   name: sec-touch-web-web-server-v2

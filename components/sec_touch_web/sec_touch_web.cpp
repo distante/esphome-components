@@ -2,6 +2,7 @@
 
 #include "esphome/core/defines.h"
 #include "esphome/core/log.h"
+#include "../sec_touch/web_page.h"
 #include "control_route.h"
 
 #ifdef USE_CAPTIVE_PORTAL
@@ -33,18 +34,14 @@ static bool captive_portal_active() {
 }
 
 bool SecTouchWeb::canHandle(AsyncWebServerRequest *request) const {
-  const ControlMethod method = request->method() == HTTP_GET ? ControlMethod::METHOD_GET : ControlMethod::METHOD_OTHER;
   // The URI as received, query included: url_to() drops the query the stock UI marker sits in.
   const httpd_req_t *req = *request;
-  return control_route(method, req->uri, this->stock_ui_query_, captive_portal_active()) != ControlRoute::ROUTE_NONE;
+  return control_route(http_method_of(*request), req->uri, this->stock_ui_query_, captive_portal_active()) !=
+         ControlRoute::ROUTE_NONE;
 }
 
-// Straight from flash, as web_server serves its own page.
 void SecTouchWeb::handleRequest(AsyncWebServerRequest *request) {
-  AsyncWebServerResponse *response =
-      request->beginResponse(200, "text/html", SEC_TOUCH_CONTROL_PAGE, SEC_TOUCH_CONTROL_PAGE_SIZE);
-  response->addHeader("Content-Encoding", "gzip");
-  request->send(response);
+  send_gzipped_page(request, SEC_TOUCH_CONTROL_PAGE, SEC_TOUCH_CONTROL_PAGE_SIZE);
 }
 
 }  // namespace sec_touch

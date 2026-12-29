@@ -13,6 +13,7 @@ from esphome.components import (
     text_sensor as esphome_text_sensor,
     time,
     uart,
+    web_server_base,
 )
 from esphome.const import (
     CONF_DEVICE_ID,
@@ -43,6 +44,18 @@ DEPENDENCIES = ["uart"]
 
 # The hub's config key and its platforms' `platform:` value.
 DOMAIN = "sec_touch"
+
+# The page-serving helpers of the components that serve pages; they include web_server_base's ESP32 server.
+WEB_PAGE_HEADER = "web_page.h"
+
+
+def FILTER_SOURCE_FILES():
+    # ESPHome's esphome.h includes every header of a loaded component, so a build without that server leaves the file
+    # out rather than fail on the missing include.
+    if CORE.is_esp32 and web_server_base.DOMAIN in CORE.config:
+        return []
+    return [WEB_PAGE_HEADER]
+
 
 sec_touch_ns = cg.esphome_ns.namespace("sec_touch")
 SECTouchComponent = sec_touch_ns.class_(
@@ -208,6 +221,27 @@ TIME_PROGRAM_SCHEMA = FAN_PAIR_SCHEMA.extend(
 
 # The entries a pair can have besides its field entities; their own device_id and web_server win over the pair's.
 OPTIONAL_ENTITY_KEYS = (CONF_REFRESH,) + LIVE_STATE_KEYS
+
+
+def esp32_only(component_name):
+    """A validator that refuses `component_name` on any platform but ESP32."""
+
+    def validate(config):
+        if not CORE.is_esp32:
+            raise cv.Invalid(f"{component_name} is only available on ESP32")
+        return config
+
+    return validate
+
+
+def emit_page(array_name, page):
+    """Emit the gzipped `page` into flash as `array_name` with its size in `<array_name>_SIZE`; the component's header
+    declares both extern.
+
+    Callers bundle `page` at every build, as web_server does with js_include, so flash always holds their web/.
+    """
+    cg.extern_progmem_array(array_name, cg.uint8, list(page))
+    cg.add_global(cg.RawExpression(f"constexpr size_t {array_name}_SIZE = {len(page)}"))
 
 
 def sec_touch_fans(fans):

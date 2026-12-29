@@ -5,7 +5,7 @@
 #include "sec_touch_web/control_route.h"
 
 using esphome::sec_touch::control_route;
-using esphome::sec_touch::ControlMethod;
+using esphome::sec_touch::HttpMethod;
 using esphome::sec_touch::ControlRoute;
 
 namespace {
@@ -13,7 +13,7 @@ namespace {
 constexpr std::string_view MARKER = "ui=esphome";
 
 ControlRoute get(std::string_view uri, bool captive_portal_active = false) {
-  return control_route(ControlMethod::METHOD_GET, uri, MARKER, captive_portal_active);
+  return control_route(HttpMethod::METHOD_GET, uri, MARKER, captive_portal_active);
 }
 
 }  // namespace
@@ -38,8 +38,8 @@ TEST(ControlRoute, AnotherValueOrABareKeyIsNoStockUiQuery) {
 }
 
 TEST(ControlRoute, TheMarkerComesFromTheConfig) {
-  EXPECT_EQ(control_route(ControlMethod::METHOD_GET, "/?stock=1", "stock=1", false), ControlRoute::ROUTE_NONE);
-  EXPECT_EQ(control_route(ControlMethod::METHOD_GET, "/?ui=esphome", "stock=1", false), ControlRoute::ROUTE_PAGE);
+  EXPECT_EQ(control_route(HttpMethod::METHOD_GET, "/?stock=1", "stock=1", false), ControlRoute::ROUTE_NONE);
+  EXPECT_EQ(control_route(HttpMethod::METHOD_GET, "/?ui=esphome", "stock=1", false), ControlRoute::ROUTE_PAGE);
 }
 
 TEST(ControlRoute, AnActiveCaptivePortalKeepsTheRoot) {
@@ -57,7 +57,7 @@ TEST(ControlRoute, OtherPathsAreNotOurs) {
 }
 
 TEST(ControlRoute, OnlyAGetIsOurs) {
-  EXPECT_EQ(control_route(ControlMethod::METHOD_OTHER, "/", MARKER, false), ControlRoute::ROUTE_NONE);
+  EXPECT_EQ(control_route(HttpMethod::METHOD_OTHER, "/", MARKER, false), ControlRoute::ROUTE_NONE);
 }
 
 int main(int argc, char **argv) {

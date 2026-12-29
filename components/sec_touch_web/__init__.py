@@ -6,14 +6,20 @@ import esphome.config_validation as cv
 import esphome.final_validate as fv
 from esphome.components import web_server
 from esphome.const import CONF_ID, CONF_VERSION
-from esphome.core import CORE
 
-from esphome.components.sec_touch import CONF_FAN_NUMBER, CONF_WRITE_FAILED, sec_touch_fans, sec_touch_ns
+from esphome.components.sec_touch import (
+    CONF_FAN_NUMBER,
+    CONF_WRITE_FAILED,
+    emit_page,
+    esp32_only,
+    sec_touch_fans,
+    sec_touch_ns,
+)
 from esphome.components.sec_touch.page_bundle import gzipped_page
 
 DEPENDENCIES = ["sec_touch"]
 
-# The component whose REST API and /events the page uses; v3 for its entity-name URLs.
+# The component whose REST API and /events the page uses.
 WEB_SERVER = web_server.DOMAIN
 WEB_SERVER_VERSION = 3
 
@@ -34,12 +40,6 @@ PAGE_ARRAY = "SEC_TOUCH_CONTROL_PAGE"
 SecTouchWeb = sec_touch_ns.class_("SecTouchWeb", cg.Component)
 
 
-def _validate_esp32(config):
-    if not CORE.is_esp32:
-        raise cv.Invalid("sec_touch_web is only available on ESP32")
-    return config
-
-
 def _stock_ui_query(value):
     value = cv.string_strict(value)
     if not re.fullmatch(f"{_QUERY_PART}={_QUERY_PART}", value):
@@ -55,7 +55,7 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_STOCK_UI_QUERY, default=DEFAULT_STOCK_UI_QUERY): _stock_ui_query,
         }
     ).extend(cv.COMPONENT_SCHEMA),
-    _validate_esp32,
+    esp32_only("sec_touch_web"),
 )
 
 
@@ -80,8 +80,4 @@ async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
     cg.add(var.set_stock_ui_query(config[CONF_STOCK_UI_QUERY]))
-
-    # Bundled and gzipped at every build, as web_server does with js_include, so flash always holds web/.
-    page = gzipped_page(WEB_DIR, PAGE_FILE)
-    cg.extern_progmem_array(PAGE_ARRAY, cg.uint8, list(page))
-    cg.add_global(cg.RawExpression(f"constexpr size_t {PAGE_ARRAY}_SIZE = {len(page)}"))
+    emit_page(PAGE_ARRAY, gzipped_page(WEB_DIR, PAGE_FILE))

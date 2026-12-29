@@ -202,7 +202,6 @@ class SecTouchSniffer : public Component
   void send_error_(httpd_req_t *req, const char *format, ...) __attribute__((format(printf, 3, 4)));
   /// The 409 of a busy start: the current scan and probe objects.
   void send_busy_(httpd_req_t *req);
-  void serve_page_(AsyncWebServerRequest *request);
   void serve_data_(httpd_req_t *req);
   void serve_scan_start_(httpd_req_t *req);
   void serve_scan_stop_(httpd_req_t *req);

@@ -45,7 +45,7 @@ using esphome::sec_touch::SNIFFER_DATA_PATH;
 using esphome::sec_touch::SNIFFER_PAGE_PATH;
 using esphome::sec_touch::SNIFFER_SCAN_START_PATH;
 using esphome::sec_touch::SNIFFER_SCAN_STOP_PATH;
-using esphome::sec_touch::SnifferMethod;
+using esphome::sec_touch::HttpMethod;
 using esphome::sec_touch::SnifferRoute;
 using esphome::sec_touch::snapshot_record;
 using esphome::sec_touch::probe_start_result;
@@ -608,10 +608,10 @@ TEST(SnifferData, ABusyReplyDuringAProbeCarriesTheProbe) {
 }
 
 TEST(SnifferData, ProbeAndRestoreAreRoutedAsPosts) {
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_POST, SNIFFER_PROBE_PATH), SnifferRoute::ROUTE_PROBE);
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_POST, SNIFFER_RESTORE_PATH), SnifferRoute::ROUTE_RESTORE);
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_GET, SNIFFER_PROBE_PATH), SnifferRoute::ROUTE_NONE);
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_GET, SNIFFER_RESTORE_PATH), SnifferRoute::ROUTE_NONE);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_POST, SNIFFER_PROBE_PATH), SnifferRoute::ROUTE_PROBE);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_POST, SNIFFER_RESTORE_PATH), SnifferRoute::ROUTE_RESTORE);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_GET, SNIFFER_PROBE_PATH), SnifferRoute::ROUTE_NONE);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_GET, SNIFFER_RESTORE_PATH), SnifferRoute::ROUTE_NONE);
 }
 
 TEST(SnifferData, NoChangesGiveAnEmptyRecordList) {
@@ -712,11 +712,11 @@ TEST(SnifferData, AMissingOrInvalidSinceMeansAFullResponse) {
 }
 
 TEST(SnifferData, RequestsAreRoutedByMethodAndPath) {
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_GET, SNIFFER_PAGE_PATH), SnifferRoute::ROUTE_PAGE);
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_GET, SNIFFER_DATA_PATH), SnifferRoute::ROUTE_DATA);
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_POST, SNIFFER_SCAN_START_PATH), SnifferRoute::ROUTE_SCAN_START);
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_POST, SNIFFER_SCAN_STOP_PATH), SnifferRoute::ROUTE_SCAN_STOP);
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_POST, SNIFFER_CLEAR_PATH), SnifferRoute::ROUTE_CLEAR);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_GET, SNIFFER_PAGE_PATH), SnifferRoute::ROUTE_PAGE);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_GET, SNIFFER_DATA_PATH), SnifferRoute::ROUTE_DATA);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_POST, SNIFFER_SCAN_START_PATH), SnifferRoute::ROUTE_SCAN_START);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_POST, SNIFFER_SCAN_STOP_PATH), SnifferRoute::ROUTE_SCAN_STOP);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_POST, SNIFFER_CLEAR_PATH), SnifferRoute::ROUTE_CLEAR);
 }
 
 TEST(SnifferData, AFullResponseAfterAClearHasNoRecords) {
@@ -729,13 +729,13 @@ TEST(SnifferData, AFullResponseAfterAClearHasNoRecords) {
 }
 
 TEST(SnifferData, OtherRequestsAreLeftToOtherHandlers) {
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_POST, SNIFFER_DATA_PATH), SnifferRoute::ROUTE_NONE);
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_GET, SNIFFER_SCAN_START_PATH), SnifferRoute::ROUTE_NONE);
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_GET, SNIFFER_CLEAR_PATH), SnifferRoute::ROUTE_NONE);
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_OTHER, SNIFFER_PAGE_PATH), SnifferRoute::ROUTE_NONE);
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_GET, "/"), SnifferRoute::ROUTE_NONE);
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_GET, "/sniffer/"), SnifferRoute::ROUTE_NONE);
-  EXPECT_EQ(sniffer_route(SnifferMethod::METHOD_GET, "/sniffer/datax"), SnifferRoute::ROUTE_NONE);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_POST, SNIFFER_DATA_PATH), SnifferRoute::ROUTE_NONE);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_GET, SNIFFER_SCAN_START_PATH), SnifferRoute::ROUTE_NONE);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_GET, SNIFFER_CLEAR_PATH), SnifferRoute::ROUTE_NONE);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_OTHER, SNIFFER_PAGE_PATH), SnifferRoute::ROUTE_NONE);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_GET, "/"), SnifferRoute::ROUTE_NONE);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_GET, "/sniffer/"), SnifferRoute::ROUTE_NONE);
+  EXPECT_EQ(sniffer_route(HttpMethod::METHOD_GET, "/sniffer/datax"), SnifferRoute::ROUTE_NONE);
 }
 
 int main(int argc, char **argv) {

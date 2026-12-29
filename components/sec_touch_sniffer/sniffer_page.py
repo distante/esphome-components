@@ -119,11 +119,16 @@ def catalogue_module(header_dir: Path = HEADER_DIR) -> str:
     return f"export const CATALOGUE = {catalogue};\n"
 
 
+def _virtual_modules(header_dir: Path) -> dict:
+    """The page's virtual modules, for page_bundle."""
+    return {CATALOGUE_MODULE: lambda: catalogue_module(header_dir)}
+
+
 def bundle_page(web_dir: Path = WEB_DIR, header_dir: Path = HEADER_DIR) -> str:
     """The sniffer page with its modules and the catalogue inlined."""
-    return _page_bundle.bundle_page(web_dir, PAGE_FILE, {CATALOGUE_MODULE: lambda: catalogue_module(header_dir)})
+    return _page_bundle.bundle_page(web_dir, PAGE_FILE, _virtual_modules(header_dir))
 
 
 def gzipped_page(web_dir: Path = WEB_DIR, header_dir: Path = HEADER_DIR) -> bytes:
     """The bundled sniffer page, gzipped."""
-    return _page_bundle.gzipped_page(web_dir, PAGE_FILE, {CATALOGUE_MODULE: lambda: catalogue_module(header_dir)})
+    return _page_bundle.gzipped_page(web_dir, PAGE_FILE, _virtual_modules(header_dir))

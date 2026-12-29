@@ -9,6 +9,7 @@
 #include <cstring>
 #include <string_view>
 
+#include "../sec_touch/http_method.h"
 #include "../sec_touch/scan_outcome.h"
 #include "history_pool.h"
 #include "json_chunk_writer.h"
@@ -447,8 +448,6 @@ inline uint32_t since_from_uri(std::string_view uri) {
   return static_cast<uint32_t>(parse_bounded_uint(*digits, UINT32_MAX).value_or(0));
 }
 
-enum class SnifferMethod : uint8_t { METHOD_GET, METHOD_POST, METHOD_OTHER };
-
 enum class SnifferRoute : uint8_t {
   ROUTE_NONE,
   ROUTE_PAGE,
@@ -469,8 +468,8 @@ constexpr std::string_view SNIFFER_PROBE_PATH = "/sniffer/probe";
 constexpr std::string_view SNIFFER_RESTORE_PATH = "/sniffer/restore";
 
 /// Which sniffer endpoint a request is for. `path` is the URL without its query string.
-inline SnifferRoute sniffer_route(SnifferMethod method, std::string_view path) {
-  if (method == SnifferMethod::METHOD_GET) {
+inline SnifferRoute sniffer_route(HttpMethod method, std::string_view path) {
+  if (method == HttpMethod::METHOD_GET) {
     if (path == SNIFFER_PAGE_PATH) {
       return SnifferRoute::ROUTE_PAGE;
     }
@@ -479,7 +478,7 @@ inline SnifferRoute sniffer_route(SnifferMethod method, std::string_view path) {
     }
     return SnifferRoute::ROUTE_NONE;
   }
-  if (method == SnifferMethod::METHOD_POST) {
+  if (method == HttpMethod::METHOD_POST) {
     if (path == SNIFFER_SCAN_START_PATH) {
       return SnifferRoute::ROUTE_SCAN_START;
     }

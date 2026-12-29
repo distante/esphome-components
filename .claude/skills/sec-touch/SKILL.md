@@ -1,15 +1,15 @@
 ---
 name: sec-touch
-description: "Use before planning, changing or reviewing anything under components/sec_touch/ or components/sec_touch_sniffer/, and before sending any request to a real SEC-Touch device or its sniffer."
+description: "Use before planning, changing or reviewing anything under components/sec_touch/, components/sec_touch_sniffer/ or components/sec_touch_web/, and before sending any request to a real SEC-Touch device, its sniffer or its control page."
 ---
 
-SEC-Touch rules, on top of [coding-standards](../coding-standards/SKILL.md). The sniffer is part of SEC-Touch: it is the development tool used to map the panel's properties.
+SEC-Touch rules, on top of [coding-standards](../coding-standards/SKILL.md). The sniffer and the control page (`components/sec_touch_web/`) are part of SEC-Touch: the sniffer is the development tool used to map the panel's properties, and the control page is the household user's page at `/`.
 
 ## Real device
 
 **Never send data to a property ID that is not known.** On a real controller, never send a write probe (`POST /sniffer/probe`), a restore (`POST /sniffer/restore`) or any SET for a property ID outside the known-property catalogue (`components/sec_touch/protocol_ids.h`). That holds even for a value the device should refuse (too long, a forbidden byte): validation is code that can fail, and an unknown property may control anything. Write to an unknown ID only when the user names the ID and the value in the conversation. To test a refusal on hardware, use a known ID, which the device refuses before anything else.
 
-Reads are fine: GET `/sniffer/data`, the page, the logs, and discover scans (they only query).
+Reads are fine: GET `/sniffer/data`, the pages, the logs, and discover scans (they only query).
 
 Save every captured device log in the current checkout's `.temp/device-logs/` (gitignored), named `<YYYY-MM-DD-HHMM>-<issue or branch>-<what it watches>.txt`. Example: `2026-11-28-0958-issue-51-lost-stx-before-fixes.txt`.
 
@@ -23,7 +23,7 @@ URLs come from ESPHome's `web_server` and the sniffer's paths (`sniffer_data.h`)
 - **A probe or restore body needs a Content-Type**: `curl -X POST -H 'Content-Type: text/plain' --data-binary '08:30:00' '<device>/sniffer/probe?id=148'`. Without one it answers 400. The 200 comes before the probe runs: poll `/sniffer/data` until `probe.active` is `false` (about 1 s), then read `verdict` and `restore`.
 - **Check a write landed** by reading the pair's level ID in `/sniffer/data`; its `hist` shows when it changed.
 
-## Protocol (both components)
+## Protocol (every SEC-Touch component)
 
 The SEC-Touch hardware and its UART protocol are fixed: command IDs, frame layout, property IDs and level values stay as they are. Code may rely on protocol constants coinciding (a SET and a data frame both start with `32`). Judge such code on readability alone.
 

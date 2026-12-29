@@ -1,5 +1,5 @@
-# Every option set, next to the captive portal (whose Wi-Fi setup page keeps / while it runs) and the sniffer page,
-# with web_server's auth. The wifi credentials are placeholders: the build never connects.
+# Every option set, next to the captive portal (while it runs, our handler leaves / to web_server's stock UI) and the
+# sniffer page, with web_server's auth. The wifi credentials are placeholders: the build never connects.
 
 esphome:
   name: sec-touch-web-options

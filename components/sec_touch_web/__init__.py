@@ -15,6 +15,7 @@ from esphome.const import (
     CONF_DEVICE_ID,
     CONF_DEVICES,
     CONF_ESPHOME,
+    CONF_FILTERS,
     CONF_FRIENDLY_NAME,
     CONF_ID,
     CONF_INCLUDE_INTERNAL,
@@ -246,6 +247,11 @@ def _final_validate(config):
                 f"{DOMAIN} reads each shown pair's mode, and Not Connected, from its `{CONF_MODE_TEXT}:`, as "
                 f"{WEB_SERVER}'s fan JSON carries no preset_mode: the pair with {CONF_FAN_NUMBER} "
                 f"{fan[CONF_FAN_NUMBER]} needs a `{CONF_MODE_TEXT}:` {WEB_SERVER} serves"
+            )
+        if mode_text.get(CONF_FILTERS):
+            raise cv.Invalid(
+                f"{DOMAIN} matches each shown pair's `{CONF_MODE_TEXT}:` against its raw words, so it takes no "
+                f"`{CONF_FILTERS}:`: remove them from the pair with {CONF_FAN_NUMBER} {fan[CONF_FAN_NUMBER]}"
             )
     manifest(full_config)
     return config

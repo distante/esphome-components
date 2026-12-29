@@ -165,6 +165,31 @@ TEST_F(SecTouchFanWriteTest, AFanCallWithTheCurrentPresetSetsThePresetsLevelAgai
   }
 }
 
+TEST_F(SecTouchFanWriteTest, ReWritingNormalInSplitModeKeepsTheNormalSpeed) {
+  this->write_level(WRITTEN_LEVEL);
+  this->send_next_task();
+  this->panel_replies(ack_frame());
+  this->panel_answers_get(LEVEL_ID, std::to_string(WRITTEN_LEVEL));
+  ASSERT_EQ(std::string(this->fan_.get_preset_mode().c_str()), NORMAL_PRESET_NAME);
+
+  this->fan_.write_mode(SecTouchFan::mode_option(NORMAL_PRESET_NAME));
+
+  EXPECT_EQ(this->send_next_task(), set_frame(LEVEL_ID, std::to_string(WRITTEN_LEVEL)));
+}
+
+TEST_F(SecTouchFanWriteTest, ReWritingNormalInElevenSpeedModeRestartsAtTheFirstNormalLevel) {
+  this->fan_.set_split_mode(false);
+  this->write_level(WRITTEN_LEVEL);
+  this->send_next_task();
+  this->panel_replies(ack_frame());
+  this->panel_answers_get(LEVEL_ID, std::to_string(WRITTEN_LEVEL));
+  ASSERT_EQ(std::string(this->fan_.get_preset_mode().c_str()), NORMAL_PRESET_NAME);
+
+  this->fan_.write_mode(SecTouchFan::mode_option(NORMAL_PRESET_NAME));
+
+  EXPECT_EQ(this->send_next_task(), set_frame(LEVEL_ID, std::to_string(MIN_NORMAL_LEVEL)));
+}
+
 TEST_F(SecTouchFanWriteTest, WriteModeOffTurnsTheFanOff) {
   this->write_level(WRITTEN_LEVEL);
   this->send_next_task();

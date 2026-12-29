@@ -3,6 +3,7 @@ from pathlib import Path
 from esphome import automation
 import esphome.codegen as cg
 import esphome.config_validation as cv
+import esphome.final_validate as fv
 from esphome.components import (
     binary_sensor as esphome_binary_sensor,
     button as esphome_button,
@@ -256,6 +257,24 @@ def sec_touch_entries(entries):
 def sec_touch_fans(fans):
     """The sec_touch entries of a `fan:` list, raw or validated."""
     return sec_touch_entries(fans)
+
+
+def unique_fan_number(domain):
+    """A platform's FINAL_VALIDATE_SCHEMA: refuses the entry it validates when another sec_touch entry of `domain`
+    has its fan_number. The hub keeps one entity per pair, the last registered, while a config reader may take the
+    first."""
+
+    def validate(config):
+        fan_number = config[CONF_FAN_NUMBER]
+        entries = sec_touch_entries(fv.full_config.get().get(domain))
+        if [entry[CONF_FAN_NUMBER] for entry in entries].count(fan_number) > 1:
+            raise cv.Invalid(
+                f"{CONF_FAN_NUMBER} {fan_number} is listed twice in {domain}",
+                path=[CONF_FAN_NUMBER],
+            )
+        return config
+
+    return validate
 
 
 def _raw_fan_number(fan):

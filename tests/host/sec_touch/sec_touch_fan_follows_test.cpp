@@ -246,6 +246,28 @@ TEST_F(FanFollowsTest, PickingAutomaticTimeFromAnOnFanShowsTheProgramsSpeedAtOnc
   this->expect_shown(true, SOME_NORMAL_LEVEL, AUTOMATIC_TIME_NAME);
 }
 
+TEST_F(FanFollowsTest, RePickingAutomaticTimeWritesItAgainAndKeepsShowingTheProgram) {
+  SecTouchModeSelect mode{&this->hub_, PAIR_LEVEL_ID};
+  this->set_up_mode_select(mode);
+  this->follow();
+  this->panel_answers_every_input(AUTOMATIC_TIME_LEVEL, SOME_NORMAL_LEVEL, SOME_NORMAL_LEVEL);
+  this->expect_shown(true, SOME_NORMAL_LEVEL, AUTOMATIC_TIME_NAME);
+  this->shown_.clear();
+
+  mode.make_call().set_option(AUTOMATIC_TIME_NAME).perform();
+  ASSERT_EQ(this->send_next_task(), set_frame(PAIR_LEVEL_ID, std::to_string(AUTOMATIC_TIME_LEVEL)));
+  this->uart_.push_rx(ack_frame());
+  this->hub_.loop_times(3);
+  this->panel_answers_pair_level(AUTOMATIC_TIME_LEVEL);
+
+  for (const Shown &shown : this->shown_) {
+    EXPECT_TRUE(shown.on);
+    EXPECT_EQ(shown.speed, SOME_NORMAL_LEVEL);
+    EXPECT_EQ(shown.preset, AUTOMATIC_TIME_NAME);
+  }
+  this->expect_shown(true, SOME_NORMAL_LEVEL, AUTOMATIC_TIME_NAME);
+}
+
 // The live state has no state until the pair's level reads well: a clock answer before the read-back brings one.
 TEST_F(FanFollowsTest, PickingAutomaticTimeBeforeThePairLevelReadsWellNeverShowsTheFanOn) {
   SecTouchModeSelect mode{&this->hub_, PAIR_LEVEL_ID};

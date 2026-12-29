@@ -9,6 +9,7 @@ from . import (
     SECTouchComponent,
     FAN_LEVEL_IDS,
     FAN_LABEL_IDS,
+    unique_fan_number,
 )
 
 
@@ -34,6 +35,8 @@ CONFIG_SCHEMA = cv.All(
         }
     ),
 )
+
+FINAL_VALIDATE_SCHEMA = unique_fan_number(text_sensor.DOMAIN)
 
 
 async def to_code(config):

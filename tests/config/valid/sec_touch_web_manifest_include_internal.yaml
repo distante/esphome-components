@@ -1,6 +1,6 @@
-# The control page's manifest when web_server serves internal entities: pair 1's fan and mode select are internal,
-# and the page lists both. Its mode text has no name of its own and sits on a sub-device, so it takes the device's
-# name rather than the friendly name.
+# The control page's manifest when web_server serves internal entities: pair 1's fan, mode select and mode text are
+# internal, and the page lists all three. Its mode text has no name of its own and sits on a sub-device, so it takes
+# the device's name rather than the friendly name.
 # The wifi credentials are placeholders: the build never connects.
 
 esphome:
@@ -62,6 +62,7 @@ text_sensor:
     mode_text:
       name: None
       device_id: pair_1_panel
+      internal: true
 
 sec_touch_web:
   id: control_page

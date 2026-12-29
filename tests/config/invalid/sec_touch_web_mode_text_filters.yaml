@@ -1,0 +1,58 @@
+# expect-error: sec_touch_web matches each shown pair's `mode_text:` against its raw words, so it takes no `filters:`: remove them from the pair with fan_number 2
+
+# Pair 2's mode_text translates its words with a filter.
+
+esphome:
+  name: sec-touch-web-mt-filters
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
+  - platform: sec_touch
+    fan_number: 2
+    name: "Küche"
+    write_failed:
+      name: "Küche write failed"
+
+text_sensor:
+  - platform: sec_touch
+    fan_number: 1
+    mode_text:
+      name: "Kellerraum Mode"
+  - platform: sec_touch
+    fan_number: 2
+    mode_text:
+      name: "Küche Mode"
+      filters:
+        - map:
+            - Off -> Aus
+
+sec_touch_web:

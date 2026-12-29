@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "sec_touch/fan/fan_display.h"
 #include "sec_touch/fan_level.h"
@@ -11,20 +12,19 @@
 #include "sec_touch_web/control_route.h"
 
 using esphome::sec_touch::AUTOMATIC_CO2_NAME;
-using esphome::sec_touch::AUTOMATIC_HUMIDITY_NAME;
-using esphome::sec_touch::AUTOMATIC_TIME_NAME;
 using esphome::sec_touch::BURST_NAME;
 using esphome::sec_touch::CONTROL_MODE_PATH;
 using esphome::sec_touch::control_route;
 using esphome::sec_touch::ControlRoute;
 using esphome::sec_touch::FAN_LEVEL_IDS;
+using esphome::sec_touch::LEVEL_NAMES;
+using esphome::sec_touch::LevelName;
 using esphome::sec_touch::HttpMethod;
 using esphome::sec_touch::MODE_TEXT_OFF;
 using esphome::sec_touch::MODE_VALUE_CAP;
 using esphome::sec_touch::mode_request_from;
 using esphome::sec_touch::ModeRequestError;
 using esphome::sec_touch::NORMAL_PRESET_NAME;
-using esphome::sec_touch::SLEEP_NAME;
 using esphome::sec_touch::SNIFFER_PROBE_PATH;
 
 namespace {
@@ -122,8 +122,8 @@ TEST(ControlRoute, OnlyAPostIsAModeWrite) {
 }
 
 TEST(ControlRoute, OtherPostPathsAreNotOurs) {
-  EXPECT_EQ(post("/sec_touch/mode/"), ControlRoute::ROUTE_NONE);
-  EXPECT_EQ(post("/sec_touch/modes"), ControlRoute::ROUTE_NONE);
+  EXPECT_EQ(post(std::string(CONTROL_MODE_PATH) + "/"), ControlRoute::ROUTE_NONE);
+  EXPECT_EQ(post(std::string(CONTROL_MODE_PATH) + "s"), ControlRoute::ROUTE_NONE);
   EXPECT_EQ(post("/sec_touch"), ControlRoute::ROUTE_NONE);
   EXPECT_EQ(post("/fan/Pair 1/turn_on"), ControlRoute::ROUTE_NONE);
   EXPECT_EQ(post(SNIFFER_PROBE_PATH), ControlRoute::ROUTE_NONE);
@@ -180,9 +180,13 @@ TEST(ModeRequest, AModeOfTheCapFits) {
   EXPECT_EQ(request.mode, mode);
 }
 
+// LEVEL_NAMES names every special preset; Normal spans several levels, so it has no entry there.
 TEST(ModeRequest, EveryModeSelectOptionFitsTheCapAsSent) {
-  for (const char *option : {MODE_TEXT_OFF, NORMAL_PRESET_NAME, BURST_NAME, AUTOMATIC_HUMIDITY_NAME, AUTOMATIC_CO2_NAME,
-                             AUTOMATIC_TIME_NAME, SLEEP_NAME}) {
+  std::vector<const char *> options = {MODE_TEXT_OFF, NORMAL_PRESET_NAME};
+  for (const LevelName &level : LEVEL_NAMES) {
+    options.push_back(level.name);
+  }
+  for (const char *option : options) {
     const std::string sent = percent_encoded(option);
     EXPECT_LE(sent.size(), MODE_VALUE_CAP) << sent;
     EXPECT_EQ(mode_request_from(mode_uri("fan_number=1&mode=" + sent)).error, ModeRequestError::MODE_REQUEST_OK)

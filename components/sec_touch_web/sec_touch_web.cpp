@@ -96,8 +96,7 @@ void SecTouchWeb::serve_mode_(AsyncWebServerRequest *request) {
     return;
   }
   ESP_LOGD(TAG, "Mode write: fan_number %u, %s", static_cast<unsigned>(parsed.fan_number), option);
-  // The fan and its hub run on the main loop; this runs on the httpd task. A Not Connected pair writes nothing and
-  // reports no outcome, so the page offers no mode for it.
+  // The fan and its hub run on the main loop; this runs on the httpd task.
   this->defer([fan, option]() { fan->write_mode(option); });
   request->send(200);
 #endif

@@ -13,7 +13,7 @@ namespace sec_touch {
 struct FanCommand {
   std::optional<bool> state;
   std::optional<int> speed;
-  /// Panel level of a newly picked preset: NORMAL_PRESET_LEVEL, or BURST_LEVEL..SLEEP_LEVEL for a special mode.
+  /// Panel level of the call's preset: NORMAL_PRESET_LEVEL, or BURST_LEVEL..SLEEP_LEVEL for a special mode.
   std::optional<int> preset_level;
 };
 

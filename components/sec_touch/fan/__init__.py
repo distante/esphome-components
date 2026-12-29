@@ -3,7 +3,6 @@ import logging
 from esphome.components import event, fan
 import esphome.config_validation as cv
 import esphome.codegen as cg
-import esphome.final_validate as fv
 from esphome.const import CONF_ID, CONF_OUTPUT_ID, ENTITY_CATEGORY_DIAGNOSTIC
 from .. import (
     CONF_FAN_NUMBER,
@@ -16,7 +15,7 @@ from .. import (
     SECTouchComponent,
     FAN_LEVEL_IDS,
     FAN_LABEL_IDS,
-    sec_touch_fans,
+    unique_fan_number,
     live_state_id,
     time_program_id,
     WriteFailedEvent,
@@ -81,18 +80,7 @@ CONFIG_SCHEMA = cv.All(
 )
 
 
-def _final_validate(config):
-    fan_number = config[CONF_FAN_NUMBER]
-    fans = sec_touch_fans(fv.full_config.get().get("fan"))
-    if [fan[CONF_FAN_NUMBER] for fan in fans].count(fan_number) > 1:
-        raise cv.Invalid(
-            f"{CONF_FAN_NUMBER} {fan_number} is listed twice in fan",
-            path=[CONF_FAN_NUMBER],
-        )
-    return config
-
-
-FINAL_VALIDATE_SCHEMA = _final_validate
+FINAL_VALIDATE_SCHEMA = unique_fan_number(fan.DOMAIN)
 
 
 async def to_code(config):

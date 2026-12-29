@@ -158,6 +158,15 @@ Enforces [Code comments](../coding-standards/SKILL.md#code-comments).
 
 Done when each hit is reported with its `file:line`, the bullet it breaks, and its trimmed text or "delete".
 
+## An ordering claim holds on every start path
+
+Enforces [Error handling](../coding-standards/SKILL.md#c-style) and the "What the code can't say" bullet of [Code comments](../coding-standards/SKILL.md#code-comments): code that relies on an order, and a comment that states one, hold for every config.
+
+1. For each claim the diff relies on or states about which of two parties sets up, registers or runs first (setup priorities, handler registration order, listener order), list every path on which each party starts: `setup()`, `loop()`, a later `start()`, per config (with or without networks, a fallback, a missing component).
+2. Check the claim on each path. Example: a comment said the captive portal adds its HTTP handler after web_server's, true for a fallback AP started from `loop()`, but an AP-only boot starts the portal during Wi-Fi setup, before both.
+
+Done when each ordering claim lists its start paths, and each path where it fails is reported with its `file:line`.
+
 ## A grown set leaves no stale list behind
 
 Enforces [Reuse existing definitions](../coding-standards/SKILL.md#reuse-existing-definitions) and the "Once" bullet of [Code comments](../coding-standards/SKILL.md#code-comments).

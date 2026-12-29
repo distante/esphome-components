@@ -119,3 +119,11 @@ _Avoid_: Split special modes, preset mode
 **Eleven-speed mode**:
 The deprecated way a fan shows its pair's level: every level 1 to 11 is a speed, so a fan can hold a special level as its speed.
 _Avoid_: Legacy mode, unsplit mode, default mode
+
+**Control page**:
+The sec_touch_web page at `/` from which a household user runs the ventilation on a phone, without Home Assistant.
+_Avoid_: Dashboard, web UI (when the stock UI could be meant)
+
+**Stock UI**:
+ESPHome's own `web_server` page, which the control page replaces at `/`. It stays reachable at `/` with the stock UI query.
+_Avoid_: Default UI, ESPHome UI, old UI

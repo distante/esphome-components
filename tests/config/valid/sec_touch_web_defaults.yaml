@@ -1,0 +1,49 @@
+# The control page with its defaults: every sec_touch fan carries write_failed, web_server is v3.
+# The wifi credentials are placeholders: the build never connects.
+
+esphome:
+  name: sec-touch-web
+
+esp32:
+  board: esp32dev
+
+logger:
+  # Compiles every ESP_LOG* call, so the compile test sees -Wformat warnings.
+  level: VERY_VERBOSE
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
+  - platform: sec_touch
+    fan_number: 2
+    name: "Küche"
+    write_failed:
+      name: "Küche write failed"
+
+sec_touch_web:
+  id: control_page

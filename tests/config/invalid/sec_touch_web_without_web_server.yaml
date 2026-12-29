@@ -1,0 +1,40 @@
+# expect-error: sec_touch_web needs `web_server:` with `version: 3`
+
+# web_server_base alone serves pages, but the control page reads and writes through web_server's REST API and
+# /events.
+
+esphome:
+  name: sec-touch-web-no-web-server
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server_base:
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
+
+sec_touch_web:

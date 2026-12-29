@@ -1,0 +1,54 @@
+# Every option set, next to the captive portal (whose Wi-Fi setup page keeps / while it runs) and the sniffer page,
+# with web_server's auth. The wifi credentials are placeholders: the build never connects.
+
+esphome:
+  name: sec-touch-web-options
+
+esp32:
+  board: esp32dev
+
+logger:
+  # Compiles every ESP_LOG* call, so the compile test sees -Wformat warnings.
+  level: VERY_VERBOSE
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_sniffer, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+  ap:
+
+captive_portal:
+
+web_server:
+  version: 3
+  auth:
+    username: fixture
+    password: fixture-password
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+sec_touch_sniffer:
+
+fan:
+  - platform: sec_touch
+    fan_number: 3
+    name: "Bad"
+    write_failed:
+      name: "Bad write failed"
+
+sec_touch_web:
+  id: control_page
+  language: de
+  stock_ui_query: stock-ui=1

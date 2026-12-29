@@ -1,0 +1,43 @@
+# expect-error: sec_touch_web shows every sec_touch fan and reports its failed writes: add `write_failed:` to the fan with fan_number 2
+
+# Pair 1's fan has the event, pair 2's has none.
+
+esphome:
+  name: sec-touch-web-no-write-failed
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
+  - platform: sec_touch
+    fan_number: 2
+    name: "Küche"
+
+sec_touch_web:

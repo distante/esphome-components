@@ -1,0 +1,41 @@
+# expect-error: stock_ui_query must be one `key=value` pair of letters, digits and - . _ ~
+
+# A bare key has no `=` to match on.
+
+esphome:
+  name: sec-touch-web-query-malformed
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
+
+sec_touch_web:
+  stock_ui_query: esphome

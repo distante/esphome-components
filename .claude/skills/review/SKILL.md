@@ -88,6 +88,15 @@ Enforces [Error handling](../coding-standards/SKILL.md#c-style): a config the va
 
 Done when each required key lists its unusable states, and each state that validation accepts is reported with its `file:line`.
 
+## A config read picks the entry the runtime keeps
+
+Enforces [Error handling](../coding-standards/SKILL.md#c-style): a config the validation accepts works, so validation and codegen judge the entry the device uses.
+
+1. For each codegen or validation read the diff adds or changes over entries that may repeat (several platform entries with one `fan_number`), find what the runtime keeps of them. A hub `register_*` that stores by ID overwrites, so the last entry wins.
+2. Check that the read takes that same entry, or that validation refuses the repeat. Example: sec_touch_web's `_pair_text_sensor` read a pair's first sec_touch `text_sensor` entry while `register_text_sensor` kept the last, so a served first entry passed the `mode_text` check while the device published to an internal second one.
+
+Done when each read over repeatable entries names the entry the runtime keeps, and each read that takes another one, with the repeat accepted, is reported with its `file:line`.
+
 ## A result that goes back to unknown clears what it showed
 
 Enforces [Error handling](../coding-standards/SKILL.md#c-style): a state that turns unknown leaves no stale value on display.

@@ -341,7 +341,7 @@ void TimeProgram::on_task_end_(const BaseTask &task, TaskEnd end) {
   if (uncompared.has_value()) {
     this->report_(task.property_id, *uncompared);
   }
-  this->bulk_.get_ended(*slot, end);
+  this->bulk_.get_ended(*slot);
   // Only the switch write's own fresh GET decides that the mask is unreadable, not a poll's GET of it.
   if (slot->field != TimeProgramField::ENABLED || !this->mask_read_pending_ || task.ticket != this->mask_get_ticket_) {
     return;

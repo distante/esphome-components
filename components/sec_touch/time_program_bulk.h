@@ -197,14 +197,15 @@ class BulkWrite {
     write->state = State::DONE;
   }
 
-  /// A GET of `slot` ended; a write still waiting for its read-back gets none. Answered but not compared means a newer
-  /// SET of the ID was queued: the bulk value isn't kept.
-  void get_ended(const TimeProgramSlot &slot, TaskEnd end) {
+  /// A GET of `slot` ended; a write still waiting for its read-back gets none: a timeout, answered or not (a scan took
+  /// the answer). A newer SET of the ID that skipped the answer came from an entity write, which replaced() already
+  /// recorded.
+  void get_ended(const TimeProgramSlot &slot) {
     Write *write = this->in_state_(slot, State::READ_BACK);
     if (write == nullptr) {
       return;
     }
-    record_(*write, end == TaskEnd::TASK_END_ANSWERED ? WriteFailure::NOT_KEPT : WriteFailure::TIMEOUT);
+    record_(*write, WriteFailure::TIMEOUT);
     write->state = State::DONE;
   }
 

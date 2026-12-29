@@ -252,7 +252,7 @@ TEST(BulkWriteReport, AWriteWithoutReadBackFails) {
     bulk.fail(time_slot(n), WriteFailure::TIMEOUT);
     bulk.set_ended(time_slot(n), false);
     bulk.set_ended(level_slot(n), true);
-    bulk.get_ended(level_slot(n), TaskEnd::TASK_END_TIMEOUT);
+    bulk.get_ended(level_slot(n));
   }
   bulk.fail(mask_slot(), WriteFailure::MASK_UNREADABLE);
 
@@ -267,8 +267,9 @@ TEST(BulkWriteReport, AWriteWithoutReadBackFails) {
   EXPECT_EQ(bulk.finish(), failed(writes));
 }
 
-// A GET answered but not compared (a newer SET was queued) can't confirm the bulk value.
-TEST(BulkWriteReport, AReadBackAnsweredButNotComparedIsNotKept) {
+// A GET answered but not compared (a scan took the answer) leaves the bulk value unconfirmed: a timeout, as the
+// pair's write_failed event names it.
+TEST(BulkWriteReport, AReadBackAnsweredButNotComparedIsATimeout) {
   BulkWrite bulk;
   bulk.begin();
   every_write_lands(bulk);
@@ -280,7 +281,33 @@ TEST(BulkWriteReport, AReadBackAnsweredButNotComparedIsNotKept) {
     bulk.read_back(time_slot(n), MATCHED);
     bulk.set_ended(level_slot(n), true);
     if (n == 5) {
-      bulk.get_ended(level_slot(n), TaskEnd::TASK_END_ANSWERED);
+      bulk.get_ended(level_slot(n));
+    } else {
+      bulk.read_back(level_slot(n), MATCHED);
+    }
+  }
+  bulk.mask_set_queued();
+  bulk.set_ended(mask_slot(), true);
+  bulk.read_back(mask_slot(), MATCHED);
+
+  EXPECT_EQ(bulk.finish(), failed({"switch time 5 level timeout"}));
+}
+
+// A newer SET of the ID skips the read-back's answer; the entity write that queued it already made the field not_kept.
+TEST(BulkWriteReport, AReplacedValueWhoseReadBackIsNotComparedStaysNotKept) {
+  BulkWrite bulk;
+  bulk.begin();
+  every_write_lands(bulk);
+  bulk.finish();
+  bulk.begin();
+
+  for (int n = 1; n <= SWITCH_TIME_COUNT; n++) {
+    bulk.set_ended(time_slot(n), true);
+    bulk.read_back(time_slot(n), MATCHED);
+    bulk.set_ended(level_slot(n), true);
+    if (n == 5) {
+      bulk.replaced(level_slot(n));
+      bulk.get_ended(level_slot(n));
     } else {
       bulk.read_back(level_slot(n), MATCHED);
     }
@@ -296,7 +323,7 @@ TEST(BulkWriteReport, AReadBackAnsweredButNotComparedIsNotKept) {
 TEST(BulkWriteReport, TheFreshMaskGetIsNoReadBack) {
   BulkWrite bulk;
   bulk.begin();
-  bulk.get_ended(mask_slot(), TaskEnd::TASK_END_ANSWERED);
+  bulk.get_ended(mask_slot());
 
   every_write_lands(bulk);
 

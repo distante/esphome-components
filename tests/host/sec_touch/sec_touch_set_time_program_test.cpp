@@ -374,7 +374,7 @@ TEST_F(SetTimeProgramTest, ACallDuringAScanIsNotConfirmed) {
   std::string expected = failed_prefix(BULK_WRITE_COUNT);
   for (TimeProgramField field : {TimeProgramField::TIME, TimeProgramField::LEVEL}) {
     for (int n = 1; n <= SWITCH_TIME_COUNT; n++) {
-      expected += failed_write(n, field, WriteFailure::NOT_KEPT) + BULK_FAILURE_SEPARATOR;
+      expected += failed_write(n, field, WriteFailure::TIMEOUT) + BULK_FAILURE_SEPARATOR;
     }
   }
   expected += failed_mask_write(WriteFailure::MASK_UNREADABLE);

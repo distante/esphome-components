@@ -14,7 +14,7 @@
 #include "esphome/components/sec_touch/time_program_bulk.h"
 #include "esphome/components/sec_touch/time_program_codec.h"
 #include "esphome/components/sec_touch/time_program_ids.h"
-#include "esphome/components/sec_touch/time_program_write.h"
+#include "esphome/components/sec_touch/property_write.h"
 
 namespace esphome::sec_touch::testing {
 

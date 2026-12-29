@@ -28,7 +28,7 @@
 #include "time_program_codec.h"
 #include "time_program_ids.h"
 #include "time_program_mask.h"
-#include "time_program_write.h"
+#include "property_write.h"
 
 namespace esphome {
 namespace sec_touch {
@@ -85,16 +85,6 @@ class TimeProgram {
   void write_program(const BulkProgram &program, BulkWriteListener *listener);
 
  protected:
-  /// What a write sent, kept until the read-back. `armed` from the SET's end until the next GET of the ID ends.
-  /// `reported` when the SET itself failed: its read-back is then no second report. `set_ticket` names the ID's
-  /// latest SET: only its end counts for a bulk write and arms the read-back.
-  struct ReadBack {
-    int expected{-1};
-    bool armed{false};
-    bool reported{false};
-    uint32_t set_ticket{0};
-  };
-
   /// Puts `id` on the pair's poll; the hub drops a foreign or repeated ID.
   void watch_(int id);
   void on_value_(int id, const std::string &raw);
@@ -102,8 +92,8 @@ class TimeProgram {
   void on_level_(int switch_time, const std::string &raw);
   void on_mask_(const std::string &raw);
   void on_task_end_(const BaseTask &task, TaskEnd end);
-  /// The read-back slot of a time-program ID of this pair, or nullptr.
-  ReadBack *read_back_(int id);
+  /// The write of a time-program ID of this pair, or nullptr.
+  PropertyWrite *write_(int id);
   /// Compares a read-back with what was sent; `actual` is -1 for a value the meaning rule marks unexpected.
   void check_read_back_(int id, int actual);
   void queue_time_(int switch_time, uint8_t hour, uint8_t minute);
@@ -133,7 +123,7 @@ class TimeProgram {
 #endif
 
   /// By time_program_block_index().
-  std::array<ReadBack, TIME_PROGRAM_IDS_PER_PAIR> read_backs_{};
+  std::array<PropertyWrite, TIME_PROGRAM_IDS_PER_PAIR> writes_{};
 
   MaskMerge mask_merge_;
   /// A mask GET is wanted: the next fresh mask applies the requested bits.

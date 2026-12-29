@@ -126,44 +126,40 @@ void TimeProgram::read_mask_fresh_() {
 
 void TimeProgram::queue_set_(int id, const char *value, int expected) {
   auto slot = time_program_slot(id);
-  ReadBack *read_back = this->read_back_(id);
-  if (!slot.has_value() || read_back == nullptr) {
+  PropertyWrite *write = this->write_(id);
+  if (!slot.has_value() || write == nullptr) {
     return;
   }
-  read_back->expected = expected;
-  read_back->set_ticket = this->hub_->add_set_task_latest_wins(TaskTargetType::TIME_PROGRAM, id, value);
-  if (read_back->set_ticket != 0) {
+  const uint32_t ticket = this->hub_->add_set_task_latest_wins(TaskTargetType::TIME_PROGRAM, id, value);
+  const std::optional<WriteFailure> failure = write->set_queued(expected, ticket);
+  if (!failure.has_value()) {
     return;
   }
   // No SET was queued, so no task end comes for it: the write ends here.
-  this->bulk_.fail(*slot, WriteFailure::TIMEOUT);
+  this->bulk_.fail(*slot, *failure);
   this->bulk_.set_ended(*slot, false);
-  this->report_(id, WriteFailure::TIMEOUT);
+  this->report_(id, *failure);
 }
 
-TimeProgram::ReadBack *TimeProgram::read_back_(int id) {
+PropertyWrite *TimeProgram::write_(int id) {
   auto slot = time_program_slot(id);
   if (!slot.has_value() || slot->pair != this->pair_) {
     return nullptr;
   }
-  return &this->read_backs_[time_program_block_index(*slot)];
+  return &this->writes_[time_program_block_index(*slot)];
 }
 
 void TimeProgram::check_read_back_(int id, int actual) {
   auto slot = time_program_slot(id);
-  ReadBack *read_back = this->read_back_(id);
-  if (!slot.has_value() || read_back == nullptr) {
+  PropertyWrite *write = this->write_(id);
+  if (!slot.has_value() || write == nullptr) {
     return;
   }
   // The one comparison of a read-back with what was sent, for the entity write and the bulk write alike.
-  const bool matched = actual == read_back->expected;
-  this->bulk_.read_back(*slot, matched);
-  if (!read_back->armed) {
-    return;
-  }
-  read_back->armed = false;
-  if (!matched && !read_back->reported) {
-    this->report_(id, WriteFailure::NOT_KEPT);
+  const PropertyWrite::Answer answer = write->answered(actual);
+  this->bulk_.read_back(*slot, answer.matched);
+  if (answer.failure.has_value()) {
+    this->report_(id, *answer.failure);
   }
 }
 
@@ -306,44 +302,39 @@ void TimeProgram::on_task_end_(const BaseTask &task, TaskEnd end) {
   if (!slot.has_value() || slot->pair != this->pair_) {
     return;
   }
-  ReadBack *read_back = this->read_back_(task.property_id);
+  PropertyWrite *write = this->write_(task.property_id);
 
   if (task.get_task_type() == TaskType::SET_DATA) {
-    auto failure = set_write_failure(end);
-    if (failure.has_value()) {
-      this->report_(task.property_id, *failure);
+    const PropertyWrite::SetEnd set_end = write->set_ended(task.ticket, end, task.dropped);
+    if (set_end.failure.has_value()) {
+      this->report_(task.property_id, *set_end.failure);
     }
     // A SET that was in flight when a newer SET of the ID was queued only reports: the newer one is the bulk write's
     // and gets the read-back.
-    if (task.ticket != read_back->set_ticket) {
+    if (!set_end.latest) {
       return;
     }
-    read_back->reported = failure.has_value();
-    if (failure.has_value()) {
-      this->bulk_.fail(*slot, *failure);
+    if (set_end.failure.has_value()) {
+      this->bulk_.fail(*slot, *set_end.failure);
     }
-    // A dropped SET gets no read-back: it was never sent, or a scan started or stopped while it was in flight. A SET
-    // that ends during a scan gets one: writes stay allowed then, so its GET does too.
-    if (task.dropped) {
+    if (!set_end.read_back) {
       this->bulk_.set_ended(*slot, false);
       return;
     }
-    read_back->armed = true;
+    // A SET that ends during a scan gets its read-back: writes stay allowed then, so its GET does too.
     const uint32_t read_back_ticket = this->hub_->add_priority_get_task(TaskTargetType::TIME_PROGRAM, task.property_id);
-    // No read-back, nothing to compare: a timeout, unless the SET already reported.
+    const std::optional<WriteFailure> unread = write->read_back_queued(read_back_ticket != 0);
     if (read_back_ticket == 0) {
-      read_back->armed = false;
       this->bulk_.fail(*slot, WriteFailure::TIMEOUT);
-      if (!read_back->reported) {
-        this->report_(task.property_id, WriteFailure::TIMEOUT);
-      }
+    }
+    if (unread.has_value()) {
+      this->report_(task.property_id, *unread);
     }
     this->bulk_.set_ended(*slot, read_back_ticket != 0);
     return;
   }
 
-  // A GET of this ID ended. A delivered answer already took the read-back; a failed GET leaves nothing to compare.
-  read_back->armed = false;
+  write->get_ended();
   this->bulk_.get_ended(*slot, end);
   // Only the switch write's own fresh GET decides that the mask is unreadable, not a poll's GET of it.
   if (slot->field != TimeProgramField::ENABLED || !this->mask_read_pending_ || task.ticket != this->mask_get_ticket_) {

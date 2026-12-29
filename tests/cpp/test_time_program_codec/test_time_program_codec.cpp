@@ -4,7 +4,7 @@
 
 #include "sec_touch/fan_level.h"
 #include "sec_touch/time_program_codec.h"
-#include "sec_touch/time_program_write.h"
+#include "sec_touch/property_write.h"
 
 using esphome::sec_touch::AUTOMATIC_CO2_LEVEL;
 using esphome::sec_touch::AUTOMATIC_CO2_NAME;

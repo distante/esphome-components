@@ -18,7 +18,7 @@
 #include "scan_outcome.h"
 #include "time_program_codec.h"
 #include "time_program_ids.h"
-#include "time_program_write.h"
+#include "property_write.h"
 
 namespace esphome {
 namespace sec_touch {

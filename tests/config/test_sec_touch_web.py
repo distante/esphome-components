@@ -16,6 +16,7 @@ from esphome.components.sec_touch import (
     CONF_RUNNING_LEVEL,
     CONF_SWITCH_TIME,
     CONF_SWITCH_TIME_IN_EFFECT,
+    CONF_SWITCH_TIMES,
     CONF_WRITE_FAILED,
 )
 from esphome.components.sec_touch.button import CONF_PROGRAM_TEXT_UPDATE, CONF_SYNC_CLOCK
@@ -33,7 +34,6 @@ from esphome.components.sec_touch_web import (
     SENSOR,
     SUMMER_VENTILATION,
     SWITCH,
-    SWITCH_TIMES,
     TEXT_SENSOR,
     TIME,
     control_page,
@@ -105,7 +105,7 @@ def test_the_manifest_lists_each_shown_pair_and_the_panel() -> None:
                 CONF_RUNNING_LEVEL: f"{TEXT_SENSOR}/{PAIR_1_DEVICE}/Running level",
                 CONF_NEXT_LEVEL: f"{TEXT_SENSOR}/{PAIR_1_DEVICE}/Next level",
                 CONF_NEXT_CHANGE: f"{TEXT_SENSOR}/{PAIR_1_DEVICE}/Next change",
-                SWITCH_TIMES: [
+                CONF_SWITCH_TIMES: [
                     {
                         CONF_SWITCH_TIME: n,
                         CONF_TIME: f"{TIME}/{PAIR_1_DEVICE}/Switch time {n} time",

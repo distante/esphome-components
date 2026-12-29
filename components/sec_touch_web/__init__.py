@@ -34,6 +34,7 @@ from esphome.components.sec_touch import (
     CONF_FIELD_ENTITIES,
     CONF_LINK_PROBLEM,
     CONF_SWITCH_TIME,
+    CONF_SWITCH_TIMES,
     CONF_TIME_PROGRAMS,
     CONF_WRITE_FAILED,
     DOMAIN as SEC_TOUCH_DOMAIN,
@@ -81,7 +82,6 @@ TIME = "time"
 PAIRS = "pairs"
 PANEL = "panel"
 SUMMER_VENTILATION = "summer_ventilation"
-SWITCH_TIMES = "switch_times"
 
 FIELD_DOMAINS = {CONF_TIME: TIME, CONF_LEVEL: SELECT, CONF_ENABLED: SWITCH}
 
@@ -182,13 +182,13 @@ def _pair(fan, full_config, names):
         _put(pair, CONF_REFRESH, names, BUTTON, program.get(CONF_REFRESH), scope)
         for live_state in LIVE_STATE_KEYS:
             _put(pair, live_state, names, TEXT_SENSOR, program.get(live_state), scope)
-        pair[SWITCH_TIMES] = []
+        pair[CONF_SWITCH_TIMES] = []
         for fields in program[CONF_FIELD_ENTITIES]:
             switch_time = fields[CONF_SWITCH_TIME]
             entry = {CONF_SWITCH_TIME: switch_time}
             for field, domain in FIELD_DOMAINS.items():
                 _put(entry, field, names, domain, fields[field], f"{scope} {CONF_SWITCH_TIME} {switch_time}")
-            pair[SWITCH_TIMES].append(entry)
+            pair[CONF_SWITCH_TIMES].append(entry)
     return pair
 
 
@@ -209,7 +209,7 @@ def _panel(full_config, names):
 def manifest(full_config):
     """The page's manifest, built from the validated config: per shown pair and for the panel, the web_server id of
     each entity the YAML declares and web_server serves, under its config key. A pair shows when web_server serves
-    its fan: one that isn't internal, or any with `include_internal:` on."""
+    its fan."""
     names = _EntityNames(full_config)
     return {
         PAIRS: [_pair(fan, full_config, names) for fan in _shown_fans(full_config, names)],

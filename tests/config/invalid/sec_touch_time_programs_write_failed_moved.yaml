@@ -1,0 +1,31 @@
+# expect-error: write_failed moved to the pair's fan: fan: - platform: sec_touch
+
+esphome:
+  name: sec-touch-write-failed-moved
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch]
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+  time_programs:
+    - fan_number: 1
+      write_failed:
+        name: "Write failed"
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"

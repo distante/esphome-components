@@ -5,11 +5,15 @@
 #include "esphome/core/component.h"
 #include "esphome/components/fan/fan.h"
 #include "esphome/components/text_sensor/text_sensor.h"
+#ifdef USE_EVENT
+#include "esphome/components/event/event.h"
+#endif
 #include "../sec_touch.h"
 #include "_fan_mode.h"
 #include "fan_control.h"
 #include "fan_display.h"
 #include "../fan_level.h"
+#include "../property_write.h"
 #include "../time_program_live_state.h"
 
 namespace esphome {
@@ -29,6 +33,16 @@ class SecTouchFan : public Component, public fan::Fan {
   void on_live_state_(const std::optional<LiveState> &state);
   /// Shows `device_level_`, with the running level when the fan follows it; publishes only a change.
   void show_device_level_();
+  /// SETs `level` through level_write_: one queued SET per level ID, then a read-back GET.
+  void write_level_(int level);
+  void on_task_end_(const BaseTask &task, TaskEnd end);
+  /// Logs a failed level write and fires write_failed.
+  void report_(WriteFailure failure);
+
+  PropertyWrite level_write_;
+#ifdef USE_EVENT
+  event::Event *write_failed_{nullptr};
+#endif
 
   /// The pair's level as last read, or the level HA last wrote until its read-back; nullopt until either.
   std::optional<int> device_level_;
@@ -52,6 +66,10 @@ class SecTouchFan : public Component, public fan::Fan {
   /// Split mode (the default): the HA fan offers only the normal levels as speeds, and the special levels as presets.
   /// Without it (eleven-speed mode) every level up to MAX_LEVEL is a speed.
   void set_split_mode(bool v) { this->split_mode_ = v; }
+#ifdef USE_EVENT
+  /// The pair's `write_failed` event; level and mode writes fire it.
+  void set_write_failed_event(event::Event *event) { this->write_failed_ = event; }
+#endif
   /// In Automatik Zeit, show the pair's running level (.specs/time-programs.md, "Fan").
   void follow_time_program(TimeProgramLiveState *live_state);
   /// What the pair's mode entities show for the fan as it is shown now.

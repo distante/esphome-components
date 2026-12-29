@@ -31,6 +31,10 @@ SecTouchFan::SecTouchFan(SECTouchComponent *parent, int level_id, int label_id)
     this->awaits_read_back_ = false;
 
     const std::optional<int> level = parse_fan_level(raw);
+    const PropertyWrite::Answer answer = this->level_write_.answered(level.value_or(UNEXPECTED_ANSWER));
+    if (answer.failure.has_value()) {
+      this->report_(*answer.failure);
+    }
     if (!level.has_value()) {
       log_unknown_value(TAG, property_id, raw);
       return;
@@ -40,6 +44,9 @@ SecTouchFan::SecTouchFan(SECTouchComponent *parent, int level_id, int label_id)
     this->device_level_ = *level;
     this->show_device_level_();
   });
+
+  this->parent->register_task_end_listener(
+      [this](const BaseTask &task, TaskEnd end) { this->on_task_end_(task, end); });
 
   this->parent->register_manual_update_listener(this->label_id, [this](int property_id, const std::string &raw) {
     text_sensor::TextSensor *label_text_sensor = this->parent->get_text_sensor(this->label_id).value_or(nullptr);
@@ -178,8 +185,7 @@ void SecTouchFan::control(const fan::FanCall &call) {
 
   if (decision.level == OFF_LEVEL) {
     ESP_LOGI(TAG, "[State Update for %d] - Turning off", this->level_id);
-    this->parent->add_set_task(
-        SetDataTask::create(TaskTargetType::LEVEL, this->level_id, std::to_string(OFF_LEVEL).c_str()));
+    this->write_level_(OFF_LEVEL);
     this->publish_state();
     return;
   }
@@ -195,11 +201,50 @@ void SecTouchFan::control(const fan::FanCall &call) {
   ESP_LOGI(TAG, "[Update for %d] - [%s] target_level: %d (ha_speed: %d)", this->level_id,
            preset_mode.has_value() ? FanModeEnum::to_string(*preset_mode).data() : "Unknown", decision.level,
            this->speed);
-  this->parent->add_set_task(
-      SetDataTask::create(TaskTargetType::LEVEL, this->level_id, std::to_string(decision.level).c_str()));
+  this->write_level_(decision.level);
 
   ESP_LOGI(TAG, "Publishing state of FAN");
   this->publish_state();
+}
+
+void SecTouchFan::write_level_(int level) {
+  const uint32_t ticket =
+      this->parent->add_set_task_latest_wins(TaskTargetType::LEVEL, this->level_id, std::to_string(level).c_str());
+  const std::optional<WriteFailure> failure = this->level_write_.set_queued(level, ticket);
+  if (failure.has_value()) {
+    this->report_(*failure);
+  }
+}
+
+void SecTouchFan::on_task_end_(const BaseTask &task, TaskEnd end) {
+  if (task.targetType != TaskTargetType::LEVEL || task.property_id != this->level_id) {
+    return;
+  }
+  if (task.get_task_type() != TaskType::SET_DATA) {
+    this->level_write_.get_ended();
+    return;
+  }
+  const PropertyWrite::SetEnd set_end = this->level_write_.set_ended(task.ticket, end, task.dropped);
+  if (set_end.failure.has_value()) {
+    this->report_(*set_end.failure);
+  }
+  if (!set_end.read_back) {
+    return;
+  }
+  const uint32_t read_back_ticket = this->parent->add_priority_get_task(TaskTargetType::LEVEL, this->level_id);
+  const std::optional<WriteFailure> unread = this->level_write_.read_back_queued(read_back_ticket != 0);
+  if (unread.has_value()) {
+    this->report_(*unread);
+  }
+}
+
+void SecTouchFan::report_(WriteFailure failure) {
+  ESP_LOGW(TAG, "Fan with property_id %d: level write failed, %s", this->level_id, write_failure_name(failure));
+#ifdef USE_EVENT
+  if (this->write_failed_ != nullptr) {
+    this->write_failed_->trigger(write_failure_name(failure));
+  }
+#endif
 }
 
 FanModeEnum::FanMode SecTouchFan::calculate_mode_from_speed(int speed) {

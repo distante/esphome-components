@@ -38,5 +38,3 @@ sec_touch:
       device_id: sec_touch_pair_2_time_program
       refresh:
         name: "Refresh"
-      write_failed:
-        name: "Write failed"

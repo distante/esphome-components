@@ -14,7 +14,6 @@ from esphome.const import (
     CONF_SORTING_WEIGHT,
     CONF_WEB_SERVER,
     ENTITY_CATEGORY_CONFIG,
-    ENTITY_CATEGORY_DIAGNOSTIC,
 )
 import yaml
 
@@ -55,7 +54,6 @@ def test_every_entity_has_its_category_and_the_pairs_device() -> None:
     entities = entities_of(entry)
     expected = {
         sec_touch.CONF_REFRESH: ENTITY_CATEGORY_CONFIG,
-        sec_touch.CONF_WRITE_FAILED: ENTITY_CATEGORY_DIAGNOSTIC,
         **{key: NO_CATEGORY for key in sec_touch.LIVE_STATE_KEYS},
     }
     # entities_of skips a missing optional entity; this fixture lists them all.

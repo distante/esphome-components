@@ -483,13 +483,6 @@ void TimeProgramEnabledSwitch::write_state(bool state) {
   this->program_->write_enabled(this->switch_time_, state);
 }
 
-#ifdef USE_EVENT
-TimeProgramWriteFailedEvent::TimeProgramWriteFailedEvent(TimeProgram *program) {
-  this->set_event_types_static(WRITE_FAILURE_NAMES.data(), WRITE_FAILURE_NAMES.size());
-  program->set_write_failed_event(this);
-}
-#endif
-
 }  // namespace sec_touch
 }  // namespace esphome
 

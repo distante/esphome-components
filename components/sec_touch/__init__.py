@@ -112,15 +112,18 @@ TimeProgramEnabledSwitch = sec_touch_ns.class_(
 TimeProgramRefreshButton = sec_touch_ns.class_(
     "TimeProgramRefreshButton", esphome_button.Button
 )
-TimeProgramWriteFailedEvent = sec_touch_ns.class_(
-    "TimeProgramWriteFailedEvent", event.Event
-)
+WriteFailedEvent = sec_touch_ns.class_("WriteFailedEvent", event.Event)
 TimeProgramLiveState = sec_touch_ns.class_("TimeProgramLiveState", cg.Component)
 
 # The domains each time-program entity needs.
 TIME_PROGRAM_DOMAINS = ["datetime", "select", "switch"]
 REFRESH_DOMAIN = "button"
 WRITE_FAILED_DOMAIN = "event"
+
+WRITE_FAILED_MOVED = (
+    f"{CONF_WRITE_FAILED} moved to the pair's fan: fan: - platform: {DOMAIN}, "
+    f"{CONF_FAN_NUMBER}: <n>, {CONF_WRITE_FAILED}:"
+)
 
 
 # A config value read as ESPHome reads a list key: one entry becomes a list of it, None and {} an empty list. For the
@@ -139,7 +142,7 @@ def AUTO_LOAD(config):
         return (
             base
             + TIME_PROGRAM_DOMAINS
-            + [REFRESH_DOMAIN, WRITE_FAILED_DOMAIN]
+            + [REFRESH_DOMAIN]
         )
     entries = _as_list(config.get(CONF_TIME_PROGRAMS))
     if not entries:
@@ -147,8 +150,6 @@ def AUTO_LOAD(config):
     loads = base + TIME_PROGRAM_DOMAINS
     if any(CONF_REFRESH in entry for entry in entries):
         loads.append(REFRESH_DOMAIN)
-    if any(CONF_WRITE_FAILED in entry for entry in entries):
-        loads.append(WRITE_FAILED_DOMAIN)
     return loads
 
 
@@ -193,9 +194,7 @@ TIME_PROGRAM_SCHEMA = FAN_PAIR_SCHEMA.extend(
         cv.Optional(CONF_REFRESH): esphome_button.button_schema(
             TimeProgramRefreshButton, entity_category=ENTITY_CATEGORY_CONFIG
         ),
-        cv.Optional(CONF_WRITE_FAILED): event.event_schema(
-            TimeProgramWriteFailedEvent, entity_category=ENTITY_CATEGORY_DIAGNOSTIC
-        ),
+        cv.Optional(CONF_WRITE_FAILED): cv.invalid(WRITE_FAILED_MOVED),
         cv.Required(CONF_FIELD_ENTITIES): cv.ensure_list(FIELD_ENTITIES_SCHEMA),
         **{
             cv.Optional(key): esphome_text_sensor.text_sensor_schema()
@@ -208,7 +207,7 @@ TIME_PROGRAM_SCHEMA = FAN_PAIR_SCHEMA.extend(
 ).extend(WEBSERVER_SORTING_SCHEMA)
 
 # The entries a pair can have besides its field entities; their own device_id and web_server win over the pair's.
-OPTIONAL_ENTITY_KEYS = (CONF_REFRESH, CONF_WRITE_FAILED) + LIVE_STATE_KEYS
+OPTIONAL_ENTITY_KEYS = (CONF_REFRESH,) + LIVE_STATE_KEYS
 
 
 def sec_touch_fans(fans):
@@ -583,12 +582,16 @@ async def _time_program_to_code(hub, entry):
         await esphome_switch.new_switch(fields[CONF_ENABLED], program, n)
     if refresh := entry.get(CONF_REFRESH):
         await esphome_button.new_button(refresh, program)
-    if write_failed := entry.get(CONF_WRITE_FAILED):
-        # The event types come from C++ (WRITE_FAILURE_NAMES).
-        failed = cg.new_Pvariable(write_failed[CONF_ID], program)
-        await event.register_event(failed, write_failed, event_types=[])
     if _live_state_keys(entry):
         await _live_state_entities_to_code(entry)
+
+
+def time_program_id(fan_number):
+    """The ID of pair `fan_number`'s time program from the validated hub config, or None when it has none."""
+    for entry in CORE.config[DOMAIN].get(CONF_TIME_PROGRAMS, []):
+        if entry[CONF_FAN_NUMBER] == fan_number:
+            return entry[CONF_ID]
+    return None
 
 
 def live_state_id(fan_number):

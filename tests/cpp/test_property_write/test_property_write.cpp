@@ -4,13 +4,13 @@
 
 using esphome::sec_touch::PropertyWrite;
 using esphome::sec_touch::TaskEnd;
+using esphome::sec_touch::UNEXPECTED_ANSWER;
 using esphome::sec_touch::WriteFailure;
 
 namespace {
 
 constexpr int SENT = 4;
 constexpr int OTHER = 6;
-constexpr int UNEXPECTED = -1;
 constexpr uint32_t NO_TICKET = 0;
 constexpr uint32_t OLDER = 7;
 constexpr uint32_t LATEST = 8;
@@ -125,7 +125,7 @@ TEST(PropertyWrite, AReadBackOfAnotherValueIsNotKept) {
 
 TEST(PropertyWrite, AnUnexpectedReadBackIsNotKept) {
   PropertyWrite write = awaiting_read_back();
-  EXPECT_EQ(write.answered(UNEXPECTED).failure, WriteFailure::NOT_KEPT);
+  EXPECT_EQ(write.answered(UNEXPECTED_ANSWER).failure, WriteFailure::NOT_KEPT);
 }
 
 TEST(PropertyWrite, OnlyTheFirstAnswerAfterTheSetIsTheReadBack) {

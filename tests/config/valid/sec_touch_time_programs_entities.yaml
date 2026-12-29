@@ -44,8 +44,6 @@ sec_touch:
       switch_times: [1, 2]
       refresh:
         name: "Refresh"
-      write_failed:
-        name: "Write failed"
       switch_time_in_effect:
         name: "Switch time in effect"
       running_level:
@@ -59,3 +57,5 @@ fan:
   platform: sec_touch
   fan_number: 1
   name: "Kellerraum"
+  write_failed:
+    name: "Kellerraum write failed"

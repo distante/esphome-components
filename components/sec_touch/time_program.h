@@ -65,6 +65,7 @@ class TimeProgram {
   void attach_level(int switch_time, TimeProgramLevelSelect *entity);
   void attach_enabled(int switch_time, TimeProgramEnabledSwitch *entity);
 #ifdef USE_EVENT
+  /// The pair's fan's `write_failed` event; this pair's time-program writes fire it too.
   void set_write_failed_event(event::Event *event) { this->write_failed_ = event; }
 #endif
 
@@ -185,14 +186,6 @@ class TimeProgramRefreshButton : public button::Button {
   void press_action() override { this->program_->refresh(); }
 
   TimeProgram *program_;
-};
-#endif
-
-#ifdef USE_EVENT
-/// The pair's `write_failed` event: its types are WRITE_FAILURE_NAMES.
-class TimeProgramWriteFailedEvent : public event::Event {
- public:
-  explicit TimeProgramWriteFailedEvent(TimeProgram *program);
 };
 #endif
 

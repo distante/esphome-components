@@ -15,6 +15,7 @@
 #include "esphome/components/sec_touch/time_program_codec.h"
 #include "esphome/components/sec_touch/time_program_ids.h"
 #include "esphome/components/sec_touch/property_write.h"
+#include "esphome/components/sec_touch/write_failed_event.h"
 
 namespace esphome::sec_touch::testing {
 
@@ -95,6 +96,7 @@ class SetTimeProgramTest : public ::testing::Test {
     this->action_.set_times(TIMES);
     this->action_.set_levels(LEVELS);
     this->action_.set_enabled(ENABLED);
+    this->program_.set_write_failed_event(&this->write_failed_);
     this->write_failed_.add_on_event_callback(
         [this](StringRef type) { this->events_.push_back(std::string(type.c_str())); });
     this->panel_[MASK_ID] = mask_text(MASK_BEFORE);
@@ -175,7 +177,7 @@ class SetTimeProgramTest : public ::testing::Test {
   TimeProgramTime time_{&this->program_, SWITCH_TIME};
   TimeProgramLevelSelect level_{&this->program_, SWITCH_TIME};
   TimeProgramEnabledSwitch enabled_{&this->program_, SWITCH_TIME};
-  TimeProgramWriteFailedEvent write_failed_{&this->program_};
+  WriteFailedEvent write_failed_;
   std::vector<std::string> events_;
   std::map<int, std::string> panel_;
 

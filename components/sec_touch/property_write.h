@@ -48,6 +48,9 @@ constexpr std::optional<WriteFailure> set_write_failure(TaskEnd end) {
   return std::nullopt;
 }
 
+/// The answer PropertyWrite::answered() takes for a value the meaning rule marks unexpected.
+inline constexpr int UNEXPECTED_ANSWER = -1;
+
 /**
  * One property ID's write, from its SET to the read-back that confirms it. The caller queues the SET and the read-back
  * GET, tells it how each ended and what the ID answered, and reports the failures it hands back. Every failed SET of
@@ -104,7 +107,7 @@ class PropertyWrite {
     }
     return WriteFailure::TIMEOUT;
   }
-  /// The ID answered `actual`, -1 for a value the meaning rule marks unexpected.
+  /// The ID answered `actual`, or UNEXPECTED_ANSWER.
   Answer answered(int actual) {
     const bool matched = actual == this->expected_;
     if (!this->armed_) {

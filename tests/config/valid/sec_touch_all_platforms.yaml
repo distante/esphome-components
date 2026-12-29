@@ -51,8 +51,6 @@ sec_touch:
     - fan_number: 1
       refresh:
         name: "Fan 1 Refresh"
-      write_failed:
-        name: "Fan 1 Write failed"
       switch_time_in_effect:
         name: "Fan 1 Switch time in effect"
       running_level:
@@ -66,6 +64,8 @@ fan:
   - platform: sec_touch
     fan_number: 1
     name: "Fan 1"
+    write_failed:
+      name: "Fan 1 Write failed"
     web_server:
       sorting_group_id: sg_fans
   - platform: sec_touch

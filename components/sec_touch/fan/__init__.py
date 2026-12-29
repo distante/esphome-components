@@ -1,13 +1,14 @@
 import logging
 
-from esphome.components import fan
+from esphome.components import event, fan
 import esphome.config_validation as cv
 import esphome.codegen as cg
 import esphome.final_validate as fv
-from esphome.const import CONF_OUTPUT_ID
+from esphome.const import CONF_ID, CONF_OUTPUT_ID, ENTITY_CATEGORY_DIAGNOSTIC
 from .. import (
     CONF_FAN_NUMBER,
     CONF_FOLLOW_TIME_PROGRAM,
+    CONF_WRITE_FAILED,
     DEFAULT_FOLLOW_TIME_PROGRAM,
     CONF_SEC_TOUCH_ID,
     FAN_PAIR_SCHEMA,
@@ -17,11 +18,22 @@ from .. import (
     FAN_LABEL_IDS,
     sec_touch_fans,
     live_state_id,
+    time_program_id,
+    WriteFailedEvent,
+    WRITE_FAILED_DOMAIN,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
 DEPENDENCIES = ["sec_touch"]
+
+
+def AUTO_LOAD(config):
+    # A falsy config is a tooling probe for the maximal set.
+    if not config or CONF_WRITE_FAILED in config:
+        return [WRITE_FAILED_DOMAIN]
+    return []
+
 
 SecTouchFan = sec_touch_ns.class_("SecTouchFan", cg.Component, fan.Fan)
 
@@ -54,6 +66,9 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_SPLIT_SPECIAL_MODES): cv.invalid(SPLIT_SPECIAL_MODES_REMOVED),
             cv.Optional(CONF_DEPRECATED_ELEVEN_SPEED_MODE, default=False): cv.boolean,
             cv.Optional(CONF_FOLLOW_TIME_PROGRAM, default=DEFAULT_FOLLOW_TIME_PROGRAM): cv.boolean,
+            cv.Optional(CONF_WRITE_FAILED): event.event_schema(
+                WriteFailedEvent, entity_category=ENTITY_CATEGORY_DIAGNOSTIC
+            ),
         }
     )
     .extend(FAN_PAIR_SCHEMA)
@@ -90,3 +105,12 @@ async def to_code(config):
         cg.add(var.follow_time_program(live_state))
     await cg.register_component(var, config)
     await fan.register_fan(var, config)
+    if write_failed := config.get(CONF_WRITE_FAILED):
+        # The event types come from C++ (WRITE_FAILURE_NAMES).
+        failed = cg.new_Pvariable(write_failed[CONF_ID])
+        await event.register_event(failed, write_failed, event_types=[])
+        cg.add(var.set_write_failed_event(failed))
+        # The pair's time-program writes fire the same event.
+        if (program_id := time_program_id(fan_number)) is not None:
+            program = await cg.get_variable(program_id)
+            cg.add(program.set_write_failed_event(failed))

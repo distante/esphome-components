@@ -63,8 +63,6 @@ sec_touch:
         name: "Refresh"
         web_server:
           sorting_group_id: group_settings
-      write_failed:
-        name: "Write failed"
       switch_time_in_effect:
         name: "Switch time in effect"
       running_level:
@@ -83,6 +81,8 @@ fan:
   - platform: sec_touch
     fan_number: 1
     name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
     web_server:
       sorting_group_id: group_1
   - platform: sec_touch

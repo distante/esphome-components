@@ -352,7 +352,7 @@ sensor:
 ## Time program live state
 
 Optional entities under a pair's `time_programs:` entry ([spec](../../.specs/time-programs.md#live-state)). The
-`time_programs:` keys themselves (`web_server` among them), the field entities, `refresh` and `write_failed` are in
+`time_programs:` keys themselves (`web_server` among them), the field entities and `refresh` are in
 the spec's [Configuration](../../.specs/time-programs.md#configuration), and `sec_touch.set_time_program` in its
 [Bulk-set action](../../.specs/time-programs.md#bulk-set-action), until this readme takes them over
 ([#80](https://github.com/distante/esphome-components/issues/80)):
@@ -427,6 +427,37 @@ fan:
     name: "Lüftung Büro"
     follow_time_program: false   # optional, default true
 ```
+
+## Write failures
+
+A pair's optional `write_failed` event sits on its fan. It fires when a write to the pair doesn't land:
+
+| Writes | From |
+|---|---|
+| Level | the fan: on, off, a speed |
+| Mode | the fan's preset, the `mode_select` |
+| Time program | the pair's `time_programs:` entities and `sec_touch.set_time_program` ([spec](../../.specs/time-programs.md#writing)) |
+
+```yaml
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:                # optional event entity, category diagnostic
+      name: "Kellerraum write failed"
+```
+
+| Type | When |
+|---|---|
+| `refused` | The panel refused the write (NAK) |
+| `timeout` | The panel didn't answer, or the write couldn't be queued |
+| `not_kept` | The value read back right after the write differs from what was sent |
+| `mask_unreadable` | Time programs only: the enabled mask couldn't be read fresh, so nothing was written |
+
+- **Read-back.** After each level or mode write the pair's level is read once more. The fan then shows what the panel holds: a write that didn't land jumps back.
+- **Latest wins.** A pair's level holds one queued SET: a newer write replaces its value. A SET already on the wire isn't touched.
+- **Not repeated.** A failed write is reported once and never sent again.
+- The event carries only its type; the log names what failed.
 
 ## Unknown values
 

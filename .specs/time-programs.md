@@ -60,8 +60,6 @@ sec_touch:
         sorting_group_id: group_1
       refresh:                    # optional button
         name: "Refresh"
-      write_failed:               # optional event entity
-        name: "Write failed"
       switch_time_in_effect:      # optional text_sensor
         name: "Switch time in effect"
       running_level:              # optional text_sensor
@@ -105,7 +103,7 @@ sec_touch:
 | `device_id` | Optional. The ID of a device the user declares in `esphome: devices:`. ESPHome 2026.11.0 requires `relation:` on each device (`esphome/esphome/core/config.py`, `DEVICE_SCHEMA`); `relation: child` fits. sec_touch copies it into the config of every entity of that pair **before** the entity schemas are validated, so ESPHome's per-device duplicate-name check, the API and MQTT see it. |
 | Without `device_id` | The pair's entities sit on the node's device, and each default name gets the pair name in front: `Kellerraum Switch time 1 time`. |
 | Package | `components/sec_touch/examples/time-program-devices.yaml` declares 6 devices, `sec_touch_pair_N_time_program`, named `Fan pair N time program`, `relation: child`. A user who wants other names or fewer devices copies its block into their own `esphome: devices:` instead. |
-| `device_id` on an optional entity entry (`refresh`, `write_failed`, live-state entries) | Wins over the pair's `device_id` for that entity. The 15 field entities always follow the pair. |
+| `device_id` on an optional entity entry (`refresh`, live-state entries) | Wins over the pair's `device_id` for that entity. The 15 field entities always follow the pair. |
 
 ---
 
@@ -121,20 +119,19 @@ Per listed switch time *N*, always created:
 | Level | `select`, options = the `LEVEL_NAMES` names the [meaning rule](#known-property-catalogue) accepts | `Switch time N level` | option index = level |
 | Enabled | `switch` | `Switch time N enabled` | bit *N−1* of the pair's enabled mask |
 
-- Names are English. With a `device_id` they are the same on every pair, and the sub-device tells them apart; without one they get the pair-name prefix ([Sub-device](#sub-device)). The field entities keep these names; only the optional entities (`refresh`, `write_failed`, live state) take the usual ESPHome `name:`.
+- Names are English. With a `device_id` they are the same on every pair, and the sub-device tells them apart; without one they get the pair-name prefix ([Sub-device](#sub-device)). The field entities keep these names; only the optional entities (`refresh`, live state) take the usual ESPHome `name:`.
 - `entity_category`:
 
   | Entities | Category |
   |---|---|
   | 15 field entities | `config`, so HA lists them in the device page's Configuration section |
   | `refresh` | `config` |
-  | `write_failed` | `diagnostic` |
   | live-state entities | none |
 
 - The switches keep `restore_mode: ALWAYS_OFF` and never call `restore()`: a boot never writes to the panel.
 - A value the [meaning rule](#known-property-catalogue) marks unexpected leaves the select, datetime and switches as they were (with no state before their first good value), logs a warning, and nothing is written.
 
-Optional per pair: `refresh` (button), `write_failed` (event), and the [live-state](#live-state) entities.
+Optional per pair: `refresh` (button) and the [live-state](#live-state) entities. The pair's `write_failed` event sits on its fan ([readme](../components/sec_touch/readme.md#write-failures), decided in [What component and YAML shape does the control page have?](https://github.com/distante/esphome-components/issues/181)); time-program writes fire it.
 
 ---
 

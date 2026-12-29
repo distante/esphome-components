@@ -1,0 +1,50 @@
+# Pair 1's fan event also gets its time program's write failures; pair 2 has no time program, pair 3 no event.
+
+esphome:
+  name: sec-touch-fan-write-failed
+
+esp32:
+  board: esp32dev
+
+logger:
+  # Compiles every ESP_LOG* call, so the compile test sees -Wformat warnings.
+  level: VERY_VERBOSE
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch]
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+  time_programs:
+    - fan_number: 1
+      id: pair_1_time_program
+    - fan_number: 3
+      id: pair_3_time_program
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    output_id: pair_1_fan
+    name: "Kellerraum"
+    write_failed:
+      id: pair_1_write_failed
+      name: "Kellerraum write failed"
+  - platform: sec_touch
+    fan_number: 2
+    output_id: pair_2_fan
+    name: "Küche"
+    write_failed:
+      id: pair_2_write_failed
+      name: "Küche write failed"
+  - platform: sec_touch
+    fan_number: 3
+    name: "Bad"

@@ -1,6 +1,7 @@
 # The control page's manifest: every entity it lists, German strings. Pair 1 has every pair entity, its time
 # program sits on a sub-device with two switch times. Pair 2 shows only its fan, write_failed and mode text, on the
-# main device: its label text is internal, which web_server doesn't serve. Pair 3's fan is internal, so the page
+# main device: its label text and its time program's running level are internal, which web_server doesn't serve, so
+# the running level may keep its filters. Its time program lists no switch time. Pair 3's fan is internal, so the page
 # leaves it out and it needs no write_failed or mode text. The panel entities are all declared; the summer
 # ventilation switch has no name of its own, so it takes the friendly name.
 # The wifi credentials are placeholders: the build never connects.
@@ -61,6 +62,14 @@ sec_touch:
         name: "Next level"
       next_change:
         name: "Next change"
+    - fan_number: 2
+      switch_times: []
+      running_level:
+        name: "Küche Running level"
+        internal: true
+        filters:
+          - map:
+              - level 3 -> Stufe 3
 
 fan:
   - platform: sec_touch

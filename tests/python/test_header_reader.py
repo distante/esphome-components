@@ -44,3 +44,16 @@ def test_an_array_of_strings_must_hold_its_declared_count(tmp_path: Path) -> Non
 def test_an_array_of_strings_holds_only_literals(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="SOME_NAMES"):
         read(tmp_path, 'constexpr std::array<const char *, 2> SOME_NAMES = {"a", OTHER};\n')
+
+
+def test_reads_an_enum_class_as_its_member_names_in_order(tmp_path: Path) -> None:
+    reader = read(tmp_path, "enum class Some : uint8_t {\n  /// First.\n  FIRST,\n  SECOND,\n};\n")
+
+    assert reader.get(reader.enums, "Some") == ["FIRST", "SECOND"]
+
+
+def test_an_enum_with_set_values_is_not_read(tmp_path: Path) -> None:
+    reader = read(tmp_path, "enum class Some : uint8_t { FIRST = 1, SECOND };\n")
+
+    with pytest.raises(ValueError, match="no Some"):
+        reader.get(reader.enums, "Some")

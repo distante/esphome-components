@@ -10,6 +10,7 @@ Each declaration read from a header must keep one of these forms:
 - `constexpr const char *` or `constexpr std::string_view` set to a string literal
 - a `std::array` of ints, of {value, name} pairs or of `const char *` string literals
 - the NAME_MAPPING string table
+- an `enum class` whose members set no values, read as its member names in order; one that sets a value is skipped
 
 Anything a reader uses that it cannot read raises. An int constant it cannot read (an expression such as
 `FRAME_BUFFER_SIZE - 1`) raises only once a reader, a table or another constant uses it. Its limits, in every header
@@ -32,6 +33,7 @@ _PAIR_TABLE = re.compile(r"\bconstexpr\s+(?:const\s+)?std::array<\w+,\s*(\w+)>\s
 _PAIR = re.compile(r"\{([^{}]*)\}")
 _STRING_TABLE = re.compile(r"\bconstexpr\s+const\s+char\s*\*\s*(\w+)\[(\w+)\]\s*=\s*\{(.*?)\};", re.S)
 _STRING_ARRAY = re.compile(r"\bconstexpr\s+std::array<const\s+char\s*\*,\s*(\w+)>\s+(\w+)\s*=\s*\{([^{}]*)\};")
+_ENUM = re.compile(r"\benum\s+class\s+(\w+)\s*(?::\s*\w+\s*)?\{([^{}]*)\};")
 
 
 def _strip_comments(source: str) -> str:
@@ -67,9 +69,18 @@ class HeaderReader:
         self.int_arrays: dict[str, list[int]] = {}
         self.pair_tables: dict[str, list[tuple[int | str, int | str]]] = {}
         self.string_tables: dict[str, list[str]] = {}
+        self.enums: dict[str, list[str]] = {}
 
     def _define(self, table: dict, name: str, value, where: str) -> None:
-        kinds = (self.ints, self.unreadable_ints, self.strings, self.int_arrays, self.pair_tables, self.string_tables)
+        kinds = (
+            self.ints,
+            self.unreadable_ints,
+            self.strings,
+            self.int_arrays,
+            self.pair_tables,
+            self.string_tables,
+            self.enums,
+        )
         if any(name in kind for kind in kinds):
             raise ValueError(f"{where}: {name} is defined twice (first in {self.defined_in[name]})")
         table[name] = value
@@ -142,6 +153,10 @@ class HeaderReader:
             items = [_string_literal(item, f"{where}: {name}") for item in _STRING.findall(body)]
             _only_separators(_STRING.sub("", body), f"{where}: {name}")
             self._define(self.string_tables, name, self._sized(size, items, name, where), where)
+        for name, body in _ENUM.findall(source):
+            members = [member.strip() for member in body.split(",") if member.strip()]
+            if all(re.fullmatch(r"\w+", member) for member in members):
+                self._define(self.enums, name, members, where)
 
     def get(self, table: dict, name: str):
         if table is self.ints and name in self.unreadable_ints:

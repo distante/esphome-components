@@ -26,8 +26,8 @@ export function pairEntityIds(pairs) {
  * The pair `fired` (live_states.mjs' fired event) is the write_failed of, and this phone's write it belongs to
  * (writes.mjs failWrite), at `now`: `{ pair, write }`, or null when it belongs to no write of a pair in `pairs`.
  */
-export function failedPairWrite(pairs, writes, fired, now) {
+export function failedPairWrite(pairs, writes, fired, protocol, now) {
   const pair = pairs.find((p) => p.write_failed === fired.id);
-  const write = pair && failWrite(writes, pair.fan_number, now);
+  const write = pair && failWrite(writes, pair.fan_number, fired.type, protocol, now);
   return write ? { pair, write } : null;
 }

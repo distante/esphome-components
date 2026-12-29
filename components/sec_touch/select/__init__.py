@@ -12,7 +12,7 @@ from .. import (
     sec_touch_fans,
 )
 from ..header_reader import HeaderReader
-from ..mode_options import HEADER_FILES as MODE_HEADER_FILES, mode_options
+from ..mode_options import mode_options, read_headers
 
 DEPENDENCIES = ["sec_touch"]
 
@@ -22,15 +22,7 @@ SecTouchModeSelect = sec_touch_ns.class_(
 
 CONF_MODE_SELECT = "mode_select"
 
-
-def _mode_options() -> list[str]:
-    reader = HeaderReader()
-    for path in MODE_HEADER_FILES:
-        reader.read(path)
-    return mode_options(reader)
-
-
-MODE_OPTIONS = _mode_options()
+MODE_OPTIONS = mode_options(read_headers(HeaderReader()))
 
 CONFIG_SCHEMA = cv.All(
     cv.COMPONENT_SCHEMA.extend(FAN_PAIR_SCHEMA).extend(

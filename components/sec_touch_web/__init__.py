@@ -158,20 +158,19 @@ def _shown_fans(full_config, names):
     return sorted(fans, key=lambda fan: fan[CONF_FAN_NUMBER])
 
 
+def _pair_entry(entries, fan_number):
+    """The first of `entries` (config entries with a fan_number) for pair `fan_number`; empty when none is."""
+    return next((entry for entry in entries if entry[CONF_FAN_NUMBER] == fan_number), {})
+
+
 def _pair_text_sensor(full_config, fan_number):
     """The sec_touch text_sensor entry of pair `fan_number`; empty when the YAML has none."""
-    for text in sec_touch_entries(full_config.get(TEXT_SENSOR)):
-        if text[CONF_FAN_NUMBER] == fan_number:
-            return text
-    return {}
+    return _pair_entry(sec_touch_entries(full_config.get(TEXT_SENSOR)), fan_number)
 
 
 def _pair_time_program(full_config, fan_number):
     """The `time_programs:` entry of pair `fan_number`; empty when the YAML has none."""
-    for program in full_config[SEC_TOUCH_DOMAIN].get(CONF_TIME_PROGRAMS, []):
-        if program[CONF_FAN_NUMBER] == fan_number:
-            return program
-    return {}
+    return _pair_entry(full_config[SEC_TOUCH_DOMAIN].get(CONF_TIME_PROGRAMS, []), fan_number)
 
 
 def _put(target, field, names, domain, entity, scope=None):

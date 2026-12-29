@@ -26,13 +26,13 @@
       button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
         border-radius: 12px; padding: 10px; cursor: pointer; }
       button:disabled { cursor: default; opacity: .4; }
-      .item { display: flex; align-items: center; gap: 10px; padding: 12px; margin-bottom: 8px; background: var(--card);
+      .item { display: flex; align-items: center; padding-right: 12px; margin-bottom: 8px; background: var(--card);
         border: 1px solid var(--line); border-radius: 14px; }
-      .item > div { flex: 1; min-width: 0; cursor: pointer; }
+      .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 12px; border: 0;
+        background: none; text-align: left; }
       .steps { display: flex; gap: 10px; }
       .steps button { width: 44px; height: 44px; padding: 0; font-size: 22px; }
       .na { opacity: .5; }
-      .na > div { cursor: default; }
       .disc { width: 40px; height: 40px; border-radius: 50%; background: var(--soft); color: var(--grey);
         display: grid; place-items: center; flex: none; }
       .on .disc { background: var(--on-soft); color: var(--on); }
@@ -55,7 +55,7 @@
         border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent;
         animation: spin .8s linear infinite; }
       @keyframes spin { to { transform: rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+      @media (prefers-reduced-motion: reduce) { *, ::after { animation: none !important; } }
       dialog { width: 100%; max-width: 480px; margin: auto auto 0; border: 0; border-radius: 18px 18px 0 0;
         padding: 0; background: var(--bg); color: inherit; }
       .sheet { padding: 14px 14px 28px; }
@@ -92,7 +92,7 @@
 import { MANIFEST } from "./manifest.mjs";
 import { LANGUAGE, STRINGS } from "./strings.mjs";
 import { PROTOCOL } from "./protocol.mjs";
-import { visiblePairs } from "./hidden_pairs.mjs";
+import { emptyListText, visiblePairs } from "./hidden_pairs.mjs";
 import { applyState } from "./live_states.mjs";
 import { failedPairWrite, pairEntityIds } from "./pair_events.mjs";
 import {
@@ -107,6 +107,7 @@ import {
 } from "./pair_view.mjs";
 import {
   FAILURE_WINDOW_MS,
+  WINDOW_TIMER_MARGIN_MS,
   dropWrite,
   failureText,
   levelWrite,
@@ -137,7 +138,7 @@ let toastTimer;
 document.documentElement.lang = LANGUAGE;
 document.title = STRINGS.title;
 for (const [id, text] of [["title", STRINGS.title], ["hint", STRINGS.hint], ["done", STRINGS.done],
-  ["level-heading", STRINGS.level], ["mode-heading", STRINGS.mode]]) {
+    ["level-heading", STRINGS.level], ["mode-heading", STRINGS.mode]]) {
   document.getElementById(id).textContent = text;
 }
 
@@ -169,7 +170,7 @@ function showToast(text) {
 
 function send(pair, write) {
   startWrite(writes, pair, write, states, PROTOCOL, Date.now());
-  setTimeout(render, FAILURE_WINDOW_MS);
+  setTimeout(render, FAILURE_WINDOW_MS + WINDOW_TIMER_MARGIN_MS);
   render();
   fetch(write.url, { method: "POST" })
     .then((response) => {
@@ -185,7 +186,7 @@ function send(pair, write) {
 }
 
 function meter(view) {
-  const node = element("div", view.ring === null ? "meter" : "meter auto");
+  const node = element("span", view.ring === null ? "meter" : "meter auto");
   node.append(...meterBars(view, PROTOCOL).map((filled) => element("i", filled ? "f" : "")));
   return node;
 }
@@ -196,15 +197,17 @@ function row(pair) {
   const item = element("li", `item${look}`);
   const disc = element("span", "disc");
   disc.innerHTML = FAN_ICON;
-  const text = element("div", "");
+  const text = element("span", "");
   const state = element("small", "", stateText(view, PROTOCOL, STRINGS));
   text.append(element("b", "", view.label), document.createElement("br"), state);
-  item.append(disc, text);
+  const open = element(view.connected ? "button" : "span", "open");
+  open.append(disc, text);
+  item.append(open);
   if (!view.connected) {
     return item;
   }
   text.append(meter(view));
-  text.onclick = () => {
+  open.onclick = () => {
     sheetPair = pair;
     render();
     sheet.showModal();
@@ -252,8 +255,10 @@ function render() {
 sheet.onclose = () => (sheetPair = null);
 sheet.onclick = (event) => event.target === sheet && sheet.close();
 
-if (pairs.length === 0) {
-  document.getElementById("pairs").replaceWith(STRINGS.no_pairs);
+const emptyText = emptyListText(MANIFEST.pairs, pairs, STRINGS);
+if (emptyText !== null) {
+  document.getElementById("pairs").replaceWith(emptyText);
+  document.getElementById("hint").hidden = true;
 } else {
   render();
   new EventSource("/events").addEventListener("state", (event) => {
@@ -263,7 +268,7 @@ if (pairs.length === 0) {
       return;
     }
     settleWrites(writes, pairs, states, PROTOCOL);
-    const failure = fired && failedPairWrite(pairs, writes, fired, Date.now());
+    const failure = fired && failedPairWrite(pairs, writes, fired, PROTOCOL, Date.now());
     if (failure) {
       showToast(failureText(viewOf(failure.pair).label, failure.write, fired.type, PROTOCOL, STRINGS));
     }

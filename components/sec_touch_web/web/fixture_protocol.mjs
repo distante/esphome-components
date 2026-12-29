@@ -5,6 +5,8 @@
 
 export const FIXTURE_PROTOCOL = {
   modePath: "/x/mode",
+  modeFanNumberKey: "pair",
+  modeKey: "option",
   offLevel: 0,
   minNormalLevel: 2,
   maxNormalLevel: 4,
@@ -14,7 +16,9 @@ export const FIXTURE_PROTOCOL = {
   automaticTimeMode: "Clock",
   modeTextOff: "Off",
   modeTextNotConnected: "Gone",
-  failures: ["refused", "timeout"],
+  modeTextUnknown: "Huh",
+  failures: ["refused", "timeout", "unmasked"],
+  timeProgramFailure: "unmasked",
 };
 
 /** Strings in the shape web/strings/<language>.json has, for the fixture protocol. */
@@ -26,7 +30,30 @@ export const FIXTURE_STRINGS = {
   level: "LEVEL",
   mode: "MODE",
   modes: { Usual: "usual", Boost: "boost", Clock: "clock" },
-  failures: { refused: "no", timeout: "silent" },
+  failures: { refused: "no", timeout: "silent", unmasked: "unmasked" },
   unsent: "unsent",
   toast: "{pair}/{what}/{reason}",
+  no_pairs: "NONE",
+  all_hidden: "HIDDEN",
 };
+
+/**
+ * The /events states of `pair` (a manifest pair), by entity id: its fan on or not at `speed`, its mode text, and its
+ * label and running level texts when given.
+ */
+export function fixtureStates(pair, options = {}) {
+  const { on = true, speed = FIXTURE_PROTOCOL.minNormalLevel, mode = FIXTURE_PROTOCOL.normalMode } = options;
+  const { label, running } = options;
+  const text = (id, value) => [id, { id, value, state: value }];
+  const map = new Map([
+    [pair.fan, { id: pair.fan, value: on, state: on ? "ON" : "OFF", speed_level: speed }],
+    text(pair.mode_text, mode),
+  ]);
+  if (label !== undefined) {
+    map.set(...text(pair.label_text, label));
+  }
+  if (running !== undefined) {
+    map.set(...text(pair.running_level, running));
+  }
+  return map;
+}

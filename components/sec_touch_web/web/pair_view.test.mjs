@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { FIXTURE_PROTOCOL as P, FIXTURE_STRINGS as S } from "./fixture_protocol.mjs";
+import { FIXTURE_PROTOCOL as P, FIXTURE_STRINGS as S, fixtureStates } from "./fixture_protocol.mjs";
 import {
   fill,
   levelButtons,
@@ -26,19 +26,7 @@ const PAIR = {
 const MIN = P.minNormalLevel;
 const TOP = P.maxNormalLevel;
 
-function states({ on = true, speed = MIN, mode = P.normalMode, label, running } = {}) {
-  const map = new Map([
-    [PAIR.fan, { id: PAIR.fan, value: on, state: on ? "ON" : "OFF", speed_level: speed }],
-    [PAIR.mode_text, { id: PAIR.mode_text, value: mode, state: mode }],
-  ]);
-  if (label !== undefined) {
-    map.set(PAIR.label_text, { id: PAIR.label_text, value: label, state: label });
-  }
-  if (running !== undefined) {
-    map.set(PAIR.running_level, { id: PAIR.running_level, value: running, state: running });
-  }
-  return map;
-}
+const states = (options) => fixtureStates(PAIR, options);
 
 const view = (options, pending = null, pair = PAIR) => pairView(pair, states(options), P, pending);
 
@@ -49,15 +37,14 @@ test("a pair whose mode text hasn't arrived is not known yet", () => {
   assert.equal(v.connected, false);
 });
 
-test("a mode text that never published, sent empty, is not known yet", () => {
-  const map = states();
-  map.set(PAIR.mode_text, { id: PAIR.mode_text, state: "" });
+test("a mode text that never published, sent empty, or the fan's unknown mode text is not known yet", () => {
+  for (const mode of ["", P.modeTextUnknown]) {
+    const v = view({ mode });
 
-  const v = pairView(PAIR, map, P, null);
-
-  assert.equal(v.known, false);
-  assert.equal(v.connected, false);
-  assert.equal(stateText(v, P, S), S.waiting);
+    assert.equal(v.known, false, mode);
+    assert.equal(v.connected, false, mode);
+    assert.equal(stateText(v, P, S), S.waiting, mode);
+  }
 });
 
 test("Normal fills the fan's speed", () => {
@@ -125,20 +112,22 @@ test("the panel's label names the pair, else the fan's name", () => {
   assert.equal(view({}).label, PAIR.name);
 });
 
-test("a level write in flight shows its level in Normal at once", () => {
-  const v = view({ mode: P.modes[0] }, { kind: "level", value: MIN });
+test("a level write in flight shows its level in Normal, on, at once", () => {
+  const v = view({ on: false, mode: P.modeTextOff }, { kind: "level", value: MIN });
 
   assert.equal(v.pending, true);
   assert.equal(v.level, MIN);
   assert.equal(v.mode, P.normalMode);
+  assert.equal(v.on, true);
   assert.equal(v.ring, null);
 });
 
-test("a level write of off shows Off", () => {
+test("a level write of off shows Off, not on", () => {
   const v = view({}, { kind: "level", value: P.offLevel });
 
   assert.equal(v.mode, P.modeTextOff);
   assert.equal(v.level, P.offLevel);
+  assert.equal(v.on, false);
 });
 
 test("a mode write in flight shows its mode and no level", () => {
@@ -202,10 +191,14 @@ test("the level buttons are off and each normal level: the filled one solid, off
   const looks = (v) => levelButtons(v, P).map((b) => `${b.level}:${b.look}`);
 
   assert.deepEqual(looks(view({ speed: MIN })), [`${P.offLevel}:`, `${MIN}:solid`, `${MIN + 1}:`, `${TOP}:`]);
-  assert.deepEqual(looks(view({ on: false, mode: P.modeTextOff })), [`${P.offLevel}:grey`, `${MIN}:`, `${MIN + 1}:`,
-    `${TOP}:`]);
-  assert.deepEqual(looks(view({ mode: P.automaticTimeMode, running: P.levelNames[TOP] })), [`${P.offLevel}:`,
-    `${MIN}:`, `${MIN + 1}:`, `${TOP}:ring`]);
+  assert.deepEqual(
+    looks(view({ on: false, mode: P.modeTextOff })),
+    [`${P.offLevel}:grey`, `${MIN}:`, `${MIN + 1}:`, `${TOP}:`],
+  );
+  assert.deepEqual(
+    looks(view({ mode: P.automaticTimeMode, running: P.levelNames[TOP] })),
+    [`${P.offLevel}:`, `${MIN}:`, `${MIN + 1}:`, `${TOP}:ring`],
+  );
 });
 
 test("the level and mode buttons are disabled while a write is in flight or the pair isn't connected", () => {
@@ -218,12 +211,14 @@ test("the level and mode buttons are disabled while a write is in flight or the 
 });
 
 test("the mode buttons are the modes, the pair's mode solid", () => {
-  assert.deepEqual(modeButtons(view({ mode: P.modes[1] }), P).map((b) => `${b.mode}:${b.look}`),
-    [`${P.modes[0]}:`, `${P.modes[1]}:solid`]);
+  assert.deepEqual(
+    modeButtons(view({ mode: P.modes[1] }), P).map((b) => `${b.mode}:${b.look}`),
+    [`${P.modes[0]}:`, `${P.modes[1]}:solid`],
+  );
 });
 
 test("the state text names the level, the mode, off or not connected", () => {
-  assert.equal(stateText(view({ speed: MIN }), P, S), `L${MIN}`);
+  assert.equal(stateText(view({ speed: MIN }), P, S), fill(S.level_n, { level: MIN }));
   assert.equal(stateText(view({ on: false, mode: P.modeTextOff }), P, S), S.off);
   assert.equal(stateText(view({ mode: P.modes[0] }), P, S), S.modes[P.modes[0]]);
   assert.equal(stateText(view({ mode: P.modeTextNotConnected }), P, S), S.not_connected);
@@ -233,17 +228,17 @@ test("the state text names the level, the mode, off or not connected", () => {
 test("in Automatik Zeit the state text adds the running level", () => {
   const v = view({ mode: P.automaticTimeMode, running: P.levelNames[MIN] });
 
-  assert.equal(stateText(v, P, S), `${S.modes[P.automaticTimeMode]} · L${MIN}`);
+  assert.equal(stateText(v, P, S), `${S.modes[P.automaticTimeMode]} · ${fill(S.level_n, { level: MIN })}`);
 });
 
 test("a mode text the strings don't name shows as it is", () => {
-  assert.equal(modeLabel("Unknown", P, S), "Unknown");
+  assert.equal(modeLabel("Odd", P, S), "Odd");
   assert.equal(modeLabel(P.modeTextOff, P, S), S.off);
 });
 
 test("levels are named off or by number", () => {
   assert.equal(levelLabel(P.offLevel, P, S), S.off);
-  assert.equal(levelLabel(3, P, S), "L3");
+  assert.equal(levelLabel(MIN, P, S), fill(S.level_n, { level: MIN }));
 });
 
 test("fill replaces each named placeholder and leaves unknown ones", () => {

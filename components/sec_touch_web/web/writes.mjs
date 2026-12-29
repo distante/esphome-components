@@ -6,6 +6,12 @@ import { fill, levelLabel, modeLabel } from "./pair_view.mjs";
  */
 export const FAILURE_WINDOW_MS = 30000;
 
+/**
+ * How long past FAILURE_WINDOW_MS a timer that ends a spinner waits: a timer may fire a little before Date.now()
+ * reaches its delay, and pendingWrite would still see the window open.
+ */
+export const WINDOW_TIMER_MARGIN_MS = 100;
+
 /** web_server's REST URL of entity `id` (`<domain>/[<device>/]<name>`) with `action`. */
 function entityUrl(id, action) {
   return `/${id.split("/").map(encodeURIComponent).join("/")}/${action}`;
@@ -21,11 +27,8 @@ export function levelWrite(pair, level, protocol) {
 
 /** The write that sets pair `pair` to `mode`, a mode select option, through the control page's mode endpoint. */
 export function modeWrite(pair, mode, protocol) {
-  return {
-    kind: "mode",
-    value: mode,
-    url: `${protocol.modePath}?fan_number=${pair.fan_number}&mode=${encodeURIComponent(mode)}`,
-  };
+  const query = `${protocol.modeFanNumberKey}=${pair.fan_number}&${protocol.modeKey}=${encodeURIComponent(mode)}`;
+  return { kind: "mode", value: mode, url: `${protocol.modePath}?${query}` };
 }
 
 /** Whether `states` show `write` on `pair`. */
@@ -43,10 +46,16 @@ function landed(write, pair, states, protocol) {
 
 /**
  * Keeps `write`, just sent for `pair`, in `writes` (a Map by fan number), replacing the pair's earlier one, `now`
- * the time in ms.
+ * the time in ms. The new entry keeps the one it replaced while that one's window is open, for dropWrite.
  */
 export function startWrite(writes, pair, write, states, protocol, now) {
-  writes.set(pair.fan_number, { write, at: now, landed: landed(write, pair, states, protocol) });
+  const earlier = writes.get(pair.fan_number);
+  writes.set(pair.fan_number, {
+    write,
+    at: now,
+    landed: landed(write, pair, states, protocol),
+    earlier: earlier !== undefined && now - earlier.at < FAILURE_WINDOW_MS ? earlier : undefined,
+  });
 }
 
 /** Marks the writes `states` show as landed. */
@@ -69,23 +78,33 @@ export function pendingWrite(writes, fanNumber, now) {
 }
 
 /**
- * The write a write_failed of the pair at `now` belongs to: this phone's last write to it, within the failure
- * window; null for none. It ends the write's spinner, so /events' state shows, and keeps the write until the window
- * ends or a newer write replaces it: a second failure within the window belongs to it too.
+ * The write a write_failed of the pair, of type `type`, at `now` belongs to: this phone's last write to it, within
+ * the failure window; null for none. protocol.timeProgramFailure belongs to none: only time-program writes report
+ * it. It ends the write's spinner, so /events' state shows, and keeps the write until the window ends or a newer
+ * write replaces it: a second failure within the window belongs to it too.
  */
-export function failWrite(writes, fanNumber, now) {
+export function failWrite(writes, fanNumber, type, protocol, now) {
   const entry = writes.get(fanNumber);
-  if (entry === undefined || now - entry.at >= FAILURE_WINDOW_MS) {
+  if (entry === undefined || type === protocol.timeProgramFailure || now - entry.at >= FAILURE_WINDOW_MS) {
     return null;
   }
   entry.failed = true;
   return entry.write;
 }
 
-/** Forgets `write`, one the device didn't take, unless a newer write of the pair replaced it. */
+/**
+ * Forgets `write`, one the device didn't take, unless a newer write of the pair replaced it. The pair's earlier
+ * write, one `write` replaced within its window, takes its place again.
+ */
 export function dropWrite(writes, fanNumber, write) {
-  if (writes.get(fanNumber)?.write === write) {
+  const entry = writes.get(fanNumber);
+  if (entry?.write !== write) {
+    return;
+  }
+  if (entry.earlier === undefined) {
     writes.delete(fanNumber);
+  } else {
+    writes.set(fanNumber, entry.earlier);
   }
 }
 

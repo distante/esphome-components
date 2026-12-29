@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { hiddenFanNumbers, visiblePairs } from "./hidden_pairs.mjs";
+import { FIXTURE_STRINGS as S } from "./fixture_protocol.mjs";
+import { emptyListText, hiddenFanNumbers, visiblePairs } from "./hidden_pairs.mjs";
 
 const PAIRS = [1, 2, 3, 5].map((fan_number) => ({ fan_number }));
 
@@ -28,4 +29,13 @@ test("hide sits anywhere in the query, percent-encoded commas too", () => {
 
 test("a fan number the manifest doesn't have hides nothing", () => {
   assert.deepEqual(visiblePairs(PAIRS, "?hide=4"), PAIRS);
+});
+
+test("a list with a pair shown needs no empty-list text", () => {
+  assert.equal(emptyListText(PAIRS, visiblePairs(PAIRS, "?hide=1,2,3"), S), null);
+});
+
+test("a manifest without pairs says so; hide hiding every pair says that instead", () => {
+  assert.equal(emptyListText([], [], S), S.no_pairs);
+  assert.equal(emptyListText(PAIRS, visiblePairs(PAIRS, "?hide=1,2,3,5"), S), S.all_hidden);
 });

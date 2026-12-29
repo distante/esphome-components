@@ -21,6 +21,13 @@ _OPTION_NAMES = [
 ]
 
 
+def read_headers(reader, paths=HEADER_FILES):
+    """`reader`, a header_reader.HeaderReader, once it has read each of `paths`."""
+    for path in paths:
+        reader.read(path)
+    return reader
+
+
 def mode_options(reader) -> list[str]:
     """The options, from `reader`, a header_reader.HeaderReader that has read at least HEADER_FILES."""
     return [reader.get(reader.strings, name) for name in _OPTION_NAMES]

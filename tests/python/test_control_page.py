@@ -88,6 +88,8 @@ def test_the_protocol_holds_what_the_page_writes_and_matches() -> None:
 
 def test_the_protocol_is_read_from_the_headers(headers: dict) -> None:
     edit(headers["control_paths.h"], '"/sec_touch/mode"', '"/elsewhere"')
+    edit(headers["control_paths.h"], '"fan_number"', '"pair"')
+    edit(headers["control_paths.h"], '"mode"', '"option"')
     edit(headers["fan_level.h"], 'SLEEP_NAME = "Sleep"', 'SLEEP_NAME = "Nap"')
     edit(headers["fan_level.h"], 'NORMAL_PRESET_NAME = "Normal"', 'NORMAL_PRESET_NAME = "Usual"')
     edit(headers["fan_level.h"], 'AUTOMATIC_TIME_NAME = "Automatic Time"', 'AUTOMATIC_TIME_NAME = "Clock"')
@@ -95,11 +97,15 @@ def test_the_protocol_is_read_from_the_headers(headers: dict) -> None:
     edit(headers["fan_level.h"], "MAX_NORMAL_LEVEL = 6;", "MAX_NORMAL_LEVEL = 5;")
     edit(headers["fan_display.h"], 'MODE_TEXT_OFF = "Off"', 'MODE_TEXT_OFF = "Aus"')
     edit(headers["fan_display.h"], 'MODE_TEXT_NOT_CONNECTED = "Not Connected"', 'MODE_TEXT_NOT_CONNECTED = "Gone"')
+    edit(headers["fan_display.h"], 'MODE_TEXT_UNKNOWN = "Unknown"', 'MODE_TEXT_UNKNOWN = "Huh"')
     edit(headers["property_write.h"], '"not_kept"', '"kept_old"')
+    edit(headers["property_write.h"], '"mask_unreadable"', '"mask_lost"')
 
     protocol = parse_protocol(headers.values())
 
     assert protocol["modePath"] == "/elsewhere"
+    assert protocol["modeFanNumberKey"] == "pair"
+    assert protocol["modeKey"] == "option"
     assert protocol["modes"][-1] == "Nap"
     assert protocol["normalMode"] == "Usual"
     assert protocol["automaticTimeMode"] == "Clock"
@@ -107,7 +113,18 @@ def test_the_protocol_is_read_from_the_headers(headers: dict) -> None:
     assert protocol["maxNormalLevel"] == 5
     assert protocol["modeTextOff"] == "Aus"
     assert protocol["modeTextNotConnected"] == "Gone"
+    assert protocol["modeTextUnknown"] == "Huh"
     assert "kept_old" in protocol["failures"]
+    assert protocol["timeProgramFailure"] == "mask_lost"
+
+
+def test_the_time_program_failure_is_the_write_failure_names_entry_of_its_enum_member(headers: dict) -> None:
+    edit(headers["property_write.h"], "  NOT_KEPT,", "  MASK_UNREADABLE,")
+    edit(headers["property_write.h"], "  MASK_UNREADABLE,\n};", "  NOT_KEPT,\n};")
+
+    protocol = parse_protocol(headers.values())
+
+    assert protocol["timeProgramFailure"] == protocol["failures"][2]
 
 
 def test_the_modes_are_the_mode_select_options_without_off_and_normal() -> None:

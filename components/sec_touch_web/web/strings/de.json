@@ -1,6 +1,7 @@
 {
   "title": "Lüftung",
   "no_pairs": "Diese Konfiguration hat keine Lüfterpaare.",
+  "all_hidden": "Dieser Link blendet alle Lüfterpaare aus.",
   "not_connected": "Nicht verbunden",
   "waiting": "Warte auf das Panel",
   "off": "Aus",

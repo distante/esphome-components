@@ -15,6 +15,7 @@ const KITCHEN = {
   switch_times: [{ switch_time: 1, time: "time/Plan/Kitchen 1 time", level: "select/Plan/Kitchen 1 level" }],
 };
 const BATH = { fan_number: 2, name: "Bath", fan: "fan/Bath", write_failed: "event/Bath write failed" };
+const [REFUSED] = P.failures;
 const T = 1000;
 
 test("the ids of the shown pairs are every entity id in their manifest entries, switch times too", () => {
@@ -47,23 +48,31 @@ test("a fired write_failed belongs to its pair and to this phone's write to it w
   const write = levelWrite(BATH, P.minNormalLevel, P);
   const writes = writesTo(BATH, write, T);
 
-  assert.deepEqual(failedPairWrite([KITCHEN, BATH], writes, { id: BATH.write_failed, type: "refused" }, T + 1), {
-    pair: BATH,
-    write,
-  });
+  const fired = { id: BATH.write_failed, type: REFUSED };
+
+  assert.deepEqual(failedPairWrite([KITCHEN, BATH], writes, fired, P, T + 1), { pair: BATH, write });
+});
+
+test("a write_failed only time-program writes report belongs to no write", () => {
+  const writes = writesTo(BATH, levelWrite(BATH, P.minNormalLevel, P), T);
+  const fired = { id: BATH.write_failed, type: P.timeProgramFailure };
+
+  assert.equal(failedPairWrite([KITCHEN, BATH], writes, fired, P, T + 1), null);
 });
 
 test("a write_failed of a pair this phone didn't write to, or after the window, belongs to nothing", () => {
   const writes = writesTo(BATH, levelWrite(BATH, P.minNormalLevel, P), T);
-  const fired = { id: KITCHEN.write_failed, type: "refused" };
+  const fired = { id: KITCHEN.write_failed, type: REFUSED };
 
-  assert.equal(failedPairWrite([KITCHEN, BATH], writes, fired, T + 1), null);
+  assert.equal(failedPairWrite([KITCHEN, BATH], writes, fired, P, T + 1), null);
   const late = { ...fired, id: BATH.write_failed };
-  assert.equal(failedPairWrite([KITCHEN, BATH], writes, late, T + FAILURE_WINDOW_MS), null);
+  assert.equal(failedPairWrite([KITCHEN, BATH], writes, late, P, T + FAILURE_WINDOW_MS), null);
 });
 
 test("an event that is no shown pair's write_failed belongs to nothing", () => {
   const writes = writesTo(BATH, levelWrite(BATH, P.minNormalLevel, P), T);
 
-  assert.equal(failedPairWrite([KITCHEN, BATH], writes, { id: "event/Other write failed", type: "refused" }, T), null);
+  const fired = { id: "event/Other write failed", type: REFUSED };
+
+  assert.equal(failedPairWrite([KITCHEN, BATH], writes, fired, P, T), null);
 });

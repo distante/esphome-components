@@ -1,6 +1,7 @@
 {
   "title": "Ventilation",
   "no_pairs": "This configuration has no fan pairs.",
+  "all_hidden": "This link hides every fan pair.",
   "not_connected": "Not connected",
   "waiting": "Waiting for the panel",
   "off": "Off",

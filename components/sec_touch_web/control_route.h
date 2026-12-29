@@ -15,20 +15,21 @@ namespace sec_touch {
 
 enum class ControlRoute : uint8_t { ROUTE_NONE, ROUTE_PAGE, ROUTE_MODE };
 
-/// Longest `mode` a mode write takes, as sent (percent-encoded): room for every mode select option.
+/// Longest mode a mode write takes, as sent (percent-encoded): room for every mode select option.
 constexpr size_t MODE_VALUE_CAP = 32;
 
 /// Why a mode write is a 400. Nothing is written.
 enum class ModeRequestError : uint8_t {
   MODE_REQUEST_OK,
-  /// `fan_number` missing, not a number, or outside 1..FAN_LEVEL_IDS.size().
+  /// The fan number missing, not a number, or outside 1..FAN_LEVEL_IDS.size().
   MODE_REQUEST_BAD_FAN_NUMBER,
-  /// `mode` missing, empty, or longer than MODE_VALUE_CAP.
+  /// The mode missing, empty, or longer than MODE_VALUE_CAP.
   MODE_REQUEST_BAD_MODE,
 };
 
-/// A parsed POST to CONTROL_MODE_PATH, `?fan_number=<n>&mode=<option>`. `fan_number` and `mode` are meaningful only
-/// without an error; `mode` points into the URI and is still percent-encoded.
+/// A parsed POST to CONTROL_MODE_PATH, its query keys CONTROL_MODE_FAN_NUMBER_KEY and CONTROL_MODE_MODE_KEY.
+/// `fan_number` and `mode` are meaningful only without an error; `mode` points into the URI and is still
+/// percent-encoded.
 struct ModeRequest {
   ModeRequestError error;
   uint8_t fan_number;
@@ -37,14 +38,14 @@ struct ModeRequest {
 
 inline ModeRequest mode_request_from(std::string_view uri) {
   ModeRequest request{ModeRequestError::MODE_REQUEST_OK, 0, {}};
-  const auto fan_number_text = query_value(uri, "fan_number");
+  const auto fan_number_text = query_value(uri, CONTROL_MODE_FAN_NUMBER_KEY);
   const auto fan_number =
       fan_number_text.has_value() ? parse_bounded_uint(*fan_number_text, FAN_LEVEL_IDS.size()) : std::nullopt;
   if (!fan_number.has_value() || *fan_number == 0) {
     request.error = ModeRequestError::MODE_REQUEST_BAD_FAN_NUMBER;
     return request;
   }
-  const auto mode = query_value(uri, "mode");
+  const auto mode = query_value(uri, CONTROL_MODE_MODE_KEY);
   if (!mode.has_value() || mode->empty() || mode->size() > MODE_VALUE_CAP) {
     request.error = ModeRequestError::MODE_REQUEST_BAD_MODE;
     return request;

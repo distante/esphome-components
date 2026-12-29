@@ -122,6 +122,7 @@ def test_the_manifest_lists_each_shown_pair_and_the_panel() -> None:
                 FAN: f"{FAN}/Küche",
                 CONF_WRITE_FAILED: f"{EVENT}/Küche write failed",
                 CONF_MODE_TEXT: f"{TEXT_SENSOR}/Küche Mode",
+                CONF_SWITCH_TIMES: [],
             },
         ],
         PANEL: {

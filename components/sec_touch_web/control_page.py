@@ -27,12 +27,8 @@ MANIFEST_CONST = "MANIFEST"
 LANGUAGE_CONST = "LANGUAGE"
 STRINGS_CONST = "STRINGS"
 PROTOCOL_CONST = "PROTOCOL"
-HEADER_FILES = [
-    Path(__file__).parent / "control_paths.h",
-    SEC_TOUCH_DIR / "fan_level.h",
-    SEC_TOUCH_DIR / "fan" / "fan_display.h",
-    SEC_TOUCH_DIR / "property_write.h",
-]
+# The WriteFailure member that only time-program writes report, for the page's writes.mjs failWrite.
+_TIME_PROGRAM_FAILURE = "MASK_UNREADABLE"
 
 
 def _load_sec_touch_module(name: str):
@@ -46,7 +42,12 @@ def _load_sec_touch_module(name: str):
 
 _page_bundle = _load_sec_touch_module("page_bundle")
 HeaderReader = _load_sec_touch_module("header_reader").HeaderReader
-mode_options = _load_sec_touch_module("mode_options").mode_options
+_mode_options = _load_sec_touch_module("mode_options")
+HEADER_FILES = [
+    Path(__file__).parent / "control_paths.h",
+    *_mode_options.HEADER_FILES,
+    SEC_TOUCH_DIR / "property_write.h",
+]
 
 
 def languages() -> list[str]:
@@ -60,23 +61,26 @@ def language_strings(language: str) -> dict:
 
 def parse_protocol(header_files=HEADER_FILES) -> dict:
     """The contents of protocol.mjs, read from `header_files`."""
-    header = HeaderReader()
-    for path in header_files:
-        header.read(path)
+    header = _mode_options.read_headers(HeaderReader(), header_files)
     normal_mode = header.get(header.strings, "NORMAL_PRESET_NAME")
     mode_text_off = header.get(header.strings, "MODE_TEXT_OFF")
+    failures = header.get(header.string_tables, "WRITE_FAILURE_NAMES")
     return {
         "modePath": header.get(header.strings, "CONTROL_MODE_PATH"),
+        "modeFanNumberKey": header.get(header.strings, "CONTROL_MODE_FAN_NUMBER_KEY"),
+        "modeKey": header.get(header.strings, "CONTROL_MODE_MODE_KEY"),
         "offLevel": header.get(header.ints, "OFF_LEVEL"),
         "minNormalLevel": header.get(header.ints, "MIN_NORMAL_LEVEL"),
         "maxNormalLevel": header.get(header.ints, "MAX_NORMAL_LEVEL"),
         "levelNames": {str(level): name for level, name in header.get(header.pair_tables, "LEVEL_NAMES")},
-        "modes": [mode for mode in mode_options(header) if mode not in (mode_text_off, normal_mode)],
+        "modes": [mode for mode in _mode_options.mode_options(header) if mode not in (mode_text_off, normal_mode)],
         "normalMode": normal_mode,
         "automaticTimeMode": header.get(header.strings, "AUTOMATIC_TIME_NAME"),
         "modeTextOff": mode_text_off,
         "modeTextNotConnected": header.get(header.strings, "MODE_TEXT_NOT_CONNECTED"),
-        "failures": header.get(header.string_tables, "WRITE_FAILURE_NAMES"),
+        "modeTextUnknown": header.get(header.strings, "MODE_TEXT_UNKNOWN"),
+        "failures": failures,
+        "timeProgramFailure": failures[header.get(header.enums, "WriteFailure").index(_TIME_PROGRAM_FAILURE)],
     }
 
 

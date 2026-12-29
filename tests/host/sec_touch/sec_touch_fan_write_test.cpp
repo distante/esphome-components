@@ -165,6 +165,7 @@ TEST_F(SecTouchFanWriteTest, AFanCallWithTheCurrentPresetSetsThePresetsLevelAgai
   }
 }
 
+// Passes with or without a re-picked preset's level: it pins split mode's Normal, which keeps the speed either way.
 TEST_F(SecTouchFanWriteTest, ReWritingNormalInSplitModeKeepsTheNormalSpeed) {
   this->write_level(WRITTEN_LEVEL);
   this->send_next_task();

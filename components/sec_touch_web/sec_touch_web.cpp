@@ -64,7 +64,8 @@ static const char *const BAD_MODE_MESSAGE = "mode must be a mode select option";
 static const char *const NO_FAN_MESSAGE = "the page shows no fan with this fan_number";
 
 // 200 once the write is queued for the main loop, as web_server answers its own writes: the outcome reaches the page
-// through /events, as the pair's mode_text or the fan's write_failed event.
+// through /events, as the pair's mode_text or the fan's write_failed event. A Not Connected pair writes nothing and
+// gets no outcome.
 void SecTouchWeb::serve_mode_(AsyncWebServerRequest *request) {
   const httpd_req_t *req = *request;
   const ModeRequest parsed = mode_request_from(req->uri);

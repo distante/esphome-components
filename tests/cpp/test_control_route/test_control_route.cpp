@@ -12,6 +12,7 @@
 #include "sec_touch_web/control_route.h"
 
 using esphome::sec_touch::AUTOMATIC_CO2_NAME;
+using esphome::sec_touch::BURST_LEVEL;
 using esphome::sec_touch::BURST_NAME;
 using esphome::sec_touch::CONTROL_MODE_PATH;
 using esphome::sec_touch::control_route;
@@ -19,6 +20,7 @@ using esphome::sec_touch::ControlRoute;
 using esphome::sec_touch::FAN_LEVEL_IDS;
 using esphome::sec_touch::LEVEL_NAMES;
 using esphome::sec_touch::LevelName;
+using esphome::sec_touch::MAX_LEVEL;
 using esphome::sec_touch::HttpMethod;
 using esphome::sec_touch::MODE_TEXT_OFF;
 using esphome::sec_touch::MODE_VALUE_CAP;
@@ -180,11 +182,14 @@ TEST(ModeRequest, AModeOfTheCapFits) {
   EXPECT_EQ(request.mode, mode);
 }
 
-// LEVEL_NAMES names every special preset; Normal spans several levels, so it has no entry there.
+// The special presets are LEVEL_NAMES' entries from BURST_LEVEL to MAX_LEVEL; Normal spans several levels, so it has
+// no entry there.
 TEST(ModeRequest, EveryModeSelectOptionFitsTheCapAsSent) {
   std::vector<const char *> options = {MODE_TEXT_OFF, NORMAL_PRESET_NAME};
   for (const LevelName &level : LEVEL_NAMES) {
-    options.push_back(level.name);
+    if (level.level >= BURST_LEVEL && level.level <= MAX_LEVEL) {
+      options.push_back(level.name);
+    }
   }
   for (const char *option : options) {
     const std::string sent = percent_encoded(option);

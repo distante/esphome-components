@@ -240,7 +240,6 @@ def _final_validate(config):
                 f"the fan with {CONF_FAN_NUMBER} {fan[CONF_FAN_NUMBER]} needs a `{CONF_WRITE_FAILED}:` web_server "
                 "serves"
             )
-    for fan in _shown_fans(full_config, names):
         mode_text = _pair_text_sensor(full_config, fan[CONF_FAN_NUMBER]).get(CONF_MODE_TEXT)
         if mode_text is None or not names.served(mode_text):
             raise cv.Invalid(

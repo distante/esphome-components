@@ -1,0 +1,58 @@
+# The control page's manifest with `name_add_mac_suffix:` on: the mode text has no name of its own and sits on a
+# sub-device, so it takes the device's name, which gets no MAC suffix.
+# The wifi credentials are placeholders: the build never connects.
+
+esphome:
+  name: sec-touch-web-mac-device
+  friendly_name: "Lüftung"
+  name_add_mac_suffix: true
+  devices:
+    - id: pair_1_panel
+      name: "Küche Anzeige"
+      relation: child
+
+esp32:
+  board: esp32dev
+
+logger:
+  # Compiles every ESP_LOG* call, so the compile test sees -Wformat warnings.
+  level: VERY_VERBOSE
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Küche"
+    write_failed:
+      name: "Küche write failed"
+
+text_sensor:
+  - platform: sec_touch
+    fan_number: 1
+    mode_text:
+      name: None
+      device_id: pair_1_panel
+
+sec_touch_web:
+  id: control_page

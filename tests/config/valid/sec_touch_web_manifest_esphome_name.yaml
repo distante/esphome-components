@@ -1,0 +1,49 @@
+# The control page's manifest without a friendly name: the fan and the summer ventilation switch have an empty name
+# and no device, so both take the esphome name.
+# The wifi credentials are placeholders: the build never connects.
+
+esphome:
+  name: sec-touch-web-esphome-name
+
+esp32:
+  board: esp32dev
+
+logger:
+  # Compiles every ESP_LOG* call, so the compile test sees -Wformat warnings.
+  level: VERY_VERBOSE
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: ""
+    write_failed:
+      name: "Kellerraum write failed"
+
+switch:
+  - platform: sec_touch
+    name: ""
+
+sec_touch_web:
+  id: control_page

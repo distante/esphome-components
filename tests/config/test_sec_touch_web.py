@@ -47,6 +47,8 @@ DEFAULTS = FIXTURES_DIR / "valid" / "sec_touch_web_defaults.yaml"
 OPTIONS = FIXTURES_DIR / "valid" / "sec_touch_web_options_captive_portal_sniffer.yaml"
 MANIFEST = FIXTURES_DIR / "valid" / "sec_touch_web_manifest.yaml"
 INCLUDE_INTERNAL = FIXTURES_DIR / "valid" / "sec_touch_web_manifest_include_internal.yaml"
+ESPHOME_NAME = FIXTURES_DIR / "valid" / "sec_touch_web_manifest_esphome_name.yaml"
+MAC_SUFFIX = FIXTURES_DIR / "valid" / "sec_touch_web_manifest_mac_suffix.yaml"
 # The query OPTIONS sets.
 OPTIONS_STOCK_UI_QUERY = "stock-ui=1"
 
@@ -88,7 +90,7 @@ PAIR_1_DEVICE = "Kellerraum Zeitprogramm"
 def test_the_manifest_lists_each_shown_pair_and_the_panel() -> None:
     page = bundled_control_page(MANIFEST)
 
-    assert bundled_const(page, "MANIFEST") == {
+    assert bundled_const(page, control_page.MANIFEST_CONST) == {
         PAIRS: [
             {
                 CONF_FAN_NUMBER: 1,
@@ -133,7 +135,7 @@ def test_the_manifest_lists_each_shown_pair_and_the_panel() -> None:
 def test_with_include_internal_the_manifest_lists_internal_entities() -> None:
     page = bundled_control_page(INCLUDE_INTERNAL)
 
-    assert bundled_const(page, "MANIFEST") == {
+    assert bundled_const(page, control_page.MANIFEST_CONST) == {
         PAIRS: [
             {
                 CONF_FAN_NUMBER: 1,
@@ -148,12 +150,45 @@ def test_with_include_internal_the_manifest_lists_internal_entities() -> None:
     }
 
 
+def test_without_a_friendly_name_an_unnamed_entity_takes_the_esphome_name() -> None:
+    page = bundled_control_page(ESPHOME_NAME)
+
+    assert bundled_const(page, control_page.MANIFEST_CONST) == {
+        PAIRS: [
+            {
+                CONF_FAN_NUMBER: 1,
+                CONF_NAME: "sec-touch-web-esphome-name",
+                FAN: f"{FAN}/sec-touch-web-esphome-name",
+                CONF_WRITE_FAILED: f"{EVENT}/Kellerraum write failed",
+            },
+        ],
+        PANEL: {SUMMER_VENTILATION: f"{SWITCH}/sec-touch-web-esphome-name"},
+    }
+
+
+def test_with_the_mac_suffix_an_unnamed_entity_on_a_device_takes_the_device_name() -> None:
+    page = bundled_control_page(MAC_SUFFIX)
+
+    assert bundled_const(page, control_page.MANIFEST_CONST) == {
+        PAIRS: [
+            {
+                CONF_FAN_NUMBER: 1,
+                CONF_NAME: "Küche",
+                FAN: f"{FAN}/Küche",
+                CONF_WRITE_FAILED: f"{EVENT}/Küche write failed",
+                CONF_MODE_TEXT: f"{TEXT_SENSOR}/Küche Anzeige/Küche Anzeige",
+            },
+        ],
+        PANEL: {},
+    }
+
+
 @pytest.mark.parametrize(("fixture", "language"), [(DEFAULTS, sec_touch_web.DEFAULT_LANGUAGE), (MANIFEST, "de")])
 def test_the_page_carries_the_chosen_language(fixture, language) -> None:
     page = bundled_control_page(fixture)
 
-    assert bundled_const(page, "LANGUAGE") == language
-    assert bundled_const(page, "STRINGS") == control_page.language_strings(language)
+    assert bundled_const(page, control_page.LANGUAGE_CONST) == language
+    assert bundled_const(page, control_page.STRINGS_CONST) == control_page.language_strings(language)
 
 
 def test_the_default_language_has_strings() -> None:

@@ -10,7 +10,14 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "components" / "sec_touch_web"))
 
 from bundled_page import bundled_const  # noqa: E402
-from control_page import bundle_page, languages, language_strings  # noqa: E402
+from control_page import (  # noqa: E402
+    LANGUAGE_CONST,
+    MANIFEST_CONST,
+    STRINGS_CONST,
+    bundle_page,
+    languages,
+    language_strings,
+)
 
 MANIFEST = {"pairs": [{"fan_number": 1, "name": "Küche", "fan": "fan/Küche"}], "panel": {}}
 
@@ -26,8 +33,8 @@ def test_every_language_has_the_same_strings() -> None:
 def test_only_the_chosen_language_is_bundled(language) -> None:
     page = bundle_page(MANIFEST, language)
 
-    assert bundled_const(page, "LANGUAGE") == language
-    assert bundled_const(page, "STRINGS") == language_strings(language)
+    assert bundled_const(page, LANGUAGE_CONST) == language
+    assert bundled_const(page, STRINGS_CONST) == language_strings(language)
     for other in languages():
         if other == language:
             continue
@@ -37,4 +44,4 @@ def test_only_the_chosen_language_is_bundled(language) -> None:
 
 
 def test_the_manifest_is_bundled() -> None:
-    assert bundled_const(bundle_page(MANIFEST, languages()[0]), "MANIFEST") == MANIFEST
+    assert bundled_const(bundle_page(MANIFEST, languages()[0]), MANIFEST_CONST) == MANIFEST

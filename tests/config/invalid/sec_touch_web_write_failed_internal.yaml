@@ -1,0 +1,41 @@
+# expect-error: sec_touch_web shows every sec_touch fan web_server serves and reports its failed writes: the fan with fan_number 1 needs a `write_failed:` web_server serves
+
+# Pair 1's fan is served, its write_failed is internal and web_server doesn't serve internal entities.
+
+esphome:
+  name: sec-touch-web-wf-internal
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
+      internal: true
+
+sec_touch_web:

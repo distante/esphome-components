@@ -19,6 +19,10 @@ STRINGS_DIR = WEB_DIR / "strings"
 SEC_TOUCH_DIR = Path(__file__).parent.parent / "sec_touch"
 MANIFEST_MODULE = "manifest.mjs"
 STRINGS_MODULE = "strings.mjs"
+# The consts the virtual modules export.
+MANIFEST_CONST = "MANIFEST"
+LANGUAGE_CONST = "LANGUAGE"
+STRINGS_CONST = "STRINGS"
 
 
 def _load_sec_touch_module(name: str):
@@ -44,8 +48,10 @@ def language_strings(language: str) -> dict:
 
 def _virtual_modules(manifest: dict, language: str) -> dict:
     return {
-        MANIFEST_MODULE: lambda: _page_bundle.json_const_module(MANIFEST=manifest),
-        STRINGS_MODULE: lambda: _page_bundle.json_const_module(LANGUAGE=language, STRINGS=language_strings(language)),
+        MANIFEST_MODULE: lambda: _page_bundle.json_const_module(**{MANIFEST_CONST: manifest}),
+        STRINGS_MODULE: lambda: _page_bundle.json_const_module(
+            **{LANGUAGE_CONST: language, STRINGS_CONST: language_strings(language)}
+        ),
     }
 
 

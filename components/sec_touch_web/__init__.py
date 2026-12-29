@@ -22,7 +22,6 @@ from esphome.const import (
     CONF_LEVEL,
     CONF_NAME,
     CONF_NAME_ADD_MAC_SUFFIX,
-    CONF_PLATFORM,
     CONF_REFRESH,
     CONF_TIME,
     CONF_VERSION,
@@ -42,6 +41,7 @@ from esphome.components.sec_touch import (
     WRITE_FAILED_DOMAIN as EVENT,
     emit_page,
     esp32_only,
+    sec_touch_entries,
     sec_touch_fans,
     sec_touch_ns,
 )
@@ -77,12 +77,12 @@ PAGE_ARRAY = "SEC_TOUCH_CONTROL_PAGE"
 # domains use their component's DOMAIN; datetime's DOMAIN is "datetime".
 TIME = "time"
 
-# Manifest keys for what has no config key of its own: the pair list, the panel entities, the summer ventilation
-# switch (its platform entry is the entity) and a pair's switch times.
+# Manifest keys for what has no config key of its own.
 PAIRS = "pairs"
 PANEL = "panel"
 SUMMER_VENTILATION = "summer_ventilation"
 SWITCH_TIMES = "switch_times"
+
 FIELD_DOMAINS = {CONF_TIME: TIME, CONF_LEVEL: SELECT, CONF_ENABLED: SWITCH}
 
 SecTouchWeb = sec_touch_ns.class_("SecTouchWeb", cg.Component)
@@ -107,19 +107,13 @@ CONFIG_SCHEMA = cv.All(
 )
 
 
-def _sec_touch_entries(full_config, domain):
-    """The sec_touch platform entries of `domain` in the validated config."""
-    return [entry for entry in full_config.get(domain, []) if entry.get(CONF_PLATFORM) == SEC_TOUCH_DOMAIN]
-
-
 class _EntityNames:
     """Which entities web_server serves, and the id it gives each: by its device's name, if any, and its own name."""
 
     def __init__(self, full_config):
         core = full_config[CONF_ESPHOME]
         self._devices = {device[CONF_ID].id: device[CONF_NAME] for device in core.get(CONF_DEVICES, [])}
-        # ESPHome refuses an entity without a name when there is no friendly name.
-        self._friendly_name = core.get(CONF_FRIENDLY_NAME)
+        self._app_name = core.get(CONF_FRIENDLY_NAME) or core[CONF_NAME]
         self._mac_suffix = core.get(CONF_NAME_ADD_MAC_SUFFIX, False)
         self._include_internal = full_config[WEB_SERVER].get(CONF_INCLUDE_INTERNAL, False)
 
@@ -132,8 +126,8 @@ class _EntityNames:
         return self._devices[device_id.id] if device_id is not None else None
 
     def name(self, domain, entity, place):
-        """`entity`'s name; one without a name takes its device's name, or else the friendly name. `place` says
-        where the YAML declares it, for the error."""
+        """`entity`'s name; one without a name takes its device's name, or else the friendly name, or else the
+        esphome name. `place` says where the YAML declares it, for the error."""
         if entity.get(CONF_NAME):
             return entity[CONF_NAME]
         if (device := self.device(entity)) is not None:
@@ -144,7 +138,7 @@ class _EntityNames:
                 f"{DOMAIN} can't name the {SEC_TOUCH_DOMAIN} {domain} `{place}` without `{CONF_NAME}:` when "
                 f"`{CONF_NAME_ADD_MAC_SUFFIX}` is on: give it a name"
             )
-        return self._friendly_name
+        return self._app_name
 
     def id(self, domain, entity, place):
         """`entity`'s id as web_server writes it, `<domain>/[<device name>/]<entity name>`: the path of its REST URL
@@ -175,10 +169,10 @@ def _pair(fan, full_config, names):
     pair = {CONF_FAN_NUMBER: fan_number, CONF_NAME: names.name(FAN, fan, f"{scope} {FAN}")}
     _put(pair, FAN, names, FAN, fan, scope)
     _put(pair, CONF_WRITE_FAILED, names, EVENT, fan.get(CONF_WRITE_FAILED), scope)
-    for select in _sec_touch_entries(full_config, SELECT):
+    for select in sec_touch_entries(full_config.get(SELECT)):
         if select[CONF_FAN_NUMBER] == fan_number:
             _put(pair, CONF_MODE_SELECT, names, SELECT, select[CONF_MODE_SELECT], scope)
-    for text in _sec_touch_entries(full_config, TEXT_SENSOR):
+    for text in sec_touch_entries(full_config.get(TEXT_SENSOR)):
         if text[CONF_FAN_NUMBER] == fan_number:
             _put(pair, CONF_MODE_TEXT, names, TEXT_SENSOR, text.get(CONF_MODE_TEXT), scope)
             _put(pair, CONF_LABEL_TEXT, names, TEXT_SENSOR, text.get(CONF_LABEL_TEXT), scope)
@@ -202,12 +196,12 @@ def _panel(full_config, names):
     """The manifest's panel entities: the hub's and those of the platforms without a pair."""
     panel = {}
     _put(panel, CONF_LINK_PROBLEM, names, BINARY_SENSOR, full_config[SEC_TOUCH_DOMAIN].get(CONF_LINK_PROBLEM))
-    for switch in _sec_touch_entries(full_config, SWITCH):
+    for switch in sec_touch_entries(full_config.get(SWITCH)):
         _put(panel, SUMMER_VENTILATION, names, SWITCH, switch)
-    for button in _sec_touch_entries(full_config, BUTTON):
+    for button in sec_touch_entries(full_config.get(BUTTON)):
         _put(panel, CONF_PROGRAM_TEXT_UPDATE, names, BUTTON, button.get(CONF_PROGRAM_TEXT_UPDATE))
         _put(panel, CONF_SYNC_CLOCK, names, BUTTON, button.get(CONF_SYNC_CLOCK))
-    for sensor in _sec_touch_entries(full_config, SENSOR):
+    for sensor in sec_touch_entries(full_config.get(SENSOR)):
         _put(panel, CONF_CLOCK_DRIFT, names, SENSOR, sensor.get(CONF_CLOCK_DRIFT))
     return panel
 
@@ -228,11 +222,14 @@ def _final_validate(config):
     server = full_config.get(WEB_SERVER)
     if server is None or server.get(CONF_VERSION) != WEB_SERVER_VERSION:
         raise cv.Invalid(f"{DOMAIN} needs `{WEB_SERVER}:` with `{CONF_VERSION}: {WEB_SERVER_VERSION}`")
-    for fan in _shown_fans(full_config, _EntityNames(full_config)):
-        if CONF_WRITE_FAILED not in fan:
+    names = _EntityNames(full_config)
+    for fan in _shown_fans(full_config, names):
+        write_failed = fan.get(CONF_WRITE_FAILED)
+        if write_failed is None or not names.served(write_failed):
             raise cv.Invalid(
                 f"{DOMAIN} shows every {SEC_TOUCH_DOMAIN} fan web_server serves and reports its failed writes: "
-                f"add `{CONF_WRITE_FAILED}:` to the fan with {CONF_FAN_NUMBER} {fan[CONF_FAN_NUMBER]}"
+                f"the fan with {CONF_FAN_NUMBER} {fan[CONF_FAN_NUMBER]} needs a `{CONF_WRITE_FAILED}:` web_server "
+                "serves"
             )
     manifest(full_config)
     return config

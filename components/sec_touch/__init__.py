@@ -244,13 +244,18 @@ def emit_page(array_name, page):
     cg.add_global(cg.RawExpression(f"constexpr size_t {array_name}_SIZE = {len(page)}"))
 
 
+def sec_touch_entries(entries):
+    """The sec_touch platform entries of a domain's list (`fan:`, `select:`, ...), raw or validated."""
+    return [
+        entry
+        for entry in _as_list(entries)
+        if isinstance(entry, dict) and entry.get("platform") == DOMAIN
+    ]
+
+
 def sec_touch_fans(fans):
     """The sec_touch entries of a `fan:` list, raw or validated."""
-    return [
-        fan
-        for fan in _as_list(fans)
-        if isinstance(fan, dict) and fan.get("platform") == DOMAIN
-    ]
+    return sec_touch_entries(fans)
 
 
 def _raw_fan_number(fan):

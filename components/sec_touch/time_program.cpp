@@ -312,8 +312,7 @@ void TimeProgram::on_task_end_(const BaseTask &task, TaskEnd end) {
     if (set_end.failure.has_value()) {
       this->report_(task.property_id, *set_end.failure);
     }
-    // A SET that was in flight when a newer SET of the ID was queued only reports: the newer one is the bulk write's
-    // and gets the read-back.
+    // Only the latest SET counts for a bulk write.
     if (!set_end.latest) {
       return;
     }

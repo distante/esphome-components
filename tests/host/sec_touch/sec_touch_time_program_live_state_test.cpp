@@ -177,6 +177,7 @@ TEST_F(LiveStateTest, EnablingASwitchTimeWhoseTimeNeverReadWellClearsTheState) {
   // Read twice: the second read finds the state already cleared and publishes nothing.
   for (int read = 0; read < 2; read++) {
     this->panel_answers_enabled_mask(enabled);
+    this->hub_.age_task_past_watchdog();
     this->drain();
   }
 

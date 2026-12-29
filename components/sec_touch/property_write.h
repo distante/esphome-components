@@ -124,10 +124,9 @@ class PropertyWrite {
     }
     return {matched, WriteFailure::NOT_KEPT};
   }
-  /// A GET of the ID with `ticket` ended. When it is the read-back GET and the read-back still waits, it got no
-  /// compared answer (unanswered, refused, malformed, or a scan took it; only after a garbled reply does the hub send
-  /// the GET once more first, get_retry.h): a timeout, unless the SET already reported. Another GET of the ID changes
-  /// nothing. Returns the failure to report.
+  /// A GET of the ID with `ticket` ended, after any retry get_retry.h allows. When it is the read-back GET and the
+  /// read-back still waits, it got no compared answer (unanswered, refused, malformed, or a scan took it): a timeout,
+  /// unless the SET already reported. Another GET of the ID changes nothing. Returns the failure to report.
   std::optional<WriteFailure> get_ended(uint32_t ticket) {
     if (!this->armed_ || ticket == NO_TICKET || ticket != this->read_back_ticket_) {
       return std::nullopt;

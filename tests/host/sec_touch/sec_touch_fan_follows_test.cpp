@@ -364,8 +364,10 @@ TEST_F(FanFollowsTest, ABareOnFromAutomatikZeitsSpeedWritesLevelOne) {
   this->follow();
   this->panel_answers_every_input(AUTOMATIC_TIME_LEVEL, OFF_LEVEL, OFF_LEVEL);
   this->panel_answers_enabled_mask(0);
+  this->hub_.age_task_past_watchdog();
   this->drain();
   this->panel_answers_enabled_mask(ENABLED_SWITCH_TIMES);
+  this->hub_.age_task_past_watchdog();
   this->drain();
   this->expect_shown(false, AUTOMATIC_TIME_LEVEL, AUTOMATIC_TIME_NAME);
 

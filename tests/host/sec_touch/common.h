@@ -158,6 +158,12 @@ class TestableSECTouch : public SECTouchComponent {
   void age_task_past_watchdog() { this->task_start_time_ = millis() - (TASK_TIMEOUT_MS + 1); }
 };
 
+/// The panel answers the GET in flight: its ACK, then `raw` for `property_id`, and the hub reads both.
+inline void answer_get_in_flight(TestableSECTouch &hub, FakeUART &uart, int property_id, const std::string &raw) {
+  uart.push_rx(concat(ack_frame(), data_frame(property_id, raw)));
+  hub.loop_times(3);
+}
+
 /// A real hub on a fake bus, with no delay between tasks.
 class HubOnFakeBusTest : public ::testing::Test {
  protected:
@@ -185,7 +191,9 @@ class HubOnFakeBusTest : public ::testing::Test {
   /// The panel answers the GET in flight: its ACK, then `value` for `property_id`. Returns what the hub sent meanwhile:
   /// the ACK of the data frame, then the next task.
   std::vector<uint8_t> panel_answers_get(int property_id, const std::string &value) {
-    return this->panel_replies(concat(ack_frame(), data_frame(property_id, value)));
+    this->uart_.tx.clear();
+    answer_get_in_flight(this->hub_, this->uart_, property_id, value);
+    return this->uart_.tx;
   }
 
   /// The task in flight gets no answer. Returns the next task the hub sent.
@@ -194,6 +202,16 @@ class HubOnFakeBusTest : public ::testing::Test {
     this->hub_.age_task_past_watchdog();
     this->hub_.loop_times(2);
     return this->uart_.tx;
+  }
+
+  /// Sends every queued task, each left unanswered. Returns each request that went out, in order. A task already in
+  /// flight must end first: age it past the watchdog.
+  std::vector<std::vector<uint8_t>> drain() {
+    std::vector<std::vector<uint8_t>> sent;
+    for (std::vector<uint8_t> next = this->send_next_task(); !next.empty(); next = this->panel_stays_silent()) {
+      sent.push_back(next);
+    }
+    return sent;
   }
 
   FakeUART uart_;
@@ -218,12 +236,6 @@ inline void time_out_a_get(TestableSECTouch &hub) {
   hub.loop();
   hub.age_task_past_watchdog();
   hub.loop();
-}
-
-/// The panel answers the GET in flight: its ACK, then `raw` for `property_id`, and the hub reads both.
-inline void answer_get_in_flight(TestableSECTouch &hub, FakeUART &uart, int property_id, const std::string &raw) {
-  uart.push_rx(concat(ack_frame(), data_frame(property_id, raw)));
-  hub.loop_times(3);
 }
 
 /// `[STX][NAK][ETX]`: the panel refuses a request.

@@ -83,6 +83,7 @@ sec_touch:
 | `next_change` | Needs a `time:` source; none is a config error. |
 | Live-state entries | Need this hub's `fan:` entry for that pair, which polls the pair's level ID; none is a config error. |
 | `time_programs_update_interval` | Positive time period. |
+| `write_failed` | Not a key here: it is a config error that points to the pair's fan, where the event sits ([readme](../components/sec_touch/readme.md#write-failures), decided in [What component and YAML shape does the control page have?](https://github.com/distante/esphome-components/issues/181)). |
 
 ### Sub-device
 

@@ -108,7 +108,7 @@ class TimeProgram {
   void fail_mask_write_(const char *why);
   /// Publishes each listed switch time's enabled switch from `mask` whose state differs.
   void publish_switches_(uint8_t mask);
-  /// Logs a failed write of `id` and fires write_failed. A failure that counts for a bulk write goes to bulk_ too.
+  /// Logs a failed write of `id` and fires write_failed.
   void report_(int id, WriteFailure failure);
   /// Ends the bulk write once each of its writes has ended, and tells its listener.
   void finish_bulk_write_if_done_();

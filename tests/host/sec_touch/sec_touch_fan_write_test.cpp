@@ -44,15 +44,6 @@ class SecTouchFanWriteTest : public HubOnFakeBusTest {
     return this->panel_replies(ack_frame());
   }
 
-  /// The task in flight and every task after it get no answer. Returns each request sent meanwhile, in order.
-  std::vector<std::vector<uint8_t>> leave_unanswered() {
-    std::vector<std::vector<uint8_t>> sent;
-    for (std::vector<uint8_t> next = this->panel_stays_silent(); !next.empty(); next = this->panel_stays_silent()) {
-      sent.push_back(next);
-    }
-    return sent;
-  }
-
   SecTouchFan fan_{&this->hub_, LEVEL_ID, LABEL_ID};
   SecTouchModeSelect mode_select_{&this->hub_, LEVEL_ID};
   WriteFailedEvent write_failed_;
@@ -96,8 +87,10 @@ TEST_F(SecTouchFanWriteTest, AnUnansweredLevelWriteFiresTimeout) {
   this->write_level(WRITTEN_LEVEL);
   this->send_next_task();
 
-  this->panel_stays_silent();
+  EXPECT_EQ(this->panel_stays_silent(), get_frame(LEVEL_ID));
+  EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
 
+  this->panel_answers_get(LEVEL_ID, std::to_string(OTHER_LEVEL));
   EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
 }
 
@@ -224,7 +217,8 @@ TEST_F(SecTouchFanWriteTest, ALevelWriteInFlightDroppedByAScanStopFiresTimeoutAn
   this->hub_.exit_scan_mode();
 
   EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
-  const std::vector<std::vector<uint8_t>> sent = this->leave_unanswered();
+  this->hub_.age_task_past_watchdog();
+  const std::vector<std::vector<uint8_t>> sent = this->drain();
   // Only the level poll the scan's end queues reads the level ID.
   EXPECT_EQ(std::count(sent.begin(), sent.end(), get_frame(LEVEL_ID)), 1);
 }
@@ -297,7 +291,7 @@ TEST_F(SecTouchFanWriteTest, AnOlderSetRefusedInFlightFiresOnceAndTheNewerIsRead
 TEST_F(SecTouchFanWriteTest, AnUnknownReadBackFiresNotKept) {
   this->write_acknowledged();
 
-  this->panel_replies(concat(ack_frame(), data_frame(LEVEL_ID, "3x")));
+  this->panel_answers_get(LEVEL_ID, "3x");
 
   EXPECT_EQ(this->events_, events({WriteFailure::NOT_KEPT}));
 }

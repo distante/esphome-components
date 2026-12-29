@@ -113,19 +113,6 @@ class LiveStateInputsTest : public HubOnFakeBusTest {
     this->panel_answers_get(time_program_enabled_id(PAIR), mask_text(enabled));
   }
 
-  /// Ends the task in flight unanswered, then sends every queued task, each left unanswered. Returns each request
-  /// sent, in order.
-  std::vector<std::vector<uint8_t>> drain() {
-    std::vector<std::vector<uint8_t>> sent;
-    this->hub_.age_task_past_watchdog();
-    std::vector<uint8_t> next = this->send_next_task();
-    while (!next.empty()) {
-      sent.push_back(next);
-      next = this->panel_stays_silent();
-    }
-    return sent;
-  }
-
  private:
   void panel_answers_boot_poll_(std::optional<int> never_read, const std::string &mask, int pair_level, int first,
                                 int second) {

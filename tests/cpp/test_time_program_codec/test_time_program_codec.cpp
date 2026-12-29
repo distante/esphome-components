@@ -4,7 +4,6 @@
 
 #include "sec_touch/fan_level.h"
 #include "sec_touch/time_program_codec.h"
-#include "sec_touch/property_write.h"
 
 using esphome::sec_touch::AUTOMATIC_CO2_LEVEL;
 using esphome::sec_touch::AUTOMATIC_CO2_NAME;
@@ -20,16 +19,12 @@ using esphome::sec_touch::OFF_NAME;
 using esphome::sec_touch::parse_enabled_mask;
 using esphome::sec_touch::parse_switch_time_level;
 using esphome::sec_touch::parse_switch_time_time;
-using esphome::sec_touch::set_write_failure;
 using esphome::sec_touch::SLEEP_LEVEL;
 using esphome::sec_touch::SWITCH_TIME_COUNT;
 using esphome::sec_touch::switch_time_bit;
 using esphome::sec_touch::SWITCH_TIME_LEVEL_OPTION_COUNT;
 using esphome::sec_touch::SWITCH_TIME_LEVEL_OPTIONS;
-using esphome::sec_touch::TaskEnd;
 using esphome::sec_touch::UNEXPECTED_FIELD_VALUE;
-using esphome::sec_touch::write_failure_name;
-using esphome::sec_touch::WriteFailure;
 using esphome::sec_touch::known_property_detail::MAX_ENABLED_MASK;
 
 namespace {
@@ -122,25 +117,6 @@ TEST(EnabledMask, IsWrittenAsTwoUppercaseHexDigits) {
 TEST(EnabledMask, SwitchTimeNHasBitNMinus1) {
   EXPECT_EQ(switch_time_bit(FIRST_SWITCH_TIME), 0x01);
   EXPECT_EQ(switch_time_bit(LAST_SWITCH_TIME), 0x10);
-}
-
-TEST(WriteFailure, ASetsNakIsRefusedAndItsTimeoutATimeout) {
-  EXPECT_EQ(set_write_failure(TaskEnd::TASK_END_NAK), WriteFailure::REFUSED);
-  EXPECT_EQ(set_write_failure(TaskEnd::TASK_END_TIMEOUT), WriteFailure::TIMEOUT);
-}
-
-// A corrupted ACK leaves it to the read-back (decisions: no write_failed for the SET).
-TEST(WriteFailure, AnAnsweredOrMalformedSetIsNoFailure) {
-  EXPECT_FALSE(set_write_failure(TaskEnd::TASK_END_ANSWERED).has_value());
-  EXPECT_FALSE(set_write_failure(TaskEnd::TASK_END_MALFORMED).has_value());
-}
-
-// The event types of the spec's table.
-TEST(WriteFailure, NamesAreTheEventTypes) {
-  EXPECT_EQ(text(write_failure_name(WriteFailure::REFUSED)), "refused");
-  EXPECT_EQ(text(write_failure_name(WriteFailure::TIMEOUT)), "timeout");
-  EXPECT_EQ(text(write_failure_name(WriteFailure::NOT_KEPT)), "not_kept");
-  EXPECT_EQ(text(write_failure_name(WriteFailure::MASK_UNREADABLE)), "mask_unreadable");
 }
 
 int main(int argc, char **argv) {

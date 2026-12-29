@@ -1,11 +1,15 @@
 #include <gtest/gtest.h>
 
+#include <string>
+
 #include "sec_touch/property_write.h"
 
 using esphome::sec_touch::NO_TICKET;
 using esphome::sec_touch::PropertyWrite;
+using esphome::sec_touch::set_write_failure;
 using esphome::sec_touch::TaskEnd;
 using esphome::sec_touch::UNEXPECTED_ANSWER;
+using esphome::sec_touch::write_failure_name;
 using esphome::sec_touch::WriteFailure;
 
 namespace {
@@ -244,6 +248,25 @@ TEST(PropertyWrite, ASetWithoutATicketIsNoSetOfTheWrite) {
   const PropertyWrite::SetEnd end = write.set_ended(NO_TICKET, TaskEnd::TASK_END_ANSWERED, false);
   EXPECT_FALSE(end.latest);
   EXPECT_FALSE(end.read_back);
+}
+
+TEST(WriteFailure, ASetsNakIsRefusedAndItsTimeoutATimeout) {
+  EXPECT_EQ(set_write_failure(TaskEnd::TASK_END_NAK), WriteFailure::REFUSED);
+  EXPECT_EQ(set_write_failure(TaskEnd::TASK_END_TIMEOUT), WriteFailure::TIMEOUT);
+}
+
+// A corrupted ACK leaves it to the read-back (decisions: no write_failed for the SET).
+TEST(WriteFailure, AnAnsweredOrMalformedSetIsNoFailure) {
+  EXPECT_FALSE(set_write_failure(TaskEnd::TASK_END_ANSWERED).has_value());
+  EXPECT_FALSE(set_write_failure(TaskEnd::TASK_END_MALFORMED).has_value());
+}
+
+// The event types of the readme's "Write failures" table.
+TEST(WriteFailure, NamesAreTheEventTypes) {
+  EXPECT_EQ(std::string(write_failure_name(WriteFailure::REFUSED)), "refused");
+  EXPECT_EQ(std::string(write_failure_name(WriteFailure::TIMEOUT)), "timeout");
+  EXPECT_EQ(std::string(write_failure_name(WriteFailure::NOT_KEPT)), "not_kept");
+  EXPECT_EQ(std::string(write_failure_name(WriteFailure::MASK_UNREADABLE)), "mask_unreadable");
 }
 
 int main(int argc, char **argv) {

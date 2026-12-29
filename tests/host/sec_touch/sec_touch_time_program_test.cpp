@@ -46,17 +46,6 @@ class TimeProgramTest : public HubOnFakeBusTest {
         [this](StringRef type) { this->events_.push_back(std::string(type.c_str())); });
   }
 
-  /// Sends every queued task, each left unanswered. Returns each request that went out, in order.
-  std::vector<std::vector<uint8_t>> drain() {
-    std::vector<std::vector<uint8_t>> sent;
-    std::vector<uint8_t> next = this->send_next_task();
-    while (!next.empty()) {
-      sent.push_back(next);
-      next = this->panel_stays_silent();
-    }
-    return sent;
-  }
-
   TimeProgram program_{&this->hub_, PAIR};
   TimeProgramTime first_time_{&this->program_, FIRST_SWITCH_TIME};
   TimeProgramLevelSelect first_level_{&this->program_, FIRST_SWITCH_TIME};

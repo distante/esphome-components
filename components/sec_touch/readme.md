@@ -460,7 +460,7 @@ fan:
 | The SET couldn't be queued | none |
 | A scan start dropped the queued SET, or a scan start or stop dropped it in flight | none |
 | The read-back GET couldn't be queued | —, it is the read-back |
-| The read-back GET ended without an answer to compare: none, a NAK, a malformed reply, or a scan took the answer. Only after a garbled reply does the GET go out once more first ([get_retry.h](get_retry.h)) | —, it is the read-back |
+| The read-back GET ended without an answer to compare: none, a NAK, a malformed reply, or a scan took the answer. A reply the hub drops may first earn the GET one more try ([get_retry.h](get_retry.h)) | —, it is the read-back |
 
 - **Read-back.** After each level or mode write the pair's level is read once more, unless its SET was dropped or never queued. The fan then shows what the panel holds: a write that didn't land jumps back.
 - **Its own GET.** Any answer of the property after the SET ends counts as the read-back. Only the read-back GET's own end decides a `timeout`; another GET of the property that fails, such as a newer switch write's fresh mask GET, doesn't.

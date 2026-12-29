@@ -121,6 +121,7 @@ def test_the_manifest_lists_each_shown_pair_and_the_panel() -> None:
                 CONF_NAME: "Küche",
                 FAN: f"{FAN}/Küche",
                 CONF_WRITE_FAILED: f"{EVENT}/Küche write failed",
+                CONF_MODE_TEXT: f"{TEXT_SENSOR}/Küche Mode",
             },
         ],
         PANEL: {
@@ -161,6 +162,7 @@ def test_without_a_friendly_name_an_unnamed_entity_takes_the_esphome_name() -> N
                 CONF_NAME: "sec-touch-web-esphome-name",
                 FAN: f"{FAN}/sec-touch-web-esphome-name",
                 CONF_WRITE_FAILED: f"{EVENT}/Kellerraum write failed",
+                CONF_MODE_TEXT: f"{TEXT_SENSOR}/Kellerraum Mode",
             },
         ],
         PANEL: {SUMMER_VENTILATION: f"{SWITCH}/sec-touch-web-esphome-name"},

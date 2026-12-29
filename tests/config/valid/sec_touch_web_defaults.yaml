@@ -1,4 +1,4 @@
-# The control page with its defaults: every sec_touch fan carries write_failed, web_server is v3.
+# The control page with its defaults: every sec_touch fan carries write_failed and a mode text, web_server is v3.
 # The wifi credentials are placeholders: the build never connects.
 
 esphome:
@@ -44,6 +44,16 @@ fan:
     name: "Küche"
     write_failed:
       name: "Küche write failed"
+
+text_sensor:
+  - platform: sec_touch
+    fan_number: 1
+    mode_text:
+      name: "Kellerraum Mode"
+  - platform: sec_touch
+    fan_number: 2
+    mode_text:
+      name: "Küche Mode"
 
 sec_touch_web:
   id: control_page

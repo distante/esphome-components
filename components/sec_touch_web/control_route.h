@@ -29,8 +29,8 @@ enum class ModeRequestError : uint8_t {
   MODE_REQUEST_BAD_MODE,
 };
 
-/// A parsed `POST /sec_touch/mode?fan_number=<n>&mode=<option>`. `fan_number` and `mode` are meaningful only without
-/// an error; `mode` points into the URI and is still percent-encoded.
+/// A parsed POST to CONTROL_MODE_PATH, `?fan_number=<n>&mode=<option>`. `fan_number` and `mode` are meaningful only
+/// without an error; `mode` points into the URI and is still percent-encoded.
 struct ModeRequest {
   ModeRequestError error;
   uint8_t fan_number;

@@ -38,4 +38,10 @@ fan:
       name: "Kellerraum write failed"
       internal: true
 
+text_sensor:
+  - platform: sec_touch
+    fan_number: 1
+    mode_text:
+      name: "Kellerraum Mode"
+
 sec_touch_web:

@@ -54,14 +54,17 @@ void SecTouchWeb::handleRequest(AsyncWebServerRequest *request) {
       this->serve_mode_(request);
       break;
     case ControlRoute::ROUTE_NONE:
+      // canHandle said yes, but the captive portal can turn on in between.
+      request->send(404);
       break;
   }
 }
 
 static const char *const BAD_MODE_MESSAGE = "mode must be a mode select option";
+static const char *const NO_FAN_MESSAGE = "the page shows no fan with this fan_number";
 
 // 200 once the write is queued for the main loop, as web_server answers its own writes: the outcome reaches the page
-// through /events, as the fan's new state or its write_failed event.
+// through /events, as the pair's mode_text or the fan's write_failed event.
 void SecTouchWeb::serve_mode_(AsyncWebServerRequest *request) {
   const httpd_req_t *req = *request;
   const ModeRequest parsed = mode_request_from(req->uri);
@@ -75,12 +78,14 @@ void SecTouchWeb::serve_mode_(AsyncWebServerRequest *request) {
       request->send(400, "text/plain", BAD_MODE_MESSAGE);
       return;
   }
+#ifndef USE_SEC_TOUCH_FAN
+  request->send(404, "text/plain", NO_FAN_MESSAGE);
+#else
   SecTouchFan *fan = this->fans_[parsed.fan_number - 1];
   if (fan == nullptr) {
-    request->send(404, "text/plain", "the page shows no fan with this fan_number");
+    request->send(404, "text/plain", NO_FAN_MESSAGE);
     return;
   }
-#ifdef USE_SEC_TOUCH_FAN
   char mode[MODE_VALUE_CAP + 1];
   parsed.mode.copy(mode, parsed.mode.size());
   mode[parsed.mode.size()] = '\0';
@@ -91,7 +96,8 @@ void SecTouchWeb::serve_mode_(AsyncWebServerRequest *request) {
     return;
   }
   ESP_LOGD(TAG, "Mode write: fan_number %u, %s", static_cast<unsigned>(parsed.fan_number), option);
-  // The fan and its hub run on the main loop; this runs on the httpd task.
+  // The fan and its hub run on the main loop; this runs on the httpd task. A Not Connected pair writes nothing and
+  // reports no outcome, so the page offers no mode for it.
   this->defer([fan, option]() { fan->write_mode(option); });
   request->send(200);
 #endif

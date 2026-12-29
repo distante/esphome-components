@@ -156,6 +156,14 @@ def _shown_fans(full_config, names):
     return sorted(fans, key=lambda fan: fan[CONF_FAN_NUMBER])
 
 
+def _pair_text_sensor(full_config, fan_number):
+    """The sec_touch text_sensor entry of pair `fan_number`; empty when the YAML has none."""
+    for text in sec_touch_entries(full_config.get(TEXT_SENSOR)):
+        if text[CONF_FAN_NUMBER] == fan_number:
+            return text
+    return {}
+
+
 def _put(target, field, names, domain, entity, scope=None):
     """Sets `target[field]` to `entity`'s id when web_server serves it. `scope` and `field` say where the YAML
     declares it."""
@@ -173,10 +181,9 @@ def _pair(fan, full_config, names):
     for select in sec_touch_entries(full_config.get(SELECT)):
         if select[CONF_FAN_NUMBER] == fan_number:
             _put(pair, CONF_MODE_SELECT, names, SELECT, select[CONF_MODE_SELECT], scope)
-    for text in sec_touch_entries(full_config.get(TEXT_SENSOR)):
-        if text[CONF_FAN_NUMBER] == fan_number:
-            _put(pair, CONF_MODE_TEXT, names, TEXT_SENSOR, text.get(CONF_MODE_TEXT), scope)
-            _put(pair, CONF_LABEL_TEXT, names, TEXT_SENSOR, text.get(CONF_LABEL_TEXT), scope)
+    text = _pair_text_sensor(full_config, fan_number)
+    _put(pair, CONF_MODE_TEXT, names, TEXT_SENSOR, text.get(CONF_MODE_TEXT), scope)
+    _put(pair, CONF_LABEL_TEXT, names, TEXT_SENSOR, text.get(CONF_LABEL_TEXT), scope)
     for program in full_config[SEC_TOUCH_DOMAIN].get(CONF_TIME_PROGRAMS, []):
         if program[CONF_FAN_NUMBER] != fan_number:
             continue
@@ -231,6 +238,14 @@ def _final_validate(config):
                 f"{DOMAIN} shows every {SEC_TOUCH_DOMAIN} fan web_server serves and reports its failed writes: "
                 f"the fan with {CONF_FAN_NUMBER} {fan[CONF_FAN_NUMBER]} needs a `{CONF_WRITE_FAILED}:` web_server "
                 "serves"
+            )
+    for fan in _shown_fans(full_config, names):
+        mode_text = _pair_text_sensor(full_config, fan[CONF_FAN_NUMBER]).get(CONF_MODE_TEXT)
+        if mode_text is None or not names.served(mode_text):
+            raise cv.Invalid(
+                f"{DOMAIN} reads each shown pair's mode, and Not Connected, from its `{CONF_MODE_TEXT}:`, as "
+                f"{WEB_SERVER}'s fan JSON carries no preset_mode: the pair with {CONF_FAN_NUMBER} "
+                f"{fan[CONF_FAN_NUMBER]} needs a `{CONF_MODE_TEXT}:` {WEB_SERVER} serves"
             )
     manifest(full_config)
     return config

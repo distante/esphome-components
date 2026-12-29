@@ -48,6 +48,12 @@ fan:
     write_failed:
       name: "Bad write failed"
 
+text_sensor:
+  - platform: sec_touch
+    fan_number: 3
+    mode_text:
+      name: "Bad Mode"
+
 sec_touch_web:
   id: control_page
   language: de

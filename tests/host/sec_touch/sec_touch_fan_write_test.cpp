@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "common.h"
@@ -141,6 +142,27 @@ TEST_F(SecTouchFanWriteTest, WriteModeSetsThePresetsLevel) {
   this->fan_.write_mode(SecTouchFan::mode_option(BURST_NAME));
 
   EXPECT_EQ(this->send_next_task(), set_frame(LEVEL_ID, std::to_string(BURST_LEVEL)));
+}
+
+TEST_F(SecTouchFanWriteTest, WritingTheCurrentModeAgainSetsThePresetsLevelAgain) {
+  for (const auto &[name, level] :
+       {std::pair{BURST_NAME, BURST_LEVEL}, std::pair{AUTOMATIC_TIME_NAME, AUTOMATIC_TIME_LEVEL}}) {
+    for (int write = 0; write < 2; write++) {
+      this->fan_.write_mode(SecTouchFan::mode_option(name));
+      ASSERT_EQ(this->send_next_task(), set_frame(LEVEL_ID, std::to_string(level))) << name << " write " << write;
+      this->panel_replies(ack_frame());
+      this->panel_answers_get(LEVEL_ID, std::to_string(level));
+    }
+  }
+}
+
+TEST_F(SecTouchFanWriteTest, AFanCallWithTheCurrentPresetSetsThePresetsLevelAgain) {
+  for (int write = 0; write < 2; write++) {
+    this->fan_.turn_on().set_preset_mode(BURST_NAME).perform();
+    ASSERT_EQ(this->send_next_task(), set_frame(LEVEL_ID, std::to_string(BURST_LEVEL))) << "write " << write;
+    this->panel_replies(ack_frame());
+    this->panel_answers_get(LEVEL_ID, std::to_string(BURST_LEVEL));
+  }
 }
 
 TEST_F(SecTouchFanWriteTest, WriteModeOffTurnsTheFanOff) {

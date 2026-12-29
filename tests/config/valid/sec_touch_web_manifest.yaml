@@ -1,7 +1,6 @@
 # The control page's manifest: every entity it lists, German strings. Pair 1 has every pair entity, its time
-# program sits on a sub-device with two switch times. Pair 2 shows only its fan and write_failed, on the main device:
-# its mode text is internal, which web_server doesn't serve. Pair 3's fan is internal, so the page leaves it out and
-# it needs no write_failed. The panel entities are all declared; the summer ventilation switch has no name of its
+# program sits on a sub-device with two switch times. Pair 2 shows only its fan, write_failed and mode text, on the
+# main device. Pair 3's fan is internal, so the page leaves it out and it needs no write_failed or mode text. The panel entities are all declared; the summer ventilation switch has no name of its
 # own, so it takes the friendly name.
 # The wifi credentials are placeholders: the build never connects.
 
@@ -89,7 +88,6 @@ text_sensor:
     fan_number: 2
     mode_text:
       name: "Küche Mode"
-      internal: true
 
 select:
   - platform: sec_touch

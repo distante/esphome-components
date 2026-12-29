@@ -77,8 +77,8 @@ class SecTouchFan : public Component, public fan::Fan {
   /// The mode select option `value` names, as a pointer that outlives the call: MODE_TEXT_OFF or a preset's name.
   /// nullptr for any other value.
   static const char *mode_option(std::string_view value);
-  /// Writes mode select option `option` (from mode_option()): Off turns the fan off, a preset turns it on in that
-  /// preset. While the pair is Not Connected it writes nothing.
+  /// Writes `option`, a mode select option (mode_option() names them): Off turns the fan off, a preset turns it on in
+  /// that preset. While the pair is Not Connected it writes nothing.
   void write_mode(const char *option);
   /// What the pair's mode entities show for the fan as it is shown now.
   ModeText mode_text() const { return decide_mode_text(this->device_level_, FanStatus{this->state, this->speed}); }

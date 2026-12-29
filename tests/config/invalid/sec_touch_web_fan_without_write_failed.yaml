@@ -40,4 +40,14 @@ fan:
     fan_number: 2
     name: "Küche"
 
+text_sensor:
+  - platform: sec_touch
+    fan_number: 1
+    mode_text:
+      name: "Kellerraum Mode"
+  - platform: sec_touch
+    fan_number: 2
+    mode_text:
+      name: "Küche Mode"
+
 sec_touch_web:

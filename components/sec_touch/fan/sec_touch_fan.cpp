@@ -140,14 +140,12 @@ void SecTouchFan::show_device_level_() {
 void SecTouchFan::control(const fan::FanCall &call) {
   ESP_LOGD(TAG, "Control called");
 
-  bool new_preset_found = false;
   if (call.has_preset_mode()) {
     const char *pm = call.get_preset_mode();
     auto current = this->get_preset_mode();
     if (current.empty() || current != pm) {
       // Store the preset mode (validates and points into traits)
       this->set_preset_mode_(pm);
-      new_preset_found = true;
       auto logged = this->get_preset_mode();
       ESP_LOGI(TAG, "NEW Fan preset mode: %s", logged.empty() ? pm : logged.c_str());
     }
@@ -168,7 +166,9 @@ void SecTouchFan::control(const fan::FanCall &call) {
   std::string_view stored_preset_sv =
       stored_preset.empty() ? std::string_view("") : std::string_view(stored_preset.c_str(), stored_preset.size());
   esphome::optional<FanModeEnum::FanMode> preset_mode = FanModeEnum::from_string(stored_preset_sv);
-  if (new_preset_found) {
+  // Also when the preset is already the fan's: without its level, the call writes the slider speed, which ends the
+  // preset.
+  if (call.has_preset_mode()) {
     command.preset_level = FanModeEnum::get_start_speed(preset_mode.value_or(FanModeEnum::FanMode::NORMAL));
   }
 

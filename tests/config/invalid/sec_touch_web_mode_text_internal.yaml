@@ -1,0 +1,56 @@
+# expect-error: sec_touch_web reads each shown pair's mode, and Not Connected, from its `mode_text:`, as web_server's fan JSON carries no preset_mode: the pair with fan_number 2 needs a `mode_text:` web_server serves
+
+# Pair 2's mode_text is internal, and web_server doesn't serve internal entities.
+
+esphome:
+  name: sec-touch-web-mt-internal
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
+  - platform: sec_touch
+    fan_number: 2
+    name: "Küche"
+    write_failed:
+      name: "Küche write failed"
+
+text_sensor:
+  - platform: sec_touch
+    fan_number: 1
+    mode_text:
+      name: "Kellerraum Mode"
+  - platform: sec_touch
+    fan_number: 2
+    mode_text:
+      name: "Küche Mode"
+      internal: true
+
+sec_touch_web:

@@ -41,6 +41,12 @@ fan:
     write_failed:
       name: "Kellerraum write failed"
 
+text_sensor:
+  - platform: sec_touch
+    fan_number: 1
+    mode_text:
+      name: "Kellerraum Mode"
+
 switch:
   - platform: sec_touch
     name: ""

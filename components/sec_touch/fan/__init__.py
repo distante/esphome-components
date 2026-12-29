@@ -37,8 +37,8 @@ def AUTO_LOAD(config):
 
 SecTouchFan = sec_touch_ns.class_("SecTouchFan", cg.Component, fan.Fan)
 
-# Defined in a build with a sec_touch fan, whose fan/ ESPHome copies only then: code outside fan/ that uses a
-# SecTouchFan compiles that use only under it.
+# ESPHome copies fan/ only when a sec_touch fan is configured; code outside fan/ that uses SecTouchFan sits behind this
+# define.
 USE_SEC_TOUCH_FAN = "USE_SEC_TOUCH_FAN"
 
 CONF_SPLIT_SPECIAL_MODES = "split_special_modes"

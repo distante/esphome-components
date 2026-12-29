@@ -1,6 +1,8 @@
 #pragma once
 
 // Plain C++, no ESPHome includes: built on the host by tests/cpp/test_fan_display.
+// ../header_reader.py parses this header at every build: keep its declarations in the forms that file's docstring
+// lists.
 
 #include <optional>
 

@@ -35,6 +35,7 @@ from esphome.components.sec_touch import (
     CONF_FAN_NUMBER,
     CONF_FIELD_ENTITIES,
     CONF_LINK_PROBLEM,
+    CONF_RUNNING_LEVEL,
     CONF_SWITCH_TIME,
     CONF_SWITCH_TIMES,
     CONF_TIME_PROGRAMS,
@@ -165,6 +166,14 @@ def _pair_text_sensor(full_config, fan_number):
     return {}
 
 
+def _pair_time_program(full_config, fan_number):
+    """The `time_programs:` entry of pair `fan_number`; empty when the YAML has none."""
+    for program in full_config[SEC_TOUCH_DOMAIN].get(CONF_TIME_PROGRAMS, []):
+        if program[CONF_FAN_NUMBER] == fan_number:
+            return program
+    return {}
+
+
 def _put(target, field, names, domain, entity, scope=None):
     """Sets `target[field]` to `entity`'s id when web_server serves it. `scope` and `field` say where the YAML
     declares it."""
@@ -185,9 +194,8 @@ def _pair(fan, full_config, names):
     text = _pair_text_sensor(full_config, fan_number)
     _put(pair, CONF_MODE_TEXT, names, TEXT_SENSOR, text.get(CONF_MODE_TEXT), scope)
     _put(pair, CONF_LABEL_TEXT, names, TEXT_SENSOR, text.get(CONF_LABEL_TEXT), scope)
-    for program in full_config[SEC_TOUCH_DOMAIN].get(CONF_TIME_PROGRAMS, []):
-        if program[CONF_FAN_NUMBER] != fan_number:
-            continue
+    program = _pair_time_program(full_config, fan_number)
+    if program:
         _put(pair, CONF_REFRESH, names, BUTTON, program.get(CONF_REFRESH), scope)
         for live_state in LIVE_STATE_KEYS:
             _put(pair, live_state, names, TEXT_SENSOR, program.get(live_state), scope)
@@ -251,6 +259,13 @@ def _final_validate(config):
             raise cv.Invalid(
                 f"{DOMAIN} matches each shown pair's `{CONF_MODE_TEXT}:` against its raw words, so it takes no "
                 f"`{CONF_FILTERS}:`: remove them from the pair with {CONF_FAN_NUMBER} {fan[CONF_FAN_NUMBER]}"
+            )
+        running_level = _pair_time_program(full_config, fan[CONF_FAN_NUMBER]).get(CONF_RUNNING_LEVEL)
+        if running_level is not None and names.served(running_level) and running_level.get(CONF_FILTERS):
+            raise cv.Invalid(
+                f"{DOMAIN} matches each shown pair's time program `{CONF_RUNNING_LEVEL}:` against its raw words, so "
+                f"it takes no `{CONF_FILTERS}:`: remove them from the pair with {CONF_FAN_NUMBER} "
+                f"{fan[CONF_FAN_NUMBER]}"
             )
     manifest(full_config)
     return config

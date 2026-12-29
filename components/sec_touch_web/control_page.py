@@ -1,5 +1,5 @@
-"""The control page (web/control_page.html), bundled by sec_touch's page_bundle.py with three virtual modules built
-at every bundle:
+"""The control page (web/control_page.html), bundled by sec_touch's page_bundle.py with the virtual modules below,
+built at every bundle:
 
 - `manifest.mjs`: `MANIFEST`, the entities of each shown pair and of the panel, as the component's to_code reads
   them from the full config.
@@ -46,6 +46,7 @@ def _load_sec_touch_module(name: str):
 
 _page_bundle = _load_sec_touch_module("page_bundle")
 HeaderReader = _load_sec_touch_module("header_reader").HeaderReader
+mode_options = _load_sec_touch_module("mode_options").mode_options
 
 
 def languages() -> list[str]:
@@ -62,18 +63,18 @@ def parse_protocol(header_files=HEADER_FILES) -> dict:
     header = HeaderReader()
     for path in header_files:
         header.read(path)
-    level_names = {level: name for level, name in header.get(header.pair_tables, "LEVEL_NAMES")}
-    first_mode = header.get(header.ints, "BURST_LEVEL")
-    last_mode = header.get(header.ints, "SLEEP_LEVEL")
+    normal_mode = header.get(header.strings, "NORMAL_PRESET_NAME")
+    mode_text_off = header.get(header.strings, "MODE_TEXT_OFF")
     return {
         "modePath": header.get(header.strings, "CONTROL_MODE_PATH"),
         "offLevel": header.get(header.ints, "OFF_LEVEL"),
+        "minNormalLevel": header.get(header.ints, "MIN_NORMAL_LEVEL"),
         "maxNormalLevel": header.get(header.ints, "MAX_NORMAL_LEVEL"),
-        "levelNames": {str(level): name for level, name in level_names.items()},
-        "modes": [name for level, name in sorted(level_names.items()) if first_mode <= level <= last_mode],
-        "normalMode": header.get(header.strings, "NORMAL_PRESET_NAME"),
+        "levelNames": {str(level): name for level, name in header.get(header.pair_tables, "LEVEL_NAMES")},
+        "modes": [mode for mode in mode_options(header) if mode not in (mode_text_off, normal_mode)],
+        "normalMode": normal_mode,
         "automaticTimeMode": header.get(header.strings, "AUTOMATIC_TIME_NAME"),
-        "modeTextOff": header.get(header.strings, "MODE_TEXT_OFF"),
+        "modeTextOff": mode_text_off,
         "modeTextNotConnected": header.get(header.strings, "MODE_TEXT_NOT_CONNECTED"),
         "failures": header.get(header.string_tables, "WRITE_FAILURE_NAMES"),
     }

@@ -1,8 +1,7 @@
 """Reads the constants and tables of this component's plain C++ headers, with regexes and no compiler.
 
-Its readers: this component's codegen (__init__.py takes SWITCH_TIME_COUNT from protocol_ids.h), the sniffer page
-(../sec_touch_sniffer/sniffer_page.py builds the page catalogue from them) and the control page
-(../sec_touch_web/control_page.py builds its protocol module). Either way, the header stays each value's one source.
+Its readers are the Python build code of the SEC-Touch components (codegen and the page builds) that need a value a
+header defines: the header stays each value's one source.
 
 Each declaration read from a header must keep one of these forms:
 

@@ -6,8 +6,9 @@
 export const FIXTURE_PROTOCOL = {
   modePath: "/x/mode",
   offLevel: 0,
-  maxNormalLevel: 3,
-  levelNames: { 0: "off", 1: "level 1", 2: "level 2", 3: "level 3", 4: "Boost", 5: "Clock", 255: "gone" },
+  minNormalLevel: 2,
+  maxNormalLevel: 4,
+  levelNames: { 0: "off", 2: "level 2", 3: "level 3", 4: "level 4", 5: "Boost", 6: "Clock", 255: "gone" },
   modes: ["Boost", "Clock"],
   normalMode: "Usual",
   automaticTimeMode: "Clock",

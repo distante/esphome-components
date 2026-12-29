@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from esphome.components import select
 import esphome.config_validation as cv
 import esphome.codegen as cg
@@ -14,6 +12,7 @@ from .. import (
     sec_touch_fans,
 )
 from ..header_reader import HeaderReader
+from ..mode_options import HEADER_FILES as MODE_HEADER_FILES, mode_options
 
 DEPENDENCIES = ["sec_touch"]
 
@@ -25,20 +24,10 @@ CONF_MODE_SELECT = "mode_select"
 
 
 def _mode_options() -> list[str]:
-    """The options, read from the C++ headers: Off, then the presets in fan/_fan_mode.cpp FanModeList order."""
     reader = HeaderReader()
-    reader.read(Path(__file__).parent.parent / "fan_level.h")
-    reader.read(Path(__file__).parent.parent / "fan" / "fan_display.h")
-    names = [
-        "MODE_TEXT_OFF",
-        "NORMAL_PRESET_NAME",
-        "BURST_NAME",
-        "AUTOMATIC_HUMIDITY_NAME",
-        "AUTOMATIC_CO2_NAME",
-        "AUTOMATIC_TIME_NAME",
-        "SLEEP_NAME",
-    ]
-    return [reader.get(reader.strings, name) for name in names]
+    for path in MODE_HEADER_FILES:
+        reader.read(path)
+    return mode_options(reader)
 
 
 MODE_OPTIONS = _mode_options()

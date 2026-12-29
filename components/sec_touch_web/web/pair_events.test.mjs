@@ -1,0 +1,69 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { FIXTURE_PROTOCOL as P } from "./fixture_protocol.mjs";
+import { failedPairWrite, pairEntityIds } from "./pair_events.mjs";
+import { FAILURE_WINDOW_MS, levelWrite, startWrite } from "./writes.mjs";
+
+const KITCHEN = {
+  fan_number: 1,
+  name: "Kitchen",
+  fan: "fan/Kitchen",
+  write_failed: "event/Kitchen write failed",
+  mode_text: "text_sensor/Kitchen mode",
+  running_level: "text_sensor/Plan/Kitchen running level",
+  switch_times: [{ switch_time: 1, time: "time/Plan/Kitchen 1 time", level: "select/Plan/Kitchen 1 level" }],
+};
+const BATH = { fan_number: 2, name: "Bath", fan: "fan/Bath", write_failed: "event/Bath write failed" };
+const T = 1000;
+
+test("the ids of the shown pairs are every entity id in their manifest entries, switch times too", () => {
+  assert.deepEqual(
+    pairEntityIds([KITCHEN, BATH]),
+    new Set([
+      KITCHEN.fan,
+      KITCHEN.write_failed,
+      KITCHEN.mode_text,
+      KITCHEN.running_level,
+      KITCHEN.switch_times[0].time,
+      KITCHEN.switch_times[0].level,
+      BATH.fan,
+      BATH.write_failed,
+    ]),
+  );
+});
+
+test("a pair's name is no entity id, even one shaped like an id", () => {
+  assert.deepEqual(pairEntityIds([{ ...BATH, name: "fan/Elsewhere" }]), new Set([BATH.fan, BATH.write_failed]));
+});
+
+function writesTo(pair, write, at) {
+  const writes = new Map();
+  startWrite(writes, pair, write, new Map(), P, at);
+  return writes;
+}
+
+test("a fired write_failed belongs to its pair and to this phone's write to it within the window", () => {
+  const write = levelWrite(BATH, P.minNormalLevel, P);
+  const writes = writesTo(BATH, write, T);
+
+  assert.deepEqual(failedPairWrite([KITCHEN, BATH], writes, { id: BATH.write_failed, type: "refused" }, T + 1), {
+    pair: BATH,
+    write,
+  });
+});
+
+test("a write_failed of a pair this phone didn't write to, or after the window, belongs to nothing", () => {
+  const writes = writesTo(BATH, levelWrite(BATH, P.minNormalLevel, P), T);
+  const fired = { id: KITCHEN.write_failed, type: "refused" };
+
+  assert.equal(failedPairWrite([KITCHEN, BATH], writes, fired, T + 1), null);
+  const late = { ...fired, id: BATH.write_failed };
+  assert.equal(failedPairWrite([KITCHEN, BATH], writes, late, T + FAILURE_WINDOW_MS), null);
+});
+
+test("an event that is no shown pair's write_failed belongs to nothing", () => {
+  const writes = writesTo(BATH, levelWrite(BATH, P.minNormalLevel, P), T);
+
+  assert.equal(failedPairWrite([KITCHEN, BATH], writes, { id: "event/Other write failed", type: "refused" }, T), null);
+});

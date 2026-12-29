@@ -2,6 +2,7 @@
 
 // Plain C++, no ESPHome includes, so it builds on the host: how a write of one property ID failed, the types of a
 // pair's `write_failed` event (components/sec_touch/readme.md, "Write failures"), and the read-back that decides it.
+// header_reader.py parses this header at every build: keep its declarations in the forms that file's docstring lists.
 
 #include <array>
 #include <cstdint>

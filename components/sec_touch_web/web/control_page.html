@@ -29,7 +29,8 @@
       .item { display: flex; align-items: center; gap: 10px; padding: 12px; margin-bottom: 8px; background: var(--card);
         border: 1px solid var(--line); border-radius: 14px; }
       .item > div { flex: 1; min-width: 0; cursor: pointer; }
-      .item > button { width: 44px; height: 44px; padding: 0; font-size: 22px; }
+      .steps { display: flex; gap: 10px; }
+      .steps button { width: 44px; height: 44px; padding: 0; font-size: 22px; }
       .na { opacity: .5; }
       .na > div { cursor: default; }
       .disc { width: 40px; height: 40px; border-radius: 50%; background: var(--soft); color: var(--grey);
@@ -48,14 +49,16 @@
       .solid { background: var(--accent); color: #fff; border-color: var(--accent); }
       .grey { background: var(--grey); color: #fff; border-color: var(--grey); }
       .ring { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); border-color: transparent; }
-      .pending { position: relative; opacity: .6; pointer-events: none; }
+      .ring svg { width: 14px; height: 14px; margin-right: 3px; vertical-align: -2px; color: var(--accent); }
+      .pending { position: relative; }
       .pending::after { content: ""; position: absolute; top: 4px; right: 4px; width: 12px; height: 12px;
         border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent;
         animation: spin .8s linear infinite; }
       @keyframes spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
       dialog { width: 100%; max-width: 480px; margin: auto auto 0; border: 0; border-radius: 18px 18px 0 0;
-        padding: 14px 14px 28px; background: var(--bg); color: inherit; }
+        padding: 0; background: var(--bg); color: inherit; }
+      .sheet { padding: 14px 14px 28px; }
       dialog::backdrop { background: #0006; }
       dialog header { display: flex; align-items: center; gap: 10px; }
       dialog header div { flex: 1; }
@@ -70,15 +73,18 @@
       <ul id="pairs"></ul>
       <p class="hint" id="hint"></p>
     </main>
+    <!-- The dialog has no padding: its .sheet fills it, so a tap whose target is the dialog is on the backdrop. -->
     <dialog id="sheet">
-      <header>
-        <div><b id="sheet-title"></b><br /><small id="sheet-state"></small></div>
-        <form method="dialog"><button id="done"></button></form>
-      </header>
-      <h3 id="level-heading"></h3>
-      <div class="levels" id="levels"></div>
-      <h3 id="mode-heading"></h3>
-      <div class="modes" id="modes"></div>
+      <div class="sheet">
+        <header>
+          <div><b id="sheet-title"></b><br /><small id="sheet-state"></small></div>
+          <form method="dialog"><button id="done"></button></form>
+        </header>
+        <h3 id="level-heading"></h3>
+        <div class="levels" id="levels"></div>
+        <h3 id="mode-heading"></h3>
+        <div class="modes" id="modes"></div>
+      </div>
     </dialog>
     <!-- A popover, so it shows above the open sheet: both sit in the top layer, the later one on top. -->
     <output id="toast" popover="manual"></output>
@@ -88,7 +94,17 @@ import { LANGUAGE, STRINGS } from "./strings.mjs";
 import { PROTOCOL } from "./protocol.mjs";
 import { visiblePairs } from "./hidden_pairs.mjs";
 import { applyState } from "./live_states.mjs";
-import { levelLabel, modeLabel, pairView, stateText, stepLevel } from "./pair_view.mjs";
+import { failedPairWrite, pairEntityIds } from "./pair_events.mjs";
+import {
+  levelButtons,
+  levelLabel,
+  meterBars,
+  modeButtons,
+  modeLabel,
+  pairView,
+  stateText,
+  stepButton,
+} from "./pair_view.mjs";
 import {
   FAILURE_WINDOW_MS,
   dropWrite,
@@ -98,13 +114,19 @@ import {
   pendingWrite,
   settleWrites,
   startWrite,
-  takeFailure,
 } from "./writes.mjs";
 
 const FAN_ICON =
   '<svg viewBox="0 0 24 24"><path d="M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12.5,2C17,2 17.11,5.57 14.75,6.75C13.76,7.24 13.32,8.29 13.13,9.22C13.61,9.42 14.03,9.73 14.35,10.13C18.05,8.13 22.03,8.92 22.03,12.5C22.03,17 18.46,17.1 17.28,14.73C16.78,13.74 15.72,13.3 14.79,13.11C14.59,13.59 14.28,14 13.88,14.34C15.87,18.03 15.08,22 11.5,22C7,22 6.91,18.42 9.27,17.24C10.25,16.75 10.69,15.71 10.89,14.79C10.4,14.59 9.97,14.27 9.65,13.87C5.96,15.85 2,15.07 2,11.5C2,7 5.56,6.89 6.74,9.26C7.24,10.25 8.29,10.68 9.22,10.87C9.41,10.39 9.73,9.97 10.14,9.65C8.15,5.96 8.94,2 12.5,2Z"/></svg>';
 
+// MDI clock: the level an Automatik Zeit program runs.
+const CLOCK_ICON =
+  '<svg viewBox="0 0 24 24"><path d="M12,20A8,8 0 1,0 12,4A8,8 0 0,0 12,20M12,2A10,10 0 1,1 12,22A10,10 0 0,1 12,2' +
+  'M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7Z"/></svg>';
+const TOAST_MS = 5000;
+
 const pairs = visiblePairs(MANIFEST.pairs, location.search);
+const shownIds = pairEntityIds(pairs);
 const states = new Map();
 const writes = new Map();
 const sheet = document.getElementById("sheet");
@@ -142,7 +164,7 @@ function showToast(text) {
   toast.togglePopover(false);
   toast.togglePopover(true);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.togglePopover(false), 5000);
+  toastTimer = setTimeout(() => toast.togglePopover(false), TOAST_MS);
 }
 
 function send(pair, write) {
@@ -164,16 +186,13 @@ function send(pair, write) {
 
 function meter(view) {
   const node = element("div", view.ring === null ? "meter" : "meter auto");
-  const filled = view.level ?? view.ring ?? PROTOCOL.offLevel;
-  for (let level = PROTOCOL.offLevel + 1; level <= PROTOCOL.maxNormalLevel; level++) {
-    node.append(element("i", level <= filled ? "f" : ""));
-  }
+  node.append(...meterBars(view, PROTOCOL).map((filled) => element("i", filled ? "f" : "")));
   return node;
 }
 
 function row(pair) {
   const view = viewOf(pair);
-  const look = `${view.on ? " on" : ""}${view.connected ? "" : " na"}${view.pending ? " pending" : ""}`;
+  const look = `${view.on ? " on" : ""}${view.connected ? "" : " na"}`;
   const item = element("li", `item${look}`);
   const disc = element("span", "disc");
   disc.innerHTML = FAN_ICON;
@@ -190,12 +209,14 @@ function row(pair) {
     render();
     sheet.showModal();
   };
+  const steps = element("span", view.pending ? "steps pending" : "steps");
   for (const [sign, label, delta] of [["−", STRINGS.lower, -1], ["+", STRINGS.higher, 1]]) {
-    const level = stepLevel(view, delta, PROTOCOL);
-    const step = button(sign, "", false, () => send(pair, levelWrite(pair, level, PROTOCOL)));
+    const { level, disabled } = stepButton(view, delta, PROTOCOL);
+    const step = button(sign, "", disabled, () => send(pair, levelWrite(pair, level, PROTOCOL)));
     step.ariaLabel = label;
-    item.append(step);
+    steps.append(step);
   }
+  item.append(steps);
   return item;
 }
 
@@ -207,21 +228,17 @@ function renderSheet() {
   const modes = document.getElementById("modes");
   levels.className = `levels${view.pending ? " pending" : ""}`;
   modes.className = `modes${view.pending ? " pending" : ""}`;
-  levels.replaceChildren();
-  for (let level = PROTOCOL.offLevel; level <= PROTOCOL.maxNormalLevel; level++) {
-    let look = "";
-    if (view.ring === level) {
-      look = "ring";
-    } else if (view.level === level) {
-      look = level === PROTOCOL.offLevel ? "grey" : "solid";
-    }
+  levels.replaceChildren(...levelButtons(view, PROTOCOL).map(({ level, look, disabled }) => {
     const name = level === PROTOCOL.offLevel ? STRINGS.off : String(level);
-    const write = () => send(sheetPair, levelWrite(sheetPair, level, PROTOCOL));
-    levels.append(button(name, look, !view.connected, write));
-    levels.lastChild.ariaLabel = levelLabel(level, PROTOCOL, STRINGS);
-  }
-  modes.replaceChildren(...PROTOCOL.modes.map((mode) =>
-    button(modeLabel(mode, PROTOCOL, STRINGS), view.mode === mode ? "solid" : "", !view.connected,
+    const node = button(name, look, disabled, () => send(sheetPair, levelWrite(sheetPair, level, PROTOCOL)));
+    if (look === "ring") {
+      node.insertAdjacentHTML("afterbegin", CLOCK_ICON);
+    }
+    node.ariaLabel = levelLabel(level, PROTOCOL, STRINGS);
+    return node;
+  }));
+  modes.replaceChildren(...modeButtons(view, PROTOCOL).map(({ mode, look, disabled }) =>
+    button(modeLabel(mode, PROTOCOL, STRINGS), look, disabled,
       () => send(sheetPair, modeWrite(sheetPair, mode, PROTOCOL)))));
 }
 
@@ -240,12 +257,15 @@ if (pairs.length === 0) {
 } else {
   render();
   new EventSource("/events").addEventListener("state", (event) => {
-    const fired = applyState(states, JSON.parse(event.data));
+    const message = JSON.parse(event.data);
+    const fired = applyState(states, message);
+    if (!shownIds.has(message.id)) {
+      return;
+    }
     settleWrites(writes, pairs, states, PROTOCOL);
-    const pair = fired && pairs.find((p) => p.write_failed === fired.id);
-    const write = pair && takeFailure(writes, pair.fan_number, Date.now());
-    if (write) {
-      showToast(failureText(viewOf(pair).label, write, fired.type, PROTOCOL, STRINGS));
+    const failure = fired && failedPairWrite(pairs, writes, fired, Date.now());
+    if (failure) {
+      showToast(failureText(viewOf(failure.pair).label, failure.write, fired.type, PROTOCOL, STRINGS));
     }
     render();
   });

@@ -11,7 +11,7 @@ import {
   pendingWrite,
   settleWrites,
   startWrite,
-  takeFailure,
+  failWrite,
 } from "./writes.mjs";
 
 const PAIR = { fan_number: 3, fan: "fan/Living room/Fan ä", mode_text: "text_sensor/Mode 3" };
@@ -97,22 +97,43 @@ test("a write stops being pending when the failure window ends", () => {
   assert.equal(pendingWrite(writes, PAIR.fan_number, T + FAILURE_WINDOW_MS), null);
 });
 
-test("a failure within the window belongs to the write, landed or not, and only once", () => {
+test("a failure within the window belongs to the write, landed or not, each time", () => {
   const writes = new Map();
   const write = modeWrite(PAIR, P.modes[0], P);
   startWrite(writes, PAIR, write, states(), P, T);
   settleWrites(writes, [PAIR], states({ mode: P.modes[0] }), P);
 
-  assert.equal(takeFailure(writes, PAIR.fan_number, T + FAILURE_WINDOW_MS - 1), write);
-  assert.equal(takeFailure(writes, PAIR.fan_number, T + FAILURE_WINDOW_MS - 1), null);
+  assert.equal(failWrite(writes, PAIR.fan_number, T + 1), write);
+  assert.equal(failWrite(writes, PAIR.fan_number, T + FAILURE_WINDOW_MS - 1), write);
+});
+
+test("a failure ends the write's spinner", () => {
+  const writes = new Map();
+  startWrite(writes, PAIR, levelWrite(PAIR, 2, P), states(), P, T);
+
+  failWrite(writes, PAIR.fan_number, T + 1);
+
+  assert.equal(pendingWrite(writes, PAIR.fan_number, T + 2), null);
+});
+
+test("a failure after a newer write belongs to the newer one", () => {
+  const writes = new Map();
+  startWrite(writes, PAIR, levelWrite(PAIR, 2, P), states(), P, T);
+  failWrite(writes, PAIR.fan_number, T + 1);
+  const newer = levelWrite(PAIR, 3, P);
+
+  startWrite(writes, PAIR, newer, states(), P, T + 2);
+
+  assert.equal(pendingWrite(writes, PAIR.fan_number, T + 3), newer);
+  assert.equal(failWrite(writes, PAIR.fan_number, T + 4), newer);
 });
 
 test("a failure after the window, or for a pair this phone didn't write, belongs to no write", () => {
   const writes = new Map();
   startWrite(writes, PAIR, levelWrite(PAIR, 2, P), states(), P, T);
 
-  assert.equal(takeFailure(writes, PAIR.fan_number + 1, T), null);
-  assert.equal(takeFailure(writes, PAIR.fan_number, T + FAILURE_WINDOW_MS), null);
+  assert.equal(failWrite(writes, PAIR.fan_number + 1, T), null);
+  assert.equal(failWrite(writes, PAIR.fan_number, T + FAILURE_WINDOW_MS), null);
 });
 
 test("a new write replaces the pair's earlier one", () => {
@@ -141,7 +162,7 @@ test("a dropped write is gone: not pending, no failure belongs to it", () => {
   dropWrite(writes, PAIR.fan_number, write);
 
   assert.equal(pendingWrite(writes, PAIR.fan_number, T), null);
-  assert.equal(takeFailure(writes, PAIR.fan_number, T), null);
+  assert.equal(failWrite(writes, PAIR.fan_number, T), null);
 });
 
 test("dropping a write the pair's newer write replaced keeps the newer one", () => {

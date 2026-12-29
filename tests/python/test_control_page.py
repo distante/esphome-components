@@ -8,6 +8,8 @@ import sys
 
 import pytest
 
+from esphome.components.sec_touch.select import MODE_OPTIONS
+
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "components" / "sec_touch_web"))
 
@@ -89,6 +91,7 @@ def test_the_protocol_is_read_from_the_headers(headers: dict) -> None:
     edit(headers["fan_level.h"], 'SLEEP_NAME = "Sleep"', 'SLEEP_NAME = "Nap"')
     edit(headers["fan_level.h"], 'NORMAL_PRESET_NAME = "Normal"', 'NORMAL_PRESET_NAME = "Usual"')
     edit(headers["fan_level.h"], 'AUTOMATIC_TIME_NAME = "Automatic Time"', 'AUTOMATIC_TIME_NAME = "Clock"')
+    edit(headers["fan_level.h"], "MIN_NORMAL_LEVEL = 1;", "MIN_NORMAL_LEVEL = 2;")
     edit(headers["fan_level.h"], "MAX_NORMAL_LEVEL = 6;", "MAX_NORMAL_LEVEL = 5;")
     edit(headers["fan_display.h"], 'MODE_TEXT_OFF = "Off"', 'MODE_TEXT_OFF = "Aus"')
     edit(headers["fan_display.h"], 'MODE_TEXT_NOT_CONNECTED = "Not Connected"', 'MODE_TEXT_NOT_CONNECTED = "Gone"')
@@ -100,19 +103,26 @@ def test_the_protocol_is_read_from_the_headers(headers: dict) -> None:
     assert protocol["modes"][-1] == "Nap"
     assert protocol["normalMode"] == "Usual"
     assert protocol["automaticTimeMode"] == "Clock"
+    assert protocol.get("minNormalLevel") == 2
     assert protocol["maxNormalLevel"] == 5
     assert protocol["modeTextOff"] == "Aus"
     assert protocol["modeTextNotConnected"] == "Gone"
     assert "kept_old" in protocol["failures"]
 
 
-def test_the_modes_are_the_special_levels_in_level_order(headers: dict) -> None:
+def test_the_modes_are_the_mode_select_options_without_off_and_normal() -> None:
+    protocol = parse_protocol()
+
+    assert protocol["modes"] == [
+        option for option in MODE_OPTIONS if option not in (protocol["modeTextOff"], protocol["normalMode"])
+    ]
+
+
+def test_the_modes_keep_the_mode_select_order_whatever_their_levels(headers: dict) -> None:
     edit(headers["fan_level.h"], "AUTOMATIC_HUMIDITY_LEVEL = 8;", "AUTOMATIC_HUMIDITY_LEVEL = 9;")
     edit(headers["fan_level.h"], "AUTOMATIC_CO2_LEVEL = 9;", "AUTOMATIC_CO2_LEVEL = 8;")
 
-    before = parse_protocol()["modes"]
-
-    assert parse_protocol(headers.values())["modes"] == [before[0], before[2], before[1], *before[3:]]
+    assert parse_protocol(headers.values())["modes"] == parse_protocol()["modes"]
 
 
 def test_a_header_it_cannot_read_fails_the_page_build(headers: dict) -> None:

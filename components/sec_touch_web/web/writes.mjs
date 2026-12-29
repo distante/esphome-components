@@ -59,10 +59,10 @@ export function settleWrites(writes, pairs, states, protocol) {
   }
 }
 
-/** The pair's write that hasn't landed yet, for the spinner; null once it landed or the failure window ended. */
+/** The pair's write that hasn't landed yet, for the spinner; null once it landed or failed, or the window ended. */
 export function pendingWrite(writes, fanNumber, now) {
   const entry = writes.get(fanNumber);
-  if (entry === undefined || entry.landed || now - entry.at >= FAILURE_WINDOW_MS) {
+  if (entry === undefined || entry.landed || entry.failed || now - entry.at >= FAILURE_WINDOW_MS) {
     return null;
   }
   return entry.write;
@@ -70,14 +70,15 @@ export function pendingWrite(writes, fanNumber, now) {
 
 /**
  * The write a write_failed of the pair at `now` belongs to: this phone's last write to it, within the failure
- * window. It belongs to it once; null for none.
+ * window; null for none. It ends the write's spinner, so /events' state shows, and keeps the write until the window
+ * ends or a newer write replaces it: a second failure within the window belongs to it too.
  */
-export function takeFailure(writes, fanNumber, now) {
+export function failWrite(writes, fanNumber, now) {
   const entry = writes.get(fanNumber);
-  writes.delete(fanNumber);
   if (entry === undefined || now - entry.at >= FAILURE_WINDOW_MS) {
     return null;
   }
+  entry.failed = true;
   return entry.write;
 }
 

@@ -6,7 +6,16 @@ export function fill(template, values) {
 const stateOf = (states, id) => (id === undefined ? undefined : states.get(id)?.state);
 
 function isNormalLevel(level, protocol) {
-  return Number.isInteger(level) && level > protocol.offLevel && level <= protocol.maxNormalLevel;
+  return Number.isInteger(level) && level >= protocol.minNormalLevel && level <= protocol.maxNormalLevel;
+}
+
+/** The levels the page sets: off, then the normal levels upwards. */
+function pageLevels(protocol) {
+  const levels = [protocol.offLevel];
+  for (let level = protocol.minNormalLevel; level <= protocol.maxNormalLevel; level++) {
+    levels.push(level);
+  }
+  return levels;
 }
 
 /** The level a running level text (a protocol.levelNames name) names, when it is off or a normal level. */
@@ -23,7 +32,8 @@ function runningLevel(text, protocol) {
  * What pair `pair` (a manifest pair) shows, from `states` (live_states.mjs) and `pending`, this phone's write in
  * flight ({ kind: "level" | "mode", value }) or null, which shows at once.
  *
- * - `mode`: the pair's mode text: Normal, a special mode, Off, Not Connected, or undefined before it arrives.
+ * - `mode`: the pair's mode text: Normal, a special mode, Off, Not Connected, or undefined before it arrives; /events
+ *   sends a text sensor that never published as "", which counts as not arrived.
  * - `level`: the level button to fill: the speed in Normal, the off level when Off, else null.
  * - `ring`: in Automatik Zeit, the level its time program runs, from the pair's running level sensor; else null.
  * - `lastLevel`: the fan's speed when it is a normal level, else the off level: where − and + start in a mode.
@@ -32,9 +42,10 @@ export function pairView(pair, states, protocol, pending) {
   const fan = states.get(pair.fan);
   const label = stateOf(states, pair.label_text);
   const speed = fan?.speed_level;
+  const mode = stateOf(states, pair.mode_text);
   const view = {
     label: label ? label : pair.name,
-    mode: stateOf(states, pair.mode_text),
+    mode: mode === "" ? undefined : mode,
     on: fan?.value === true,
     level: null,
     ring: null,
@@ -50,7 +61,6 @@ export function pairView(pair, states, protocol, pending) {
   }
   if (pending?.kind === "mode") {
     view.mode = pending.value;
-    view.level = pending.value === protocol.modeTextOff ? protocol.offLevel : null;
     return view;
   }
   if (view.mode === protocol.modeTextOff) {
@@ -63,10 +73,65 @@ export function pairView(pair, states, protocol, pending) {
   return view;
 }
 
-/** The level − (`delta` -1) or + (1) sets: one step from the filled level, the ring or the last level. */
+/** The level the pair shows: the filled level, else the ring; null for none. */
+function shownLevel(view) {
+  return view.level ?? view.ring;
+}
+
+/** The level − (`delta` -1) or + (1) sets: one step through the page's levels from the shown level, else the last. */
 export function stepLevel(view, delta, protocol) {
-  const from = view.level ?? view.ring ?? view.lastLevel;
-  return Math.min(protocol.maxNormalLevel, Math.max(protocol.offLevel, from + delta));
+  const levels = pageLevels(protocol);
+  const from = levels.indexOf(shownLevel(view) ?? view.lastLevel);
+  return levels[Math.min(levels.length - 1, Math.max(0, from + delta))];
+}
+
+/**
+ * The − (`delta` -1) or + (1) button: the level it sets, disabled while a write is in flight or when it would resend
+ * the filled level (− at off, + at the top normal level). From a mode or a ring it switches to Normal, so it stays.
+ */
+export function stepButton(view, delta, protocol) {
+  const level = stepLevel(view, delta, protocol);
+  return { level, disabled: view.pending || level === view.level };
+}
+
+/** The level meter: one bar per normal level, upwards, each filled up to the shown level. */
+export function meterBars(view, protocol) {
+  const shown = shownLevel(view) ?? protocol.offLevel;
+  return pageLevels(protocol)
+    .filter((level) => level !== protocol.offLevel)
+    .map((level) => level <= shown);
+}
+
+/** How the sheet's level button for `level` looks: "ring", "solid" (the filled level), "grey" (filled off) or "". */
+function levelLook(view, level, protocol) {
+  if (view.ring === level) {
+    return "ring";
+  }
+  if (view.level !== level) {
+    return "";
+  }
+  return level === protocol.offLevel ? "grey" : "solid";
+}
+
+/** The sheet's buttons are disabled while a write is in flight and for a pair that isn't connected. */
+const sheetDisabled = (view) => view.pending || !view.connected;
+
+/** The sheet's level buttons: off and each normal level, `{ level, look, disabled }`. */
+export function levelButtons(view, protocol) {
+  return pageLevels(protocol).map((level) => ({
+    level,
+    look: levelLook(view, level, protocol),
+    disabled: sheetDisabled(view),
+  }));
+}
+
+/** The sheet's mode buttons, `{ mode, look, disabled }`: the pair's mode "solid". */
+export function modeButtons(view, protocol) {
+  return protocol.modes.map((mode) => ({
+    mode,
+    look: view.mode === mode ? "solid" : "",
+    disabled: sheetDisabled(view),
+  }));
 }
 
 /** A mode text in the page's language; one the strings don't name shows as it is. */

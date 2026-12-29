@@ -151,6 +151,15 @@ Enforces [coding-standards](../coding-standards/SKILL.md)' single source (every 
 
 Done when each added instruction has a grep behind it, each restatement is reported with its `file:line` and the rule it restates, and each written-out code value is reported with its `file:line` and the definition to name.
 
+## A page reads every value an entity can carry
+
+Enforces [Error handling](../coding-standards/SKILL.md#c-style): a page shows a real value only for a real value.
+
+1. For each entity a page in `components/*/web/` reads from web_server's `/events` or REST, list every value that entity can send: the state before its first publish (a text sensor sends `""`), and every value its publisher can set, fallback words included.
+2. Check that the page handles each one, and that a test feeds it each value that isn't a real reading. Example: the control page took a mode text of `""` (never published) and of `Unknown` (a fan without a preset) as a connected pair, and enabled its controls.
+
+Done when each read entity lists its values, and each value the page mistakes for a real reading is reported with its `file:line`.
+
 ## Stored state reads well in a later version
 
 Enforces [Stored state](../coding-standards/SKILL.md#stored-state).

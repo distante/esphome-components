@@ -20,20 +20,11 @@ constexpr int LABEL_ID = FAN_LABEL_IDS[1];
 constexpr int WRITTEN_LEVEL = 4;
 constexpr int OTHER_LEVEL = 2;
 
-std::vector<std::string> events(std::initializer_list<WriteFailure> failures) {
-  std::vector<std::string> names;
-  for (WriteFailure failure : failures) {
-    names.emplace_back(write_failure_name(failure));
-  }
-  return names;
-}
-
 /// A fan with its mode select and write_failed event: a write goes through the real fan and hub to a fake bus.
-class SecTouchFanWriteTest : public ::testing::Test {
+class SecTouchFanWriteTest : public HubOnFakeBusTest {
  protected:
   void SetUp() override {
-    this->hub_.set_uart_parent(&this->uart_);
-    this->hub_.set_inter_task_delay(0);
+    HubOnFakeBusTest::SetUp();
     this->hub_.register_fan(LEVEL_ID, &this->fan_);
     this->fan_.setup();
     this->fan_.set_write_failed_event(&this->write_failed_);
@@ -45,31 +36,8 @@ class SecTouchFanWriteTest : public ::testing::Test {
 
   void write_level(int level) { this->fan_.make_call().set_state(true).set_speed(level).perform(); }
 
-  /// Sends the first queued task. Returns what went out: that request.
-  std::vector<uint8_t> send_next_task() {
-    this->uart_.tx.clear();
-    this->hub_.loop();
-    return this->uart_.tx;
-  }
-
-  /// The panel answers the task in flight with `reply`. Returns what the hub sent meanwhile.
-  std::vector<uint8_t> panel_replies(const std::vector<uint8_t> &reply) {
-    this->uart_.tx.clear();
-    this->uart_.push_rx(reply);
-    this->hub_.loop_times(3);
-    return this->uart_.tx;
-  }
-
   std::vector<uint8_t> panel_answers_level(int level) {
     return this->panel_replies(concat(ack_frame(), data_frame(LEVEL_ID, std::to_string(level))));
-  }
-
-  /// The task in flight gets no answer. Returns the next task the hub sent.
-  std::vector<uint8_t> panel_stays_silent() {
-    this->uart_.tx.clear();
-    this->hub_.age_task_past_watchdog();
-    this->hub_.loop_times(2);
-    return this->uart_.tx;
   }
 
   /// Writes WRITTEN_LEVEL and the panel ACKs its SET. Returns the task the hub sent next.
@@ -79,8 +47,6 @@ class SecTouchFanWriteTest : public ::testing::Test {
     return this->panel_replies(ack_frame());
   }
 
-  FakeUART uart_;
-  TestableSECTouch hub_;
   SecTouchFan fan_{&this->hub_, LEVEL_ID, LABEL_ID};
   SecTouchModeSelect mode_select_{&this->hub_, LEVEL_ID};
   WriteFailedEvent write_failed_;
@@ -182,6 +148,14 @@ TEST_F(SecTouchFanWriteTest, AnAnswerFromBeforeTheWriteIsNoReadBack) {
   EXPECT_TRUE(this->events_.empty());
 }
 
+TEST_F(SecTouchFanWriteTest, AnUnansweredReadBackFiresTimeout) {
+  this->write_acknowledged();
+
+  this->panel_stays_silent();
+
+  EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
+}
+
 TEST_F(SecTouchFanWriteTest, AfterAnUnansweredReadBackALaterPollIsNoReadBack) {
   this->write_acknowledged();
   this->panel_stays_silent();
@@ -190,7 +164,95 @@ TEST_F(SecTouchFanWriteTest, AfterAnUnansweredReadBackALaterPollIsNoReadBack) {
 
   this->panel_answers_level(OTHER_LEVEL);
 
+  EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
+}
+
+// The hub skips a read-back answer that comes while a newer SET is queued; that SET gets its own read-back.
+TEST_F(SecTouchFanWriteTest, AReadBackSkippedForANewerWriteFiresNothing) {
+  this->write_acknowledged();
+  this->write_level(OTHER_LEVEL);
+
+  ASSERT_EQ(this->panel_answers_level(WRITTEN_LEVEL),
+            concat(ack_frame(), set_frame(LEVEL_ID, std::to_string(OTHER_LEVEL))));
   EXPECT_TRUE(this->events_.empty());
+
+  ASSERT_EQ(this->panel_replies(ack_frame()), get_frame(LEVEL_ID));
+  this->panel_answers_level(OTHER_LEVEL);
+  EXPECT_TRUE(this->events_.empty());
+}
+
+TEST_F(SecTouchFanWriteTest, ALevelWriteDroppedByAScanStartFiresTimeoutAndIsNotReadBack) {
+  this->write_level(WRITTEN_LEVEL);
+
+  this->hub_.enter_scan_mode();
+
+  EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
+  EXPECT_TRUE(this->send_next_task().empty());
+}
+
+// Writes stay allowed during a scan, but the scan takes the read-back's answer: nothing is compared.
+TEST_F(SecTouchFanWriteTest, ALevelWriteAckedDuringAScanIsReadBackThenFiresTimeout) {
+  this->hub_.enter_scan_mode();
+  this->write_level(WRITTEN_LEVEL);
+  ASSERT_EQ(this->send_next_task(), set_frame(LEVEL_ID, std::to_string(WRITTEN_LEVEL)));
+  ASSERT_EQ(this->panel_replies(ack_frame()), get_frame(LEVEL_ID));
+
+  this->panel_answers_level(WRITTEN_LEVEL);
+
+  EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
+}
+
+TEST_F(SecTouchFanWriteTest, ARefusedLevelWriteWhoseReadBackDiffersFiresOnce) {
+  this->write_level(WRITTEN_LEVEL);
+  this->send_next_task();
+  ASSERT_EQ(this->panel_replies(nak_frame()), get_frame(LEVEL_ID));
+
+  this->panel_answers_level(OTHER_LEVEL);
+
+  EXPECT_EQ(this->events_, events({WriteFailure::REFUSED}));
+  EXPECT_EQ(this->fan_.speed, OTHER_LEVEL);
+}
+
+TEST_F(SecTouchFanWriteTest, ARefusedLevelWriteWhoseReadBackCantBeQueuedFiresOnce) {
+  this->hub_.unqueueable_priority_gets.insert(LEVEL_ID);
+  this->write_level(WRITTEN_LEVEL);
+  this->send_next_task();
+
+  this->panel_replies(nak_frame());
+
+  EXPECT_EQ(this->events_, events({WriteFailure::REFUSED}));
+}
+
+TEST_F(SecTouchFanWriteTest, ACorruptedAckLeavesItToTheReadBack) {
+  this->write_level(WRITTEN_LEVEL);
+  this->send_next_task();
+
+  EXPECT_EQ(this->panel_replies(corrupted_ack()), get_frame(LEVEL_ID));
+  EXPECT_TRUE(this->events_.empty());
+
+  this->panel_answers_level(OTHER_LEVEL);
+  EXPECT_EQ(this->events_, events({WriteFailure::NOT_KEPT}));
+}
+
+TEST_F(SecTouchFanWriteTest, AnOlderSetRefusedInFlightFiresOnceAndTheNewerIsReadBack) {
+  this->write_level(OTHER_LEVEL);
+  this->send_next_task();
+  this->write_level(WRITTEN_LEVEL);
+
+  ASSERT_EQ(this->panel_replies(nak_frame()), set_frame(LEVEL_ID, std::to_string(WRITTEN_LEVEL)));
+  EXPECT_EQ(this->events_, events({WriteFailure::REFUSED}));
+
+  EXPECT_EQ(this->panel_replies(ack_frame()), get_frame(LEVEL_ID));
+  this->panel_answers_level(WRITTEN_LEVEL);
+  EXPECT_EQ(this->events_, events({WriteFailure::REFUSED}));
+}
+
+TEST_F(SecTouchFanWriteTest, AnUnknownReadBackFiresNotKept) {
+  this->write_acknowledged();
+
+  this->panel_replies(concat(ack_frame(), data_frame(LEVEL_ID, "3x")));
+
+  EXPECT_EQ(this->events_, events({WriteFailure::NOT_KEPT}));
 }
 
 }  // namespace esphome::sec_touch::testing

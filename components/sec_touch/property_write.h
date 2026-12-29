@@ -1,12 +1,12 @@
 #pragma once
 
-// Plain C++, no ESPHome includes: how a write of one property ID failed, the types of a pair's `write_failed` event
-// (.specs/time-programs.md, "Writing"), and the read-back that decides it. Built on the host by
-// tests/cpp/test_time_program_codec and tests/cpp/test_property_write.
+// Plain C++, no ESPHome includes, so it builds on the host: how a write of one property ID failed, the types of a
+// pair's `write_failed` event (components/sec_touch/readme.md, "Write failures"), and the read-back that decides it.
 
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 #include "scan_outcome.h"
 
@@ -17,7 +17,7 @@ namespace sec_touch {
 enum class WriteFailure : uint8_t {
   /// The SET got a NAK.
   REFUSED,
-  /// The SET got no answer, or was dropped from the queue before it was sent.
+  /// Nothing confirmed the write: the SET or its read-back GET got no answer to use, or couldn't be queued.
   TIMEOUT,
   /// The read-back differs from what was sent.
   NOT_KEPT,
@@ -75,11 +75,13 @@ class PropertyWrite {
     std::optional<WriteFailure> failure;
   };
 
-  /// A SET of `expected` was queued with `ticket`, 0 when none could be queued. Returns the failure to report.
+  /// A SET of `expected` was queued with `ticket`, NO_TICKET when none could be queued. Returns the failure to report.
   std::optional<WriteFailure> set_queued(int expected, uint32_t ticket) {
     this->expected_ = expected;
     this->set_ticket_ = ticket;
-    if (ticket == 0) {
+    // An earlier SET's read-back still waiting compares nothing now: the new SET gets its own.
+    this->armed_ = false;
+    if (ticket == NO_TICKET) {
       return WriteFailure::TIMEOUT;
     }
     return std::nullopt;
@@ -120,15 +122,23 @@ class PropertyWrite {
     return {matched, WriteFailure::NOT_KEPT};
   }
   /// A GET of the ID ended: a delivered answer already took the read-back, a failed one leaves nothing to compare.
-  void get_ended() { this->armed_ = false; }
+  /// A GET of the ID ended. A read-back still waiting then got no compared answer (unanswered, refused, malformed after
+  /// its retry, or a scan took it): a timeout, unless the SET already reported. Returns the failure to report.
+  std::optional<WriteFailure> get_ended() {
+    const bool waiting = std::exchange(this->armed_, false);
+    if (!waiting || this->reported_) {
+      return std::nullopt;
+    }
+    return WriteFailure::TIMEOUT;
+  }
 
  protected:
   int expected_{-1};
-  /// From the latest SET's end until the next GET of the ID ends.
+  /// From the latest SET's end until the next GET of the ID ends or a newer SET is queued.
   bool armed_{false};
   /// The latest SET itself failed: its read-back is then no second report.
   bool reported_{false};
-  uint32_t set_ticket_{0};
+  uint32_t set_ticket_{NO_TICKET};
 };
 
 }  // namespace sec_touch

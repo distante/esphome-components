@@ -449,12 +449,21 @@ fan:
 
 | Type | When |
 |---|---|
-| `refused` | The panel refused the write (NAK) |
-| `timeout` | The panel didn't answer, or the write couldn't be queued |
-| `not_kept` | The value read back right after the write differs from what was sent |
-| `mask_unreadable` | Time programs only: the enabled mask couldn't be read fresh, so nothing was written |
+| `refused` | The panel refused the SET (NAK) |
+| `timeout` | Nothing confirmed the write: one of the cases below |
+| `not_kept` | The value read back right after the write differs from what was sent; seconds are ignored for times |
+| `mask_unreadable` | Time programs only: the fresh GET of the enabled mask failed or answered an unexpected mask, so nothing was written |
 
-- **Read-back.** After each level or mode write the pair's level is read once more. The fan then shows what the panel holds: a write that didn't land jumps back.
+| `timeout` case | Read-back |
+|---|---|
+| The SET got no answer | follows |
+| The SET couldn't be queued | none |
+| A scan start dropped the queued SET, or a scan start or stop dropped it in flight | none |
+| The read-back GET couldn't be queued | |
+| The read-back GET ended without an answer to compare: none, a NAK, a malformed reply after its retry, or a scan took the answer | |
+
+- **Read-back.** After each level or mode write the pair's level is read once more, unless its SET was dropped or never queued. The fan then shows what the panel holds: a write that didn't land jumps back.
+- **One event per write.** A write whose SET failed fires nothing more for its read-back.
 - **Latest wins.** A pair's level holds one queued SET: a newer write replaces its value. A SET already on the wire isn't touched.
 - **Not repeated.** A failed write is reported once and never sent again.
 - The event carries only its type; the log names what failed.

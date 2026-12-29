@@ -221,7 +221,10 @@ void SecTouchFan::on_task_end_(const BaseTask &task, TaskEnd end) {
     return;
   }
   if (task.get_task_type() != TaskType::SET_DATA) {
-    this->level_write_.get_ended();
+    const std::optional<WriteFailure> uncompared = this->level_write_.get_ended();
+    if (uncompared.has_value()) {
+      this->report_(*uncompared);
+    }
     return;
   }
   const PropertyWrite::SetEnd set_end = this->level_write_.set_ended(task.ticket, end, task.dropped);
@@ -232,14 +235,14 @@ void SecTouchFan::on_task_end_(const BaseTask &task, TaskEnd end) {
     return;
   }
   const uint32_t read_back_ticket = this->parent->add_priority_get_task(TaskTargetType::LEVEL, this->level_id);
-  const std::optional<WriteFailure> unread = this->level_write_.read_back_queued(read_back_ticket != 0);
+  const std::optional<WriteFailure> unread = this->level_write_.read_back_queued(read_back_ticket != NO_TICKET);
   if (unread.has_value()) {
     this->report_(*unread);
   }
 }
 
 void SecTouchFan::report_(WriteFailure failure) {
-  ESP_LOGW(TAG, "Fan with property_id %d: level write failed, %s", this->level_id, write_failure_name(failure));
+  ESP_LOGW(TAG, "Fan with property_id %d: write failed, %s", this->level_id, write_failure_name(failure));
 #ifdef USE_EVENT
   if (this->write_failed_ != nullptr) {
     this->write_failed_->trigger(write_failure_name(failure));

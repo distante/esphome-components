@@ -95,7 +95,8 @@ class TimeProgram {
   void on_task_end_(const BaseTask &task, TaskEnd end);
   /// The write of a time-program ID of this pair, or nullptr.
   PropertyWrite *write_(int id);
-  /// Compares a read-back with what was sent; `actual` is -1 for a value the meaning rule marks unexpected.
+  /// Compares a read-back with what was sent; `actual` is UNEXPECTED_ANSWER for a value the meaning rule marks
+  /// unexpected.
   void check_read_back_(int id, int actual);
   void queue_time_(int switch_time, uint8_t hour, uint8_t minute);
   void queue_level_(int switch_time, int level);
@@ -131,9 +132,9 @@ class TimeProgram {
   bool mask_read_pending_{false};
   /// The ticket of the switch write's own fresh mask GET: only its answer is the fresh mask, only its failure
   /// mask_unreadable.
-  uint32_t mask_get_ticket_{0};
+  uint32_t mask_get_ticket_{NO_TICKET};
   /// The mask answer delivered while a fresh read is pending, until the task end right after it says whose answer it
-  /// is (on_task_end_()). -1 when it was unexpected.
+  /// is (on_task_end_()). UNEXPECTED_FIELD_VALUE when it was unexpected.
   std::optional<int> mask_answer_{};
   int last_good_mask_{-1};
 

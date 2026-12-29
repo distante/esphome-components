@@ -78,20 +78,12 @@ inline std::string panel_value(int id, int pair_level = AUTOMATIC_TIME_LEVEL, in
 }
 
 /// Pair PAIR's live-state inputs, read through the real hub with a fake bus.
-class LiveStateInputsTest : public ::testing::Test {
+class LiveStateInputsTest : public HubOnFakeBusTest {
  protected:
   void SetUp() override {
-    this->hub_.set_uart_parent(&this->uart_);
-    this->hub_.set_inter_task_delay(0);
+    HubOnFakeBusTest::SetUp();
     this->hub_.last_time_programs_update_ms_ = millis();
     this->hub_.last_global_settings_update_ms_ = millis();
-  }
-
-  /// Sends the first queued task. Returns what went out.
-  std::vector<uint8_t> send_next_task() {
-    this->uart_.tx.clear();
-    this->hub_.loop();
-    return this->uart_.tx;
   }
 
   void panel_answers_get(int property_id, const std::string &value) {
@@ -135,16 +127,10 @@ class LiveStateInputsTest : public ::testing::Test {
     std::vector<uint8_t> next = this->send_next_task();
     while (!next.empty()) {
       sent.push_back(next);
-      this->uart_.tx.clear();
-      this->hub_.age_task_past_watchdog();
-      this->hub_.loop_times(2);
-      next = this->uart_.tx;
+      next = this->panel_stays_silent();
     }
     return sent;
   }
-
-  FakeUART uart_;
-  TestableSECTouch hub_;
 
  private:
   void panel_answers_boot_poll_(std::optional<int> never_read, const std::string &mask, int pair_level, int first,

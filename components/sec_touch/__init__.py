@@ -586,20 +586,24 @@ async def _time_program_to_code(hub, entry):
         await _live_state_entities_to_code(entry)
 
 
-def time_program_id(fan_number):
-    """The ID of pair `fan_number`'s time program from the validated hub config, or None when it has none."""
-    for entry in CORE.config[DOMAIN].get(CONF_TIME_PROGRAMS, []):
+def _pair_entry_id(key, fan_number):
+    """The ID of pair `fan_number`'s entry under the validated hub config's `key`, or None when it has none."""
+    for entry in CORE.config[DOMAIN].get(key, []):
         if entry[CONF_FAN_NUMBER] == fan_number:
             return entry[CONF_ID]
     return None
 
 
+def time_program_id(fan_number):
+    """The ID of pair `fan_number`'s time program from the validated hub config, or None when it has none."""
+    return _pair_entry_id(CONF_TIME_PROGRAMS, fan_number)
+
+
 def live_state_id(fan_number):
     """The ID of pair `fan_number`'s live state, from the validated hub config."""
-    for entry in CORE.config[DOMAIN].get(CONF_LIVE_STATES, []):
-        if entry[CONF_FAN_NUMBER] == fan_number:
-            return entry[CONF_ID]
-    raise ValueError(f"fan pair {fan_number} has no live state")
+    if (found := _pair_entry_id(CONF_LIVE_STATES, fan_number)) is None:
+        raise ValueError(f"fan pair {fan_number} has no live state")
+    return found
 
 
 async def _live_state_entities_to_code(entry):

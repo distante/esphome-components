@@ -2,6 +2,7 @@
 
 #include "sec_touch/property_write.h"
 
+using esphome::sec_touch::NO_TICKET;
 using esphome::sec_touch::PropertyWrite;
 using esphome::sec_touch::TaskEnd;
 using esphome::sec_touch::UNEXPECTED_ANSWER;
@@ -11,9 +12,9 @@ namespace {
 
 constexpr int SENT = 4;
 constexpr int OTHER = 6;
-constexpr uint32_t NO_TICKET = 0;
 constexpr uint32_t OLDER = 7;
 constexpr uint32_t LATEST = 8;
+constexpr uint32_t NEWER = 9;
 
 /// A write of SENT whose latest SET carries LATEST.
 PropertyWrite queued() {
@@ -154,6 +155,42 @@ TEST(PropertyWrite, AGetThatEndsWithoutAnAnswerEndsTheReadBack) {
   PropertyWrite write = awaiting_read_back();
   write.get_ended();
   EXPECT_FALSE(write.answered(OTHER).failure.has_value());
+}
+
+TEST(PropertyWrite, AReadBackGetThatEndsWithoutAComparedAnswerIsATimeout) {
+  PropertyWrite write = awaiting_read_back();
+  EXPECT_EQ(write.get_ended(), WriteFailure::TIMEOUT);
+}
+
+TEST(PropertyWrite, AReadBackGetThatEndsUncomparedAfterAFailedSetIsNoSecondReport) {
+  PropertyWrite write = queued();
+  write.set_ended(LATEST, TaskEnd::TASK_END_NAK, false);
+  write.read_back_queued(true);
+  EXPECT_FALSE(write.get_ended().has_value());
+}
+
+TEST(PropertyWrite, AGetThatEndsAfterTheComparedReadBackReportsNothing) {
+  PropertyWrite write = awaiting_read_back();
+  write.answered(OTHER);
+  EXPECT_FALSE(write.get_ended().has_value());
+}
+
+TEST(PropertyWrite, AGetThatEndsBeforeTheSetEndsReportsNothing) {
+  PropertyWrite write = queued();
+  EXPECT_FALSE(write.get_ended().has_value());
+}
+
+TEST(PropertyWrite, ATimedOutReadBackIsReportedOnce) {
+  PropertyWrite write = awaiting_read_back();
+  write.get_ended();
+  EXPECT_FALSE(write.get_ended().has_value());
+}
+
+// The newer SET gets its own read-back; the hub skips an answer that comes while it is queued.
+TEST(PropertyWrite, ANewerSetQueuedEndsTheOlderReadBack) {
+  PropertyWrite write = awaiting_read_back();
+  write.set_queued(OTHER, NEWER);
+  EXPECT_FALSE(write.get_ended().has_value());
 }
 
 TEST(PropertyWrite, AReadBackThatCantBeQueuedEndsTheReadBack) {

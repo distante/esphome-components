@@ -269,8 +269,7 @@ TEST_F(SetTimeProgramTest, WritingGoesOnPastFailuresAndReportsThem) {
                                      BULK_FAILURE_SEPARATOR + failed_mask_write(WriteFailure::MASK_UNREADABLE)});
   EXPECT_EQ(this->successes_, 0);
   // One event per failed write: the refused level's read-back differs too, but is no second report.
-  EXPECT_EQ(this->events_, (std::vector<std::string>{write_failure_name(WriteFailure::REFUSED),
-                                                     write_failure_name(WriteFailure::MASK_UNREADABLE)}));
+  EXPECT_EQ(this->events_, events({WriteFailure::REFUSED, WriteFailure::MASK_UNREADABLE}));
   EXPECT_FALSE(this->program_.is_bulk_write_running());
 }
 
@@ -284,8 +283,7 @@ TEST_F(SetTimeProgramTest, ASetThatCantBeQueuedFailsItsWriteAndTheCallEnds) {
   EXPECT_EQ(this->errors_,
             std::vector<std::string>{failed_prefix(2) + failed_write(1, TimeProgramField::TIME, WriteFailure::TIMEOUT) +
                                      BULK_FAILURE_SEPARATOR + failed_mask_write(WriteFailure::TIMEOUT)});
-  EXPECT_EQ(this->events_, (std::vector<std::string>{write_failure_name(WriteFailure::TIMEOUT),
-                                                     write_failure_name(WriteFailure::TIMEOUT)}));
+  EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT, WriteFailure::TIMEOUT}));
   EXPECT_FALSE(this->program_.is_bulk_write_running());
 }
 
@@ -397,7 +395,7 @@ TEST_F(SetTimeProgramTest, ARefusedEntitySetInFlightIsNotTheCallsWrite) {
 
   EXPECT_EQ(this->successes_, 1);
   EXPECT_TRUE(this->errors_.empty());
-  EXPECT_EQ(this->events_, std::vector<std::string>{write_failure_name(WriteFailure::REFUSED)});
+  EXPECT_EQ(this->events_, events({WriteFailure::REFUSED}));
 }
 
 // A call whose fresh mask GET can't be queued still ends: its mask write fails once, and the pair is free again.
@@ -409,7 +407,7 @@ TEST_F(SetTimeProgramTest, AMaskGetThatCantBeQueuedEndsTheCall) {
 
   EXPECT_EQ(this->errors_,
             std::vector<std::string>{failed_prefix(1) + failed_mask_write(WriteFailure::MASK_UNREADABLE)});
-  EXPECT_EQ(this->events_, std::vector<std::string>{write_failure_name(WriteFailure::MASK_UNREADABLE)});
+  EXPECT_EQ(this->events_, events({WriteFailure::MASK_UNREADABLE}));
   EXPECT_FALSE(this->program_.is_bulk_write_running());
 }
 

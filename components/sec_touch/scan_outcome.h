@@ -7,6 +7,9 @@
 namespace esphome {
 namespace sec_touch {
 
+/// The ticket of no task: a task without one carries it, and the hub hands it out for a task it couldn't queue.
+inline constexpr uint32_t NO_TICKET = 0;
+
 /// How long the hub waits for the reply to a task before its watchdog ends the task as TASK_END_TIMEOUT.
 constexpr const unsigned long TASK_TIMEOUT_MS = 2000;
 

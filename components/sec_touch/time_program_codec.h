@@ -71,12 +71,14 @@ constexpr SwitchTimeTimeText format_switch_time_time(uint8_t hour, uint8_t minut
   return with_written_seconds(std::string_view(hh_mm, HH_MM_LENGTH));
 }
 
-/// A level's raw value read by the level meaning rule (OFF_LEVEL..MAX_SWITCH_TIME_LEVEL), or -1 when the rule marks
-/// it unexpected.
+/// What parse_switch_time_level() and parse_enabled_mask() return for a raw value the meaning rule marks unexpected.
+inline constexpr int UNEXPECTED_FIELD_VALUE = -1;
+
+/// A level's raw value read by the level meaning rule (OFF_LEVEL..MAX_SWITCH_TIME_LEVEL), or UNEXPECTED_FIELD_VALUE.
 constexpr int parse_switch_time_level(std::string_view raw) {
   const std::string_view trimmed = known_property_detail::trim_ascii(raw);
   if (known_property_detail::switch_time_level_name(trimmed) == nullptr) {
-    return -1;
+    return UNEXPECTED_FIELD_VALUE;
   }
   return known_property_detail::whole_decimal(trimmed);
 }
@@ -91,9 +93,10 @@ constexpr SwitchTimeLevelText format_switch_time_level(int level) {
   return SwitchTimeLevelText{static_cast<char>('0' + level), '\0'};
 }
 
-/// An enabled mask's raw value read by the enabled meaning rule, or -1 when the rule marks it unexpected.
+/// An enabled mask's raw value read by the enabled meaning rule, or UNEXPECTED_FIELD_VALUE.
 constexpr int parse_enabled_mask(std::string_view raw) {
-  return known_property_detail::enabled_mask(known_property_detail::trim_ascii(raw));
+  const int mask = known_property_detail::enabled_mask(known_property_detail::trim_ascii(raw));
+  return mask < 0 ? UNEXPECTED_FIELD_VALUE : mask;
 }
 
 /// 2 hex digits and their NUL.

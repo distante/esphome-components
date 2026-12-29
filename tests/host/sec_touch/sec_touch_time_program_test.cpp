@@ -32,15 +32,12 @@ constexpr size_t NO_INDEX = SIZE_MAX;
 
 std::string text(const char *value) { return std::string(value); }
 
-std::string event_name(WriteFailure failure) { return write_failure_name(failure); }
-
 /// Fan pair PAIR with entities for switch times FIRST_SWITCH_TIME and SWITCH_TIME and a write_failed event, driven
 /// through the real entity classes and the real hub, with a fake bus.
-class TimeProgramTest : public ::testing::Test {
+class TimeProgramTest : public HubOnFakeBusTest {
  protected:
   void SetUp() override {
-    this->hub_.set_uart_parent(&this->uart_);
-    this->hub_.set_inter_task_delay(0);
+    HubOnFakeBusTest::SetUp();
     // Host millis() is the real clock: start both polls' intervals now, as setup() would.
     this->hub_.last_time_programs_update_ms_ = millis();
     this->hub_.last_global_settings_update_ms_ = millis();
@@ -49,32 +46,8 @@ class TimeProgramTest : public ::testing::Test {
         [this](StringRef type) { this->events_.push_back(std::string(type.c_str())); });
   }
 
-  /// Sends the first queued task. Returns what went out: that request.
-  std::vector<uint8_t> send_next_task() {
-    this->uart_.tx.clear();
-    this->hub_.loop();
-    return this->uart_.tx;
-  }
-
-  /// The panel answers the task in flight with `reply` (an ACK, a NAK, or a GET's ACK and data). Returns what the hub
-  /// sent meanwhile: the ACK of a data frame, then the next task.
-  std::vector<uint8_t> panel_replies(const std::vector<uint8_t> &reply) {
-    this->uart_.tx.clear();
-    this->uart_.push_rx(reply);
-    this->hub_.loop_times(3);
-    return this->uart_.tx;
-  }
-
   std::vector<uint8_t> panel_answers_get(int property_id, const std::string &value) {
     return this->panel_replies(concat(ack_frame(), data_frame(property_id, value)));
-  }
-
-  /// The task in flight gets no answer. Returns the next task the hub sent.
-  std::vector<uint8_t> panel_stays_silent() {
-    this->uart_.tx.clear();
-    this->hub_.age_task_past_watchdog();
-    this->hub_.loop_times(2);
-    return this->uart_.tx;
   }
 
   /// Sends every queued task, each left unanswered. Returns each request that went out, in order.
@@ -88,8 +61,6 @@ class TimeProgramTest : public ::testing::Test {
     return sent;
   }
 
-  FakeUART uart_;
-  TestableSECTouch hub_;
   TimeProgram program_{&this->hub_, PAIR};
   TimeProgramTime first_time_{&this->program_, FIRST_SWITCH_TIME};
   TimeProgramLevelSelect first_level_{&this->program_, FIRST_SWITCH_TIME};
@@ -263,11 +234,11 @@ TEST_F(TimeProgramTest, ARefusedSetIsReportedAndNotRetried) {
   this->send_next_task();
 
   EXPECT_EQ(this->panel_replies(nak_frame()), get_frame(LEVEL_ID));
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::REFUSED)});
+  EXPECT_EQ(this->events_, events({WriteFailure::REFUSED}));
 
   this->panel_answers_get(LEVEL_ID, "2");
   EXPECT_EQ(this->level_.active_index().value_or(NO_INDEX), (size_t) 2);
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::REFUSED)});
+  EXPECT_EQ(this->events_, events({WriteFailure::REFUSED}));
 }
 
 TEST_F(TimeProgramTest, AnUnansweredSetIsATimeout) {
@@ -275,10 +246,10 @@ TEST_F(TimeProgramTest, AnUnansweredSetIsATimeout) {
   this->send_next_task();
 
   EXPECT_EQ(this->panel_stays_silent(), get_frame(TIME_ID));
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::TIMEOUT)});
+  EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
 
   this->panel_answers_get(TIME_ID, "05:00:00");
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::TIMEOUT)});
+  EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
 }
 
 TEST_F(TimeProgramTest, AReadBackThatDiffersIsNotKept) {
@@ -288,7 +259,7 @@ TEST_F(TimeProgramTest, AReadBackThatDiffersIsNotKept) {
 
   this->panel_answers_get(LEVEL_ID, "2");
 
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::NOT_KEPT)});
+  EXPECT_EQ(this->events_, events({WriteFailure::NOT_KEPT}));
   EXPECT_EQ(this->level_.active_index().value_or(NO_INDEX), (size_t) 2);
 }
 
@@ -312,7 +283,7 @@ TEST_F(TimeProgramTest, ACorruptedAckLeavesItToTheReadBack) {
   EXPECT_TRUE(this->events_.empty());
 
   this->panel_answers_get(LEVEL_ID, "2");
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::NOT_KEPT)});
+  EXPECT_EQ(this->events_, events({WriteFailure::NOT_KEPT}));
 }
 
 // A poll answer older than a queued SET would flip the entity back.
@@ -359,7 +330,7 @@ TEST_F(TimeProgramTest, AFailedMaskGetWritesNothing) {
 
   EXPECT_TRUE(this->panel_stays_silent().empty());
 
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::MASK_UNREADABLE)});
+  EXPECT_EQ(this->events_, events({WriteFailure::MASK_UNREADABLE}));
   EXPECT_FALSE(this->enabled_.state);
   EXPECT_TRUE(this->first_enabled_.state);
 }
@@ -402,7 +373,7 @@ TEST_F(TimeProgramTest, AnUnexpectedFreshMaskWritesNothing) {
   this->send_next_task();
 
   EXPECT_EQ(this->panel_answers_get(MASK_ID, "20"), ack_frame());
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::MASK_UNREADABLE)});
+  EXPECT_EQ(this->events_, events({WriteFailure::MASK_UNREADABLE}));
 }
 
 // AC 8: nothing is written.
@@ -449,7 +420,7 @@ TEST_F(TimeProgramTest, ScanModeTimesOutAQueuedSet) {
 
   this->hub_.enter_scan_mode();
 
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::TIMEOUT)});
+  EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
   EXPECT_TRUE(this->send_next_task().empty());
 }
 
@@ -461,19 +432,32 @@ TEST_F(TimeProgramTest, AScanExitEndsTheMaskGetInFlight) {
   ASSERT_EQ(this->send_next_task(), get_frame(MASK_ID));
 
   this->hub_.exit_scan_mode();
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::MASK_UNREADABLE)});
+  EXPECT_EQ(this->events_, events({WriteFailure::MASK_UNREADABLE}));
 
   this->enabled_.turn_off();
   EXPECT_EQ(this->panel_stays_silent(), get_frame(MASK_ID));
 }
 
-// Writes stay allowed during a scan: a SET it doesn't drop gets its read-back GET.
-TEST_F(TimeProgramTest, ASetAckedDuringAScanGetsItsReadBack) {
+// Writes stay allowed during a scan: a SET it doesn't drop gets its read-back GET, but the scan takes the answer, so
+// nothing is compared.
+TEST_F(TimeProgramTest, ASetAckedDuringAScanGetsItsReadBackThenATimeout) {
   this->hub_.enter_scan_mode();
   this->level_.make_call().set_index(4).perform();
   ASSERT_EQ(this->send_next_task(), set_frame(LEVEL_ID, text(format_switch_time_level(4).data())));
 
   EXPECT_EQ(this->panel_replies(ack_frame()), get_frame(LEVEL_ID));
+  this->panel_answers_get(LEVEL_ID, text(format_switch_time_level(4).data()));
+  EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
+}
+
+TEST_F(TimeProgramTest, AnUnansweredReadBackIsATimeout) {
+  this->level_.make_call().set_index(4).perform();
+  this->send_next_task();
+  ASSERT_EQ(this->panel_replies(ack_frame()), get_frame(LEVEL_ID));
+
+  this->panel_stays_silent();
+
+  EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
 }
 
 TEST_F(TimeProgramTest, ASetWhoseReadBackCantBeQueuedIsATimeout) {
@@ -482,7 +466,7 @@ TEST_F(TimeProgramTest, ASetWhoseReadBackCantBeQueuedIsATimeout) {
   ASSERT_EQ(this->send_next_task(), set_frame(LEVEL_ID, text(format_switch_time_level(4).data())));
 
   this->panel_replies(ack_frame());
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::TIMEOUT)});
+  EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
 
   // The next poll's answer is no read-back of it: no second report.
   this->program_.refresh();
@@ -492,7 +476,7 @@ TEST_F(TimeProgramTest, ASetWhoseReadBackCantBeQueuedIsATimeout) {
   this->panel_answers_get(MASK_ID, mask_text(0));
   this->panel_answers_get(TIME_ID, "08:00:00");
   this->panel_answers_get(LEVEL_ID, "2");
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::TIMEOUT)});
+  EXPECT_EQ(this->events_, events({WriteFailure::TIMEOUT}));
 }
 
 TEST_F(TimeProgramTest, ARefusedSetWhoseReadBackCantBeQueuedIsReportedOnce) {
@@ -502,7 +486,7 @@ TEST_F(TimeProgramTest, ARefusedSetWhoseReadBackCantBeQueuedIsReportedOnce) {
 
   this->panel_replies(nak_frame());
 
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::REFUSED)});
+  EXPECT_EQ(this->events_, events({WriteFailure::REFUSED}));
 }
 
 // A switch write whose fresh mask GET can't be queued writes nothing and fires mask_unreadable.
@@ -511,7 +495,7 @@ TEST_F(TimeProgramTest, AMaskGetThatCantBeQueuedFailsTheSwitchWrite) {
 
   this->enabled_.turn_on();
 
-  EXPECT_EQ(this->events_, std::vector<std::string>{event_name(WriteFailure::MASK_UNREADABLE)});
+  EXPECT_EQ(this->events_, events({WriteFailure::MASK_UNREADABLE}));
   EXPECT_TRUE(this->send_next_task().empty());
 }
 

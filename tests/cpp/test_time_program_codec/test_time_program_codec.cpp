@@ -27,13 +27,13 @@ using esphome::sec_touch::switch_time_bit;
 using esphome::sec_touch::SWITCH_TIME_LEVEL_OPTION_COUNT;
 using esphome::sec_touch::SWITCH_TIME_LEVEL_OPTIONS;
 using esphome::sec_touch::TaskEnd;
+using esphome::sec_touch::UNEXPECTED_FIELD_VALUE;
 using esphome::sec_touch::write_failure_name;
 using esphome::sec_touch::WriteFailure;
 using esphome::sec_touch::known_property_detail::MAX_ENABLED_MASK;
 
 namespace {
 
-constexpr int UNEXPECTED = -1;
 constexpr int FIRST_SWITCH_TIME = 1;
 constexpr int LAST_SWITCH_TIME = SWITCH_TIME_COUNT;
 
@@ -80,11 +80,11 @@ TEST(SwitchTimeLevel, ReadsEveryLevelASwitchTimeTakes) {
 
 // AC 8 and the meaning rule: 10, 11 and 255 are unexpected.
 TEST(SwitchTimeLevel, LevelsAboveTheSwitchTimeLevelsAreUnexpected) {
-  EXPECT_EQ(parse_switch_time_level(std::to_string(AUTOMATIC_TIME_LEVEL)), UNEXPECTED);
-  EXPECT_EQ(parse_switch_time_level(std::to_string(SLEEP_LEVEL)), UNEXPECTED);
-  EXPECT_EQ(parse_switch_time_level(std::to_string(NOT_CONNECTED_LEVEL)), UNEXPECTED);
-  EXPECT_EQ(parse_switch_time_level("x"), UNEXPECTED);
-  EXPECT_EQ(parse_switch_time_level(""), UNEXPECTED);
+  EXPECT_EQ(parse_switch_time_level(std::to_string(AUTOMATIC_TIME_LEVEL)), UNEXPECTED_FIELD_VALUE);
+  EXPECT_EQ(parse_switch_time_level(std::to_string(SLEEP_LEVEL)), UNEXPECTED_FIELD_VALUE);
+  EXPECT_EQ(parse_switch_time_level(std::to_string(NOT_CONNECTED_LEVEL)), UNEXPECTED_FIELD_VALUE);
+  EXPECT_EQ(parse_switch_time_level("x"), UNEXPECTED_FIELD_VALUE);
+  EXPECT_EQ(parse_switch_time_level(""), UNEXPECTED_FIELD_VALUE);
 }
 
 TEST(SwitchTimeLevel, IsWrittenAsItsDecimal) {
@@ -108,9 +108,9 @@ TEST(EnabledMask, ReadsTwoHexDigitsInEitherCase) {
 
 // A bit above switch time 5's makes the mask unexpected.
 TEST(EnabledMask, AMaskWithABitAboveTheSwitchTimesIsUnexpected) {
-  EXPECT_EQ(parse_enabled_mask("20"), UNEXPECTED);
-  EXPECT_EQ(parse_enabled_mask("1"), UNEXPECTED);
-  EXPECT_EQ(parse_enabled_mask("zz"), UNEXPECTED);
+  EXPECT_EQ(parse_enabled_mask("20"), UNEXPECTED_FIELD_VALUE);
+  EXPECT_EQ(parse_enabled_mask("1"), UNEXPECTED_FIELD_VALUE);
+  EXPECT_EQ(parse_enabled_mask("zz"), UNEXPECTED_FIELD_VALUE);
 }
 
 TEST(EnabledMask, IsWrittenAsTwoUppercaseHexDigits) {

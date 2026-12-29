@@ -12,6 +12,9 @@ namespace sec_touch {
 
 static const char *const TAG = "sec_touch.time_program";
 
+static_assert(UNEXPECTED_FIELD_VALUE == UNEXPECTED_ANSWER,
+              "on_level_() and on_mask_() hand a parser's unexpected value to PropertyWrite::answered() as is");
+
 TimeProgram::TimeProgram(SECTouchComponent *hub, int pair) : hub_(hub), pair_(pair) {
   this->hub_->register_time_program(pair, this);
   // The whole block's data messages come here, listed switch time or not: a bulk write reads back every field. Only
@@ -117,7 +120,7 @@ void TimeProgram::read_mask_fresh_() {
   // Read the mask fresh right before writing it, so bits changed on the panel since the last poll stay as they are.
   this->mask_get_ticket_ =
       this->hub_->add_priority_get_task(TaskTargetType::TIME_PROGRAM, time_program_enabled_id(this->pair_));
-  if (this->mask_get_ticket_ == 0) {
+  if (this->mask_get_ticket_ == NO_TICKET) {
     this->fail_mask_write_("no GET could be queued");
     return;
   }
@@ -189,7 +192,7 @@ void TimeProgram::on_time_(int switch_time, const std::string &raw) {
     return;
   }
   auto time = parse_switch_time_time(raw);
-  this->check_read_back_(id, time.has_value() ? minute_of_day(time->hour, time->minute) : -1);
+  this->check_read_back_(id, time.has_value() ? minute_of_day(time->hour, time->minute) : UNEXPECTED_ANSWER);
   if (!time.has_value()) {
     log_unknown_value(TAG, id, raw);
     return;
@@ -323,18 +326,21 @@ void TimeProgram::on_task_end_(const BaseTask &task, TaskEnd end) {
     }
     // A SET that ends during a scan gets its read-back: writes stay allowed then, so its GET does too.
     const uint32_t read_back_ticket = this->hub_->add_priority_get_task(TaskTargetType::TIME_PROGRAM, task.property_id);
-    const std::optional<WriteFailure> unread = write->read_back_queued(read_back_ticket != 0);
-    if (read_back_ticket == 0) {
+    const std::optional<WriteFailure> unread = write->read_back_queued(read_back_ticket != NO_TICKET);
+    if (read_back_ticket == NO_TICKET) {
       this->bulk_.fail(*slot, WriteFailure::TIMEOUT);
     }
     if (unread.has_value()) {
       this->report_(task.property_id, *unread);
     }
-    this->bulk_.set_ended(*slot, read_back_ticket != 0);
+    this->bulk_.set_ended(*slot, read_back_ticket != NO_TICKET);
     return;
   }
 
-  write->get_ended();
+  const std::optional<WriteFailure> uncompared = write->get_ended();
+  if (uncompared.has_value()) {
+    this->report_(task.property_id, *uncompared);
+  }
   this->bulk_.get_ended(*slot, end);
   // Only the switch write's own fresh GET decides that the mask is unreadable, not a poll's GET of it.
   if (slot->field != TimeProgramField::ENABLED || !this->mask_read_pending_ || task.ticket != this->mask_get_ticket_) {

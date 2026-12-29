@@ -36,7 +36,7 @@ class SecTouchFan : public Component, public fan::Fan {
   /// SETs `level` through level_write_: one queued SET per level ID, then a read-back GET.
   void write_level_(int level);
   void on_task_end_(const BaseTask &task, TaskEnd end);
-  /// Logs a failed level write and fires write_failed.
+  /// Logs a failed write of the level ID (a level, a mode or off) and fires write_failed.
   void report_(WriteFailure failure);
 
   PropertyWrite level_write_;

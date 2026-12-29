@@ -491,7 +491,7 @@ uint32_t SECTouchComponent::add_set_task_latest_wins(TaskTargetType target, int 
   auto task = SetDataTask::create(target, property_id, value);
   if (task == nullptr) {
     ESP_LOGE(TAG, "No SET of property_id %d as %s", property_id, EnumToString::TaskTargetType(target));
-    return 0;
+    return NO_TICKET;
   }
   task->ticket = this->next_ticket_();
   const uint32_t ticket = task->ticket;
@@ -503,7 +503,7 @@ uint32_t SECTouchComponent::add_priority_get_task(TaskTargetType target, int pro
   auto task = GetDataTask::create(target, property_id);
   if (task == nullptr) {
     ESP_LOGE(TAG, "No GET of property_id %d as %s", property_id, EnumToString::TaskTargetType(target));
-    return 0;
+    return NO_TICKET;
   }
   task->ticket = this->next_ticket_();
   const uint32_t ticket = task->ticket;
@@ -517,8 +517,8 @@ uint32_t SECTouchComponent::add_priority_get_task(TaskTargetType target, int pro
 
 uint32_t SECTouchComponent::next_ticket_() {
   this->last_ticket_++;
-  if (this->last_ticket_ == 0) {
-    this->last_ticket_ = 1;  // 0 means no task
+  if (this->last_ticket_ == NO_TICKET) {
+    this->last_ticket_++;
   }
   return this->last_ticket_;
 }

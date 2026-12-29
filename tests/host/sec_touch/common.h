@@ -3,11 +3,13 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <cstdint>
+#include <initializer_list>
 #include <set>
 #include <string>
 #include <vector>
 #include "esphome/components/logger/logger.h"
 #include "esphome/components/uart/uart_component.h"
+#include "esphome/components/sec_touch/property_write.h"
 #include "esphome/components/sec_touch/sec_touch.h"
 #include "esphome/components/sec_touch/time_program_codec.h"
 #include "esphome/components/sec_touch/XModemCRC.h"
@@ -126,22 +128,22 @@ class TestableSECTouch : public SECTouchComponent {
   using SECTouchComponent::recursive_update_listeners;
   using SECTouchComponent::string_update_listeners;
 
-  /// IDs whose priority GET can't be queued: add_priority_get_task() returns 0 for them, as for an ID it doesn't
-  /// accept.
+  /// IDs whose priority GET can't be queued: add_priority_get_task() returns NO_TICKET for them, as for an ID it
+  /// doesn't accept.
   std::set<int> unqueueable_priority_gets;
   uint32_t add_priority_get_task(TaskTargetType target, int property_id) override {
     if (this->unqueueable_priority_gets.count(property_id) > 0) {
-      return 0;
+      return NO_TICKET;
     }
     return SECTouchComponent::add_priority_get_task(target, property_id);
   }
 
-  /// IDs whose latest-wins SET can't be queued: add_set_task_latest_wins() returns 0 for them, as for an ID it doesn't
-  /// accept.
+  /// IDs whose latest-wins SET can't be queued: add_set_task_latest_wins() returns NO_TICKET for them, as for an ID it
+  /// doesn't accept.
   std::set<int> unqueueable_sets;
   uint32_t add_set_task_latest_wins(TaskTargetType target, int property_id, const char *value) override {
     if (this->unqueueable_sets.count(property_id) > 0) {
-      return 0;
+      return NO_TICKET;
     }
     return SECTouchComponent::add_set_task_latest_wins(target, property_id, value);
   }
@@ -155,6 +157,51 @@ class TestableSECTouch : public SECTouchComponent {
   /// Host millis() is the real clock: ages the running task past the watchdog instead of sleeping.
   void age_task_past_watchdog() { this->task_start_time_ = millis() - (TASK_TIMEOUT_MS + 1); }
 };
+
+/// A real hub on a fake bus, with no delay between tasks.
+class HubOnFakeBusTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    this->hub_.set_uart_parent(&this->uart_);
+    this->hub_.set_inter_task_delay(0);
+  }
+
+  /// Sends the first queued task. Returns what went out: that request.
+  std::vector<uint8_t> send_next_task() {
+    this->uart_.tx.clear();
+    this->hub_.loop();
+    return this->uart_.tx;
+  }
+
+  /// The panel answers the task in flight with `reply` (an ACK, a NAK, or a GET's ACK and data). Returns what the hub
+  /// sent meanwhile: the ACK of a data frame, then the next task.
+  std::vector<uint8_t> panel_replies(const std::vector<uint8_t> &reply) {
+    this->uart_.tx.clear();
+    this->uart_.push_rx(reply);
+    this->hub_.loop_times(3);
+    return this->uart_.tx;
+  }
+
+  /// The task in flight gets no answer. Returns the next task the hub sent.
+  std::vector<uint8_t> panel_stays_silent() {
+    this->uart_.tx.clear();
+    this->hub_.age_task_past_watchdog();
+    this->hub_.loop_times(2);
+    return this->uart_.tx;
+  }
+
+  FakeUART uart_;
+  TestableSECTouch hub_;
+};
+
+/// The `write_failed` event types `failures` fire, in order.
+inline std::vector<std::string> events(std::initializer_list<WriteFailure> failures) {
+  std::vector<std::string> names;
+  for (WriteFailure failure : failures) {
+    names.emplace_back(write_failure_name(failure));
+  }
+  return names;
+}
 
 /// A property id the panel never answers, so its GET always runs into the watchdog.
 constexpr int UNANSWERED_PROPERTY_ID = 500;

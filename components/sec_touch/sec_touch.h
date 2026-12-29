@@ -103,14 +103,14 @@ class SECTouchComponent : public PollingComponent, public uart::UARTDevice {
   void add_set_task(std::unique_ptr<SetDataTask> task);
   /**
    * Queues a SET of `property_id`, one per ID: when a SET of that ID is already queued, its value is replaced in place
-   * instead. A SET in flight isn't touched; the new one queues behind it. Returns the SET's ticket (never 0), new on
-   * a replace too, which its task carries to the task-end listeners; or 0 for an ID `target` doesn't accept. Virtual
-   * so a host test can refuse one.
+   * instead. A SET in flight isn't touched; the new one queues behind it. Returns the SET's ticket (never NO_TICKET),
+   * new on a replace too, which its task carries to the task-end listeners; or NO_TICKET for an ID `target` doesn't
+   * accept. Virtual so a host test can refuse one.
    */
   virtual uint32_t add_set_task_latest_wins(TaskTargetType target, int property_id, const char *value);
-  /// Queues a GET of `property_id` ahead of every other GET, after the queued SETs. Returns the GET's ticket (never 0),
-  /// which its task carries to the task-end listeners, or 0 for an ID `target` doesn't accept. Virtual so a host test
-  /// can refuse one.
+  /// Queues a GET of `property_id` ahead of every other GET, after the queued SETs. Returns the GET's ticket (never
+  /// NO_TICKET), which its task carries to the task-end listeners, or NO_TICKET for an ID `target` doesn't accept.
+  /// Virtual so a host test can refuse one.
   virtual uint32_t add_priority_get_task(TaskTargetType target, int property_id);
   void add_recursive_tasks_to_get_queue();
   void add_manual_tasks_to_queue();
@@ -160,7 +160,7 @@ class SECTouchComponent : public PollingComponent, public uart::UARTDevice {
   std::vector<QueueEmptyListener> queue_empty_listeners;
   bool scan_mode_active_{false};
   /// The last ticket handed out (next_ticket_()).
-  uint32_t last_ticket_{0};
+  uint32_t last_ticket_{NO_TICKET};
   bool queue_was_idle_{false};
 
   std::map<int, text_sensor::TextSensor *> text_sensors;
@@ -194,7 +194,7 @@ class SECTouchComponent : public PollingComponent, public uart::UARTDevice {
   void end_task_(std::unique_ptr<BaseTask> task, TaskEnd end);
   /// Ends `task` as dropped (BaseTask::dropped), as a timeout.
   void drop_task_(std::unique_ptr<BaseTask> task);
-  /// A new task ticket, never 0.
+  /// A new task ticket, never NO_TICKET.
   uint32_t next_ticket_();
   bool has_time_program_polls() const;
   /// Whether a task of `type` for `property_id` waits in the queue; the one in flight is not in it.

@@ -1,4 +1,4 @@
-# Every option set, next to the captive portal (while it runs, our handler leaves / to web_server's stock UI) and the
+# Every option set, next to the captive portal (on its fallback AP, web_server's stock UI answers /) and the
 # sniffer page, with web_server's auth. The wifi credentials are placeholders: the build never connects.
 
 esphome:

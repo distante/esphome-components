@@ -4,11 +4,21 @@ import esphome.final_validate as fv
 from esphome.components import web_server_base
 from esphome.const import CONF_ID
 
-from esphome.components.sec_touch import CONF_SEC_TOUCH_ID, emit_page, esp32_only, sec_touch_ns, SECTouchComponent
+from esphome.components.sec_touch import (
+    CONF_SEC_TOUCH_ID,
+    DOMAIN as SEC_TOUCH_DOMAIN,
+    emit_page,
+    esp32_only,
+    sec_touch_ns,
+    SECTouchComponent,
+)
 
 from .sniffer_page import PROPERTY_SLOTS_FILE, SNIFFER_HEADER_DIR, HeaderReader, gzipped_page
 
-DEPENDENCIES = ["sec_touch"]
+# The component's config key.
+DOMAIN = "sec_touch_sniffer"
+
+DEPENDENCIES = [SEC_TOUCH_DOMAIN]
 
 # The component that serves pages.
 WEB_SERVER_BASE = web_server_base.DOMAIN
@@ -38,7 +48,7 @@ SecTouchSniffer = sec_touch_ns.class_("SecTouchSniffer", cg.Component)
 
 def _add_web_page_clients(config):
     # Counts the sockets (socket.consume_sockets) and raises the httpd client limit to match, as web_server does.
-    web_server_base.add_httpd_clients(WEB_PAGE_CLIENTS, "sec_touch_sniffer")
+    web_server_base.add_httpd_clients(WEB_PAGE_CLIENTS, DOMAIN)
     return config
 
 
@@ -52,7 +62,7 @@ CONFIG_SCHEMA = cv.All(
             ),
         }
     ).extend(cv.COMPONENT_SCHEMA),
-    esp32_only("sec_touch_sniffer"),
+    esp32_only(DOMAIN),
     _add_web_page_clients,
 )
 
@@ -60,7 +70,7 @@ CONFIG_SCHEMA = cv.All(
 def _final_validate(config):
     # web_server_base is not auto-loaded: web_server and the other components that serve pages load it themselves.
     if WEB_SERVER_BASE not in fv.full_config.get():
-        raise cv.Invalid(f"sec_touch_sniffer serves its page over HTTP: add `{WEB_SERVER_BASE}:` (or `web_server:`)")
+        raise cv.Invalid(f"{DOMAIN} serves its page over HTTP: add `{WEB_SERVER_BASE}:` (or `web_server:`)")
     return config
 
 

@@ -10,6 +10,7 @@ from esphome.const import CONF_ID, CONF_VERSION
 from esphome.components.sec_touch import (
     CONF_FAN_NUMBER,
     CONF_WRITE_FAILED,
+    DOMAIN as SEC_TOUCH_DOMAIN,
     emit_page,
     esp32_only,
     sec_touch_fans,
@@ -17,7 +18,10 @@ from esphome.components.sec_touch import (
 )
 from esphome.components.sec_touch.page_bundle import gzipped_page
 
-DEPENDENCIES = ["sec_touch"]
+# The component's config key.
+DOMAIN = "sec_touch_web"
+
+DEPENDENCIES = [SEC_TOUCH_DOMAIN]
 
 # The component whose REST API and /events the page uses.
 WEB_SERVER = web_server.DOMAIN
@@ -55,7 +59,7 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_STOCK_UI_QUERY, default=DEFAULT_STOCK_UI_QUERY): _stock_ui_query,
         }
     ).extend(cv.COMPONENT_SCHEMA),
-    esp32_only("sec_touch_web"),
+    esp32_only(DOMAIN),
 )
 
 
@@ -63,11 +67,11 @@ def _final_validate(config):
     full_config = fv.full_config.get()
     server = full_config.get(WEB_SERVER)
     if server is None or server.get(CONF_VERSION) != WEB_SERVER_VERSION:
-        raise cv.Invalid(f"sec_touch_web needs `{WEB_SERVER}:` with `{CONF_VERSION}: {WEB_SERVER_VERSION}`")
+        raise cv.Invalid(f"{DOMAIN} needs `{WEB_SERVER}:` with `{CONF_VERSION}: {WEB_SERVER_VERSION}`")
     for fan in sec_touch_fans(full_config.get("fan")):
         if CONF_WRITE_FAILED not in fan:
             raise cv.Invalid(
-                "sec_touch_web shows every sec_touch fan and reports its failed writes: add "
+                f"{DOMAIN} shows every {SEC_TOUCH_DOMAIN} fan and reports its failed writes: add "
                 f"`{CONF_WRITE_FAILED}:` to the fan with {CONF_FAN_NUMBER} {fan[CONF_FAN_NUMBER]}"
             )
     return config

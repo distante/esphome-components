@@ -1,6 +1,7 @@
 #pragma once
 
-// For the components that serve pages over web_server_base (ESP32 only); the hub never includes it.
+// For the components that serve pages over web_server_base (ESP32 only). The hub's sources don't include it, but
+// ESPHome's esphome.h does in every ESP32 build with web_server_base.
 
 #include <cstddef>
 #include <cstdint>

@@ -125,5 +125,5 @@ The sec_touch_web page at `/` from which a household user runs the ventilation o
 _Avoid_: Dashboard, web UI (when the stock UI could be meant)
 
 **Stock UI**:
-ESPHome's own `web_server` page, which the control page replaces at `/`. It stays reachable at `/` with the query that sec_touch_web's `stock_ui_query` option sets.
+ESPHome's own `web_server` page, which the control page replaces at `/`. It stays reachable at `/` with the query that sec_touch_web's `stock_ui_query` option sets. It also answers a plain `/` while a captive portal runs on a fallback AP.
 _Avoid_: Default UI, ESPHome UI, old UI

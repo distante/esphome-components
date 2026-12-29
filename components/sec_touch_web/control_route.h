@@ -17,8 +17,9 @@ constexpr std::string_view CONTROL_PAGE_PATH = "/";
 
 /// Which control page request `uri` (path and query, as received) is. `stock_ui_query` is the `key=value` marker
 /// that leaves `/` to the stock UI; ROUTE_NONE lets the next handler answer. While the captive portal is active, `/`
-/// gets ROUTE_NONE too: the portal adds its handler only when it starts, after web_server's, so web_server's stock UI
-/// answers `/`, as it does without sec_touch_web, and the portal answers the other GETs (the phones' probe URLs).
+/// gets ROUTE_NONE too. In AP-only mode the portal's handler comes before this one and answers every GET anyway. On a
+/// fallback AP it comes after web_server's, so the stock UI answers `/`, as it does without sec_touch_web, and the
+/// portal answers the GETs no other handler takes (the phones' probe URLs).
 inline ControlRoute control_route(HttpMethod method, std::string_view uri, std::string_view stock_ui_query,
                                   bool captive_portal_active) {
   if (method != HttpMethod::METHOD_GET || captive_portal_active) {

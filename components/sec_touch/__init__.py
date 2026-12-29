@@ -45,13 +45,13 @@ DEPENDENCIES = ["uart"]
 # The hub's config key and its platforms' `platform:` value.
 DOMAIN = "sec_touch"
 
-# The page-serving helpers of the components that serve pages; they include web_server_base's ESP32 server.
+# The page-serving helpers; they include web_server_base's ESP32 server.
 WEB_PAGE_HEADER = "web_page.h"
 
 
 def FILTER_SOURCE_FILES():
-    # ESPHome's esphome.h includes every header of a loaded component, so a build without that server leaves the file
-    # out rather than fail on the missing include.
+    # ESPHome's esphome.h includes every header of a loaded component, so a build that isn't ESP32 with web_server_base
+    # leaves the file out rather than fail on the missing include.
     if CORE.is_esp32 and web_server_base.DOMAIN in CORE.config:
         return []
     return [WEB_PAGE_HEADER]

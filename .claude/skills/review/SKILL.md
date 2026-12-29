@@ -18,7 +18,7 @@ Done when every reported finding is fixed, or named to the user with a reason.
 
 Enforces [Reuse existing definitions](../coding-standards/SKILL.md#reuse-existing-definitions) in `components/` and `tests/`.
 
-1. Run [Checklist: before coding](../coding-standards/SKILL.md#checklist-before-coding) step 3 over every literal, list, bound and helper the diff adds under `components/` and `tests/`. Example: a hard-coded `0-255` while `MAX_PROPERTY_ID` exists.
+1. Run [Checklist: before coding](../coding-standards/SKILL.md#checklist-before-coding) step 3 over every literal, list, bound and helper the diff adds under `components/` and `tests/`, and over every key of a structure the diff emits (a manifest, JSON, generated code) against the existing `CONF_*` names. Examples: a hard-coded `0-255` while `MAX_PROPERTY_ID` exists; a manifest key `SWITCH_TIMES = "switch_times"` while sec_touch has `CONF_SWITCH_TIMES`.
 2. Also look for a second statement of a rule or composition, and for two hand-rolled implementations of one thing, test helpers included. Examples: a `static_assert` summing the known-ID arrays that `is_known_property()` already names; two bounded digit parsers; the same frame builder in two test files.
 3. Apply the tests clause of [Reuse existing definitions](../coding-standards/SKILL.md#reuse-existing-definitions) to every expected value the diff adds in tests, the test's own constants included. Example: an expected `"id":77` in a test that feeds in `PROBE_ID`, defined as 77.
 
@@ -78,6 +78,15 @@ Enforces the YAML config layer of [Tests](../coding-standards/SKILL.md#tests): t
 2. Check that its invalid fixture puts a valid entry first and has an `# expect-error:` line with `<fixture>.yaml:<line>]`, the source line ESPHome prints for an offending entry.
 
 Done when each such validation is reported with its `file:line` and whether it raises for other entries, and its fixture pins the location.
+
+## A required entry can do its job
+
+Enforces [Error handling](../coding-standards/SKILL.md#c-style): a config the validation accepts works.
+
+1. For each key or sub-entity the diff makes required, list the states in which it is present but can't serve its purpose (internal, disabled, unreachable through the server it must go through).
+2. Check that validation refuses each such state, and that an invalid fixture pins each one. Example: sec_touch_web required `write_failed` on every shown fan, but an `internal: true` event passed and was dropped from the page manifest, so the page never heard that pair's failed writes.
+
+Done when each required key lists its unusable states, and each state that validation accepts is reported with its `file:line`.
 
 ## A result that goes back to unknown clears what it showed
 

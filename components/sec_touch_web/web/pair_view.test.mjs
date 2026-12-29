@@ -25,6 +25,8 @@ const PAIR = {
 };
 const MIN = P.minNormalLevel;
 const TOP = P.maxNormalLevel;
+/** Made-up words the running level sensor shows when no level runs, like time_program_live_model.h's LIVE_STATE_*. */
+const LIVE_STATE_WORDS = ["idle", "clash"];
 
 const states = (options) => fixtureStates(PAIR, options);
 
@@ -91,9 +93,10 @@ test("a running level of off rings the off level", () => {
   assert.equal(view({ mode: P.automaticTimeMode, running: P.levelNames[P.offLevel] }).ring, P.offLevel);
 });
 
-test("a running level that is a mode or a word rings nothing", () => {
-  assert.equal(view({ mode: P.automaticTimeMode, running: P.modes[0] }).ring, null);
-  assert.equal(view({ mode: P.automaticTimeMode, running: "conflict" }).ring, null);
+test("a running level that is a mode, a live-state word or never published rings nothing", () => {
+  for (const running of [P.modes[0], ...LIVE_STATE_WORDS, ""]) {
+    assert.equal(view({ mode: P.automaticTimeMode, running }).ring, null, running);
+  }
 });
 
 test("without a running level sensor there is no ring", () => {

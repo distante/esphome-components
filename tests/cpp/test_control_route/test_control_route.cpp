@@ -1,8 +1,10 @@
 #include <gtest/gtest.h>
 
 #include <cstdio>
+#include <initializer_list>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "sec_touch/fan/fan_display.h"
@@ -14,6 +16,8 @@
 using esphome::sec_touch::AUTOMATIC_CO2_NAME;
 using esphome::sec_touch::BURST_LEVEL;
 using esphome::sec_touch::BURST_NAME;
+using esphome::sec_touch::CONTROL_MODE_FAN_NUMBER_KEY;
+using esphome::sec_touch::CONTROL_MODE_MODE_KEY;
 using esphome::sec_touch::CONTROL_MODE_PATH;
 using esphome::sec_touch::control_route;
 using esphome::sec_touch::ControlRoute;
@@ -41,7 +45,14 @@ ControlRoute post(std::string_view uri, bool captive_portal_active = false) {
   return control_route(HttpMethod::METHOD_POST, uri, MARKER, captive_portal_active);
 }
 
-std::string mode_uri(std::string_view query) { return std::string(CONTROL_MODE_PATH) + "?" + std::string(query); }
+/// CONTROL_MODE_PATH with a query of `params`, each a key and its value, in the order given.
+std::string mode_uri(std::initializer_list<std::pair<std::string_view, std::string>> params) {
+  std::string uri = std::string(CONTROL_MODE_PATH) + "?";
+  for (const auto &[key, value] : params) {
+    uri += std::string(uri.back() == '?' ? "" : "&") + std::string(key) + "=" + value;
+  }
+  return uri;
+}
 
 /// `value` as the page sends it: encodeURIComponent keeps letters, digits and `-_.!~*'()`, and writes every other byte
 /// as `%XX`.
@@ -111,12 +122,14 @@ TEST(ControlRoute, OnlyAGetIsOurs) {
 
 TEST(ControlRoute, APostToTheModePathIsAModeWrite) {
   EXPECT_EQ(post(CONTROL_MODE_PATH), ControlRoute::ROUTE_MODE);
-  EXPECT_EQ(post(mode_uri("fan_number=1&mode=" + BURST)), ControlRoute::ROUTE_MODE);
+  EXPECT_EQ(post(mode_uri({{CONTROL_MODE_FAN_NUMBER_KEY, "1"}, {CONTROL_MODE_MODE_KEY, BURST}})),
+            ControlRoute::ROUTE_MODE);
 }
 
 TEST(ControlRoute, AModeWriteIgnoresTheCaptivePortalAndTheStockUiQuery) {
-  EXPECT_EQ(post(mode_uri("fan_number=1&mode=" + BURST), true), ControlRoute::ROUTE_MODE);
-  EXPECT_EQ(post(mode_uri(MARKER)), ControlRoute::ROUTE_MODE);
+  EXPECT_EQ(post(mode_uri({{CONTROL_MODE_FAN_NUMBER_KEY, "1"}, {CONTROL_MODE_MODE_KEY, BURST}}), true),
+            ControlRoute::ROUTE_MODE);
+  EXPECT_EQ(post(std::string(CONTROL_MODE_PATH) + "?" + std::string(MARKER)), ControlRoute::ROUTE_MODE);
 }
 
 TEST(ControlRoute, OnlyAPostIsAModeWrite) {
@@ -132,7 +145,7 @@ TEST(ControlRoute, OtherPostPathsAreNotOurs) {
 }
 
 TEST(ModeRequest, ReadsTheFanNumberAndTheModeAsSent) {
-  const std::string uri = mode_uri("fan_number=2&mode=" + AUTOMATIC_CO2_SENT);
+  const std::string uri = mode_uri({{CONTROL_MODE_FAN_NUMBER_KEY, "2"}, {CONTROL_MODE_MODE_KEY, AUTOMATIC_CO2_SENT}});
   const auto request = mode_request_from(uri);
   EXPECT_EQ(request.error, ModeRequestError::MODE_REQUEST_OK);
   EXPECT_EQ(request.fan_number, 2);
@@ -140,7 +153,7 @@ TEST(ModeRequest, ReadsTheFanNumberAndTheModeAsSent) {
 }
 
 TEST(ModeRequest, TheParametersMayComeInAnyOrder) {
-  const std::string uri = mode_uri("mode=" + BURST + "&fan_number=1");
+  const std::string uri = mode_uri({{CONTROL_MODE_MODE_KEY, BURST}, {CONTROL_MODE_FAN_NUMBER_KEY, "1"}});
   const auto request = mode_request_from(uri);
   EXPECT_EQ(request.error, ModeRequestError::MODE_REQUEST_OK);
   EXPECT_EQ(request.fan_number, 1);
@@ -149,8 +162,10 @@ TEST(ModeRequest, TheParametersMayComeInAnyOrder) {
 
 TEST(ModeRequest, EveryFanPairIsAFanNumber) {
   const std::string last = std::to_string(FAN_LEVEL_IDS.size());
-  EXPECT_EQ(mode_request_from(mode_uri("fan_number=1&mode=" + BURST)).error, ModeRequestError::MODE_REQUEST_OK);
-  const auto request = mode_request_from(mode_uri("fan_number=" + last + "&mode=" + BURST));
+  EXPECT_EQ(mode_request_from(mode_uri({{CONTROL_MODE_FAN_NUMBER_KEY, "1"}, {CONTROL_MODE_MODE_KEY, BURST}})).error,
+            ModeRequestError::MODE_REQUEST_OK);
+  const auto request =
+      mode_request_from(mode_uri({{CONTROL_MODE_FAN_NUMBER_KEY, last}, {CONTROL_MODE_MODE_KEY, BURST}}));
   EXPECT_EQ(request.error, ModeRequestError::MODE_REQUEST_OK);
   EXPECT_EQ(request.fan_number, FAN_LEVEL_IDS.size());
 }
@@ -159,24 +174,30 @@ TEST(ModeRequest, AFanNumberOutsideThePairsIsRefused) {
   const std::string past_last = std::to_string(FAN_LEVEL_IDS.size() + 1);
   for (const std::string &fan_number : {std::string("0"), past_last, std::string("x"), std::string(""),
                                         std::string("-1"), std::string("99999999999999999999")}) {
-    EXPECT_EQ(mode_request_from(mode_uri("fan_number=" + fan_number + "&mode=" + BURST)).error,
-              ModeRequestError::MODE_REQUEST_BAD_FAN_NUMBER)
+    EXPECT_EQ(
+        mode_request_from(mode_uri({{CONTROL_MODE_FAN_NUMBER_KEY, fan_number}, {CONTROL_MODE_MODE_KEY, BURST}})).error,
+        ModeRequestError::MODE_REQUEST_BAD_FAN_NUMBER)
         << fan_number;
   }
-  EXPECT_EQ(mode_request_from(mode_uri("mode=" + BURST)).error, ModeRequestError::MODE_REQUEST_BAD_FAN_NUMBER);
+  EXPECT_EQ(mode_request_from(mode_uri({{CONTROL_MODE_MODE_KEY, BURST}})).error,
+            ModeRequestError::MODE_REQUEST_BAD_FAN_NUMBER);
   EXPECT_EQ(mode_request_from(CONTROL_MODE_PATH).error, ModeRequestError::MODE_REQUEST_BAD_FAN_NUMBER);
 }
 
 TEST(ModeRequest, AMissingEmptyOrOverlongModeIsRefused) {
-  EXPECT_EQ(mode_request_from(mode_uri("fan_number=1")).error, ModeRequestError::MODE_REQUEST_BAD_MODE);
-  EXPECT_EQ(mode_request_from(mode_uri("fan_number=1&mode=")).error, ModeRequestError::MODE_REQUEST_BAD_MODE);
-  EXPECT_EQ(mode_request_from(mode_uri("fan_number=1&mode=" + std::string(MODE_VALUE_CAP + 1, 'a'))).error,
+  EXPECT_EQ(mode_request_from(mode_uri({{CONTROL_MODE_FAN_NUMBER_KEY, "1"}})).error,
+            ModeRequestError::MODE_REQUEST_BAD_MODE);
+  EXPECT_EQ(mode_request_from(mode_uri({{CONTROL_MODE_FAN_NUMBER_KEY, "1"}, {CONTROL_MODE_MODE_KEY, ""}})).error,
+            ModeRequestError::MODE_REQUEST_BAD_MODE);
+  EXPECT_EQ(mode_request_from(mode_uri({{CONTROL_MODE_FAN_NUMBER_KEY, "1"},
+                                        {CONTROL_MODE_MODE_KEY, std::string(MODE_VALUE_CAP + 1, 'a')}}))
+                .error,
             ModeRequestError::MODE_REQUEST_BAD_MODE);
 }
 
 TEST(ModeRequest, AModeOfTheCapFits) {
   const std::string mode(MODE_VALUE_CAP, 'a');
-  const std::string uri = mode_uri("fan_number=1&mode=" + mode);
+  const std::string uri = mode_uri({{CONTROL_MODE_FAN_NUMBER_KEY, "1"}, {CONTROL_MODE_MODE_KEY, mode}});
   const auto request = mode_request_from(uri);
   EXPECT_EQ(request.error, ModeRequestError::MODE_REQUEST_OK);
   EXPECT_EQ(request.mode, mode);
@@ -194,7 +215,8 @@ TEST(ModeRequest, EveryModeSelectOptionFitsTheCapAsSent) {
   for (const char *option : options) {
     const std::string sent = percent_encoded(option);
     EXPECT_LE(sent.size(), MODE_VALUE_CAP) << sent;
-    EXPECT_EQ(mode_request_from(mode_uri("fan_number=1&mode=" + sent)).error, ModeRequestError::MODE_REQUEST_OK)
+    EXPECT_EQ(mode_request_from(mode_uri({{CONTROL_MODE_FAN_NUMBER_KEY, "1"}, {CONTROL_MODE_MODE_KEY, sent}})).error,
+              ModeRequestError::MODE_REQUEST_OK)
         << sent;
   }
 }

@@ -25,7 +25,7 @@
       svg { width: 18px; height: 18px; fill: currentColor; }
       button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
         border-radius: 12px; padding: 10px; cursor: pointer; }
-      button:disabled { cursor: default; opacity: .4; }
+      button[aria-disabled="true"] { cursor: default; opacity: .4; }
       .item { display: flex; align-items: center; padding-right: 12px; margin-bottom: 8px; background: var(--card);
         border: 1px solid var(--line); border-radius: 14px; }
       .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 12px; border: 0;
@@ -151,11 +151,20 @@ function element(tag, className, text) {
   return node;
 }
 
-function button(text, className, disabled, onClick) {
+/**
+ * A button that render() focuses again when it rebuilds the page while the button has the focus: `key` names the
+ * control. An inert one is aria-disabled, not disabled, so it keeps the focus while a write is in flight.
+ */
+function button(text, className, key, disabled, onClick) {
   const node = element("button", className, text);
-  node.disabled = disabled;
-  node.onclick = onClick;
+  node.dataset.key = key;
+  node.ariaDisabled = String(disabled);
+  node.onclick = disabled ? null : onClick;
   return node;
+}
+
+function focusKey(key) {
+  [...document.querySelectorAll("[data-key]")].find((node) => node.dataset.key === key)?.focus();
 }
 
 const viewOf = (pair) => pairView(pair, states, PROTOCOL, pendingWrite(writes, pair.fan_number, Date.now()));
@@ -201,6 +210,7 @@ function row(pair) {
   const state = element("small", "", stateText(view, PROTOCOL, STRINGS));
   text.append(element("b", "", view.label), document.createElement("br"), state);
   const open = element(view.connected ? "button" : "span", "open");
+  open.dataset.key = `open:${pair.fan_number}`;
   open.append(disc, text);
   item.append(open);
   if (!view.connected) {
@@ -209,13 +219,14 @@ function row(pair) {
   text.append(meter(view));
   open.onclick = () => {
     sheetPair = pair;
-    render();
+    renderSheet();
     sheet.showModal();
   };
   const steps = element("span", view.pending ? "steps pending" : "steps");
   for (const [sign, label, delta] of [["−", STRINGS.lower, -1], ["+", STRINGS.higher, 1]]) {
     const { level, disabled } = stepButton(view, delta, PROTOCOL);
-    const step = button(sign, "", disabled, () => send(pair, levelWrite(pair, level, PROTOCOL)));
+    const key = `step:${pair.fan_number}:${delta}`;
+    const step = button(sign, "", key, disabled, () => send(pair, levelWrite(pair, level, PROTOCOL)));
     step.ariaLabel = label;
     steps.append(step);
   }
@@ -233,7 +244,8 @@ function renderSheet() {
   modes.className = `modes${view.pending ? " pending" : ""}`;
   levels.replaceChildren(...levelButtons(view, PROTOCOL).map(({ level, look, disabled }) => {
     const name = level === PROTOCOL.offLevel ? STRINGS.off : String(level);
-    const node = button(name, look, disabled, () => send(sheetPair, levelWrite(sheetPair, level, PROTOCOL)));
+    const node = button(name, look, `level:${level}`, disabled,
+      () => send(sheetPair, levelWrite(sheetPair, level, PROTOCOL)));
     if (look === "ring") {
       node.insertAdjacentHTML("afterbegin", CLOCK_ICON);
     }
@@ -241,18 +253,26 @@ function renderSheet() {
     return node;
   }));
   modes.replaceChildren(...modeButtons(view, PROTOCOL).map(({ mode, look, disabled }) =>
-    button(modeLabel(mode, PROTOCOL, STRINGS), look, disabled,
+    button(modeLabel(mode, PROTOCOL, STRINGS), look, `mode:${mode}`, disabled,
       () => send(sheetPair, modeWrite(sheetPair, mode, PROTOCOL)))));
 }
 
 function render() {
+  const focused = document.activeElement?.dataset.key;
   document.getElementById("pairs").replaceChildren(...pairs.map(row));
   if (sheetPair !== null) {
     renderSheet();
   }
+  if (focused !== undefined) {
+    focusKey(focused);
+  }
 }
 
-sheet.onclose = () => (sheetPair = null);
+// The dialog gives the focus back to the row button that opened it, unless a render replaced that button.
+sheet.onclose = () => {
+  focusKey(`open:${sheetPair.fan_number}`);
+  sheetPair = null;
+};
 sheet.onclick = (event) => event.target === sheet && sheet.close();
 
 const emptyText = emptyListText(MANIFEST.pairs, pairs, STRINGS);

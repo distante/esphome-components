@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 
 import pytest
@@ -20,6 +21,7 @@ from control_page import (  # noqa: E402
     MANIFEST_CONST,
     PROTOCOL_CONST,
     STRINGS_CONST,
+    WEB_DIR,
     bundle_page,
     languages,
     language_strings,
@@ -160,3 +162,11 @@ def test_every_language_names_every_mode_and_failure(language) -> None:
 
     assert set(strings["modes"]) == {protocol["normalMode"], *protocol["modes"]}
     assert set(strings["failures"]) == set(protocol["failures"])
+
+
+def test_the_js_fixture_protocol_has_the_protocol_keys() -> None:
+    fixture = (WEB_DIR / "fixture_protocol.mjs").as_uri()
+    script = f'import("{fixture}").then((m) => console.log(JSON.stringify(Object.keys(m.FIXTURE_PROTOCOL))))'
+    keys = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
+
+    assert set(json.loads(keys)) == set(parse_protocol())

@@ -221,3 +221,17 @@ test("an earlier write whose window ended by the newer write is not brought back
 
   assert.equal(writes.has(PAIR.fan_number), false);
 });
+
+test("only the last earlier write comes back: dropping it too forgets the pair's writes", () => {
+  const writes = new Map();
+  const middle = levelWrite(PAIR, TOP, P);
+  const newest = modeWrite(PAIR, P.modes[0], P);
+  startWrite(writes, PAIR, levelWrite(PAIR, MIN, P), states(), P, T);
+  startWrite(writes, PAIR, middle, states(), P, T + 1);
+  startWrite(writes, PAIR, newest, states(), P, T + 2);
+
+  dropWrite(writes, PAIR.fan_number, newest);
+  dropWrite(writes, PAIR.fan_number, middle);
+
+  assert.equal(writes.has(PAIR.fan_number), false);
+});

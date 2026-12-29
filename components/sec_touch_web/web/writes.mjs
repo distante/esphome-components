@@ -46,15 +46,20 @@ function landed(write, pair, states, protocol) {
 
 /**
  * Keeps `write`, just sent for `pair`, in `writes` (a Map by fan number), replacing the pair's earlier one, `now`
- * the time in ms. The new entry keeps the one it replaced while that one's window is open, for dropWrite.
+ * the time in ms. The new entry keeps the one it replaced while that one's window is open, for dropWrite, but not
+ * that one's own earlier entry: dropWrite brings back one write at most.
  */
 export function startWrite(writes, pair, write, states, protocol, now) {
   const earlier = writes.get(pair.fan_number);
+  const open = earlier !== undefined && now - earlier.at < FAILURE_WINDOW_MS;
+  if (open) {
+    earlier.earlier = undefined;
+  }
   writes.set(pair.fan_number, {
     write,
     at: now,
     landed: landed(write, pair, states, protocol),
-    earlier: earlier !== undefined && now - earlier.at < FAILURE_WINDOW_MS ? earlier : undefined,
+    earlier: open ? earlier : undefined,
   });
 }
 

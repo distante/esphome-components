@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "common.h"
@@ -118,6 +119,40 @@ TEST_F(SecTouchFanWriteTest, AnOffTheReadBackContradictsFiresNotKept) {
   this->panel_answers_get(LEVEL_ID, std::to_string(OTHER_LEVEL));
 
   EXPECT_EQ(this->events_, events({WriteFailure::NOT_KEPT}));
+}
+
+TEST_F(SecTouchFanWriteTest, EveryModeSelectOptionIsAModeOption) {
+  std::vector<std::string_view> options = FanModeEnum::getStringValues();
+  options.push_back(MODE_TEXT_OFF);
+  for (std::string_view option : options) {
+    const char *resolved = SecTouchFan::mode_option(option);
+    ASSERT_NE(resolved, nullptr) << option;
+    EXPECT_EQ(std::string_view(resolved), option);
+  }
+}
+
+TEST_F(SecTouchFanWriteTest, AnythingElseIsNoModeOption) {
+  for (std::string_view value : {"", "burst", "Burst ", "Turbo", "off", MODE_TEXT_NOT_CONNECTED}) {
+    EXPECT_EQ(SecTouchFan::mode_option(value), nullptr) << value;
+  }
+}
+
+TEST_F(SecTouchFanWriteTest, WriteModeSetsThePresetsLevel) {
+  this->fan_.write_mode(SecTouchFan::mode_option(BURST_NAME));
+
+  EXPECT_EQ(this->send_next_task(), set_frame(LEVEL_ID, std::to_string(BURST_LEVEL)));
+}
+
+TEST_F(SecTouchFanWriteTest, WriteModeOffTurnsTheFanOff) {
+  this->write_level(WRITTEN_LEVEL);
+  this->send_next_task();
+  this->panel_replies(ack_frame());
+  this->panel_answers_get(LEVEL_ID, std::to_string(WRITTEN_LEVEL));
+
+  this->fan_.write_mode(SecTouchFan::mode_option(MODE_TEXT_OFF));
+
+  EXPECT_EQ(this->send_next_task(), set_frame(LEVEL_ID, std::to_string(OFF_LEVEL)));
+  EXPECT_FALSE(this->fan_.state);
 }
 
 TEST_F(SecTouchFanWriteTest, ARefusedModeWriteFiresRefused) {

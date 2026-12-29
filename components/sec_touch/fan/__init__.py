@@ -37,6 +37,10 @@ def AUTO_LOAD(config):
 
 SecTouchFan = sec_touch_ns.class_("SecTouchFan", cg.Component, fan.Fan)
 
+# Defined in a build with a sec_touch fan, whose fan/ ESPHome copies only then: code outside fan/ that uses a
+# SecTouchFan compiles that use only under it.
+USE_SEC_TOUCH_FAN = "USE_SEC_TOUCH_FAN"
+
 CONF_SPLIT_SPECIAL_MODES = "split_special_modes"
 CONF_DEPRECATED_ELEVEN_SPEED_MODE = "deprecated_eleven_speed_mode"
 
@@ -97,6 +101,7 @@ async def to_code(config):
     level_id = FAN_LEVEL_IDS[fan_number - 1]
     label_id = FAN_LABEL_IDS[fan_number - 1]
 
+    cg.add_define(USE_SEC_TOUCH_FAN)
     var = cg.new_Pvariable(config[CONF_OUTPUT_ID], parent, level_id, label_id)
     cg.add(var.set_split_mode(not config[CONF_DEPRECATED_ELEVEN_SPEED_MODE]))
     cg.add(parent.register_fan(level_id, var))

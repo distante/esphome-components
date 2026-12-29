@@ -185,6 +185,19 @@ TEST_F(SecTouchFanValueTest, WhileNotConnectedTheModeSelectWritesNothing) {
   EXPECT_EQ(LogCapture::instance().count(MODE_NOT_WRITTEN_LOG_SUFFIX), 1);
 }
 
+TEST_F(SecTouchFanValueTest, WhileNotConnectedWriteModeWritesNothing) {
+  this->panel_answers_level(std::to_string(NOT_CONNECTED_LEVEL));
+  this->uart_.tx.clear();
+  LogCapture::instance().clear();
+
+  this->fan_.write_mode(SecTouchFan::mode_option(BURST_NAME));
+  this->send_next_task();
+
+  EXPECT_TRUE(this->uart_.tx.empty());
+  EXPECT_FALSE(this->fan_.state);
+  EXPECT_EQ(LogCapture::instance().count(MODE_NOT_WRITTEN_LOG_SUFFIX), 1);
+}
+
 TEST_F(SecTouchFanValueTest, TheModeSelectShowsAgainOnceThePairHasAFan) {
   this->panel_answers_level(std::to_string(NOT_CONNECTED_LEVEL));
 

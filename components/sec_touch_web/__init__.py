@@ -22,6 +22,7 @@ from esphome.const import (
     CONF_LEVEL,
     CONF_NAME,
     CONF_NAME_ADD_MAC_SUFFIX,
+    CONF_OUTPUT_ID,
     CONF_REFRESH,
     CONF_TIME,
     CONF_VERSION,
@@ -242,4 +243,7 @@ async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
     cg.add(var.set_stock_ui_query(config[CONF_STOCK_UI_QUERY]))
+    names = _EntityNames(CORE.config)
+    for fan in _shown_fans(CORE.config, names):
+        cg.add(var.set_fan(fan[CONF_FAN_NUMBER], await cg.get_variable(fan[CONF_OUTPUT_ID])))
     emit_page(PAGE_ARRAY, control_page.gzipped_page(manifest(CORE.config), config[CONF_LANGUAGE]))

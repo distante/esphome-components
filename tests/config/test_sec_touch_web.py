@@ -49,6 +49,7 @@ MANIFEST = FIXTURES_DIR / "valid" / "sec_touch_web_manifest.yaml"
 INCLUDE_INTERNAL = FIXTURES_DIR / "valid" / "sec_touch_web_manifest_include_internal.yaml"
 ESPHOME_NAME = FIXTURES_DIR / "valid" / "sec_touch_web_manifest_esphome_name.yaml"
 MAC_SUFFIX = FIXTURES_DIR / "valid" / "sec_touch_web_manifest_mac_suffix.yaml"
+NO_FANS = FIXTURES_DIR / "valid" / "sec_touch_web_no_fans.yaml"
 # The query OPTIONS sets.
 OPTIONS_STOCK_UI_QUERY = "stock-ui=1"
 
@@ -181,6 +182,15 @@ def test_with_the_mac_suffix_an_unnamed_entity_on_a_device_takes_the_device_name
         ],
         PANEL: {},
     }
+
+
+@pytest.mark.parametrize("fixture", [MANIFEST, INCLUDE_INTERNAL, NO_FANS])
+def test_the_mode_write_reaches_each_shown_pairs_fan(fixture) -> None:
+    page = bundled_control_page(fixture)
+
+    main_cpp = (build_dir(fixture) / "src" / "main.cpp").read_text()
+    shown = [pair[CONF_FAN_NUMBER] for pair in bundled_const(page, control_page.MANIFEST_CONST)[PAIRS]]
+    assert [int(n) for n in re.findall(r"->set_fan\((\d+), \w+\);", main_cpp)] == shown
 
 
 @pytest.mark.parametrize(("fixture", "language"), [(DEFAULTS, sec_touch_web.DEFAULT_LANGUAGE), (MANIFEST, "de")])

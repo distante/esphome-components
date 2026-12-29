@@ -248,6 +248,34 @@ void SecTouchFan::report_(WriteFailure failure) {
 #endif
 }
 
+const char *SecTouchFan::mode_option(std::string_view value) {
+  if (value == MODE_TEXT_OFF) {
+    return MODE_TEXT_OFF;
+  }
+  const esphome::optional<FanModeEnum::FanMode> preset = FanModeEnum::from_string(value);
+  if (!preset.has_value()) {
+    return nullptr;
+  }
+  // FanModeList's names are string literals, so the view is nul-terminated.
+  return FanModeEnum::to_string(*preset).data();
+}
+
+void SecTouchFan::write_mode(const char *option) {
+  // The pair has no fan, so no mode applies.
+  if (this->mode_text() == ModeText::NOT_CONNECTED) {
+    ESP_LOGW(TAG, "level_id %d is %s: mode %s %s", this->level_id, MODE_TEXT_NOT_CONNECTED, option,
+             MODE_NOT_WRITTEN_LOG_SUFFIX);
+    return;
+  }
+
+  if (std::strcmp(option, MODE_TEXT_OFF) == 0) {
+    this->turn_off().perform();
+    return;
+  }
+
+  this->turn_on().set_preset_mode(option).perform();
+}
+
 FanModeEnum::FanMode SecTouchFan::calculate_mode_from_speed(int speed) {
   if (speed < BURST_LEVEL || speed > SLEEP_LEVEL) {
     return FanModeEnum::FanMode::NORMAL;

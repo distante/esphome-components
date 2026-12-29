@@ -1,0 +1,36 @@
+# The control page without a sec_touch fan: no pair to show, and the build leaves out the fan platform the mode write
+# uses. The wifi credentials are placeholders: the build never connects.
+
+esphome:
+  name: sec-touch-web-no-fans
+
+esp32:
+  board: esp32dev
+
+logger:
+  # Compiles every ESP_LOG* call, so the compile test sees -Wformat warnings.
+  level: VERY_VERBOSE
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+sec_touch_web:

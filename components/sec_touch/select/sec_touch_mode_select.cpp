@@ -63,19 +63,7 @@ void SecTouchModeSelect::control(const std::string &value) {
     return;
   }
 
-  // The pair has no fan, so no mode applies.
-  if (this->fan_->mode_text() == ModeText::NOT_CONNECTED) {
-    ESP_LOGW(TAG, "level_id %d is %s: mode %s %s", this->level_id_, MODE_TEXT_NOT_CONNECTED, value.c_str(),
-             MODE_NOT_WRITTEN_LOG_SUFFIX);
-    return;
-  }
-
-  if (value == MODE_TEXT_OFF) {
-    this->fan_->turn_off().perform();
-    return;
-  }
-
-  this->fan_->turn_on().set_preset_mode(value).perform();
+  this->fan_->write_mode(value.c_str());
 }
 
 void SecTouchModeSelect::dump_config() {

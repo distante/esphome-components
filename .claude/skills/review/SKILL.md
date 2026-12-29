@@ -176,6 +176,15 @@ Enforces [Tests](../coding-standards/SKILL.md#tests): every change lands with te
 
 Done when each new case lists its siblings' edge-case tests, and each one missing for the new case is reported with the sibling test it mirrors.
 
+## Every call moved to a new path has a test that tells the paths apart
+
+Enforces TDD with teeth in [Tests](../coding-standards/SKILL.md#tests): a moved call site is a change, so a test goes red when that one call goes back.
+
+1. List every call site the diff moves from one API to another (a fire-and-forget SET to a ticketed SET with read-back, a direct publish to a queued one).
+2. For each, find a test that goes red when that one call site alone goes back to the old API. A test that checks only output both paths produce (the same SET frame) is no such test. Example: #184 moved the fan's off path to the ticketed write, but the only off test checked the SET frame, which `add_set_task` sends too.
+
+Done when each moved call site names its test, and each one without such a test is reported with its `file:line`.
+
 ## Every branch of a derived default has a test
 
 Enforces [Tests](../coding-standards/SKILL.md#tests): each branch of a computed default is a case, and lands with its own test.

@@ -1,18 +1,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { FIXTURE_PROTOCOL as P } from "./fixture_protocol.mjs";
 import {
   PANEL_READ_MARGIN_MS,
-  SYNC_TOLERANCE_S,
+  SUMMER_WATCH,
+  SYNC_WATCH,
+  clockText,
   driftText,
   dropWatch,
   expireWatches,
+  expiryReason,
   linkDown,
   panelClock,
   startWatch,
+  summerButton,
   summerOn,
   summerWrite,
+  syncToleranceS,
   syncWrite,
+  watchFailureText,
   watchedWrite,
   watchState,
 } from "./panel_view.mjs";
@@ -25,7 +32,18 @@ const PANEL = {
   sync_clock: "button/Sync clock",
   clock_drift: "sensor/Clock drift",
 };
-const STRINGS = { drift: "{drift} s" };
+const STRINGS = {
+  drift: "{drift} s",
+  toast: "{pair}/{what}/{reason}",
+  summer: "SUMMER",
+  panel: "PANEL",
+  sync: "SYNC",
+  on: "ON",
+  off: "OFF",
+  unsent: "unsent",
+  clock_unchanged: "unchanged",
+};
+const TOLERANCE_S = syncToleranceS(P);
 // 10:20:30 local time.
 const NOW = new Date(2026, 11, 30, 10, 20, 30).getTime();
 
@@ -33,7 +51,7 @@ const state = (id, value) => ({ id, value, state: String(value) });
 const live = (...messages) => new Map(messages.map((m) => [m.id, m]));
 
 test("the panel clock is the phone's clock plus the drift", () => {
-  const clock = panelClock(PANEL, live(state(PANEL.clock_drift, 125)), NOW);
+  const clock = panelClock(PANEL, live(state(PANEL.clock_drift, 125)), P, NOW);
 
   assert.deepEqual(clock, { time: "10:22", drift: 125 });
 });
@@ -41,13 +59,13 @@ test("the panel clock is the phone's clock plus the drift", () => {
 test("a panel behind shows an earlier time, across midnight", () => {
   const midnight = new Date(2026, 11, 30, 0, 0, 10).getTime();
 
-  assert.equal(panelClock(PANEL, live(state(PANEL.clock_drift, -60)), midnight).time, "23:59");
+  assert.equal(panelClock(PANEL, live(state(PANEL.clock_drift, -60)), P, midnight).time, "23:59");
 });
 
 test("no clock without a drift sensor or before it has a number", () => {
-  assert.equal(panelClock({}, new Map(), NOW), null);
-  assert.equal(panelClock(PANEL, new Map(), NOW), null);
-  assert.equal(panelClock(PANEL, live({ id: PANEL.clock_drift, value: null, state: "NA" }), NOW), null);
+  assert.equal(panelClock({}, new Map(), P, NOW), null);
+  assert.equal(panelClock(PANEL, new Map(), P, NOW), null);
+  assert.equal(panelClock(PANEL, live({ id: PANEL.clock_drift, value: null, state: "NA" }), P, NOW), null);
 });
 
 test("the drift shows its sign", () => {
@@ -68,7 +86,7 @@ test("summer ventilation turns its switch on or off through its REST URL", () =>
 });
 
 test("sync presses its button and waits for the drift after the next full minute", () => {
-  const write = syncWrite(PANEL, NOW);
+  const write = syncWrite(PANEL, P, NOW);
 
   assert.equal(write.url, "/button/Sync%20clock/press");
   assert.equal(write.id, PANEL.clock_drift);
@@ -77,7 +95,7 @@ test("sync presses its button and waits for the drift after the next full minute
 });
 
 test("sync without a drift sensor watches nothing", () => {
-  assert.equal(syncWrite({ ...PANEL, clock_drift: undefined }, NOW).id, undefined);
+  assert.equal(syncWrite({ ...PANEL, clock_drift: undefined }, P, NOW).id, undefined);
 });
 
 test("summer ventilation shows the write in flight, then the switch", () => {
@@ -89,17 +107,17 @@ test("summer ventilation shows the write in flight, then the switch", () => {
   startWatch(watches, summerWrite(PANEL, true, NOW));
 
   assert.equal(summerOn(PANEL, states, watches), true);
-  assert.equal(watchedWrite(watches, "summer", NOW).value, true);
+  assert.equal(watchedWrite(watches, SUMMER_WATCH, NOW).value, true);
 });
 
 test("a summer write lands when the switch shows it and fails when a later read shows the old value", () => {
   const watches = new Map();
   startWatch(watches, summerWrite(PANEL, true, NOW));
 
-  assert.equal(watchState(watches, state(PANEL.summer_ventilation, true), NOW), null);
-  assert.equal(watchedWrite(watches, "summer", NOW), null);
+  assert.equal(watchState(watches, state(PANEL.summer_ventilation, true), P, NOW), null);
+  assert.equal(watchedWrite(watches, SUMMER_WATCH, NOW), null);
 
-  const failed = watchState(watches, state(PANEL.summer_ventilation, false), NOW + 1000);
+  const failed = watchState(watches, state(PANEL.summer_ventilation, false), P, NOW + 1000);
 
   assert.equal(failed.value, true);
   assert.equal(watches.size, 0);
@@ -115,7 +133,7 @@ test("a summer write the switch never shows fails when its time is up; a landed 
   assert.equal(watches.size, 0);
 
   startWatch(watches, write);
-  watchState(watches, state(PANEL.summer_ventilation, true), NOW);
+  watchState(watches, state(PANEL.summer_ventilation, true), P, NOW);
 
   assert.deepEqual(expireWatches(watches, write.until), []);
   assert.equal(watches.size, 0);
@@ -123,28 +141,28 @@ test("a summer write the switch never shows fails when its time is up; a landed 
 
 test("sync lands on a drift within the tolerance read after the write's minute", () => {
   const watches = new Map();
-  const write = syncWrite(PANEL, NOW);
+  const write = syncWrite(PANEL, P, NOW);
   startWatch(watches, write);
 
-  watchState(watches, state(PANEL.clock_drift, 0), write.after - 1);
+  watchState(watches, state(PANEL.clock_drift, 0), P, write.after - 1);
 
-  assert.equal(watchedWrite(watches, "sync", write.after).id, PANEL.clock_drift);
+  assert.equal(watchedWrite(watches, SYNC_WATCH, write.after).id, PANEL.clock_drift);
 
-  watchState(watches, state(PANEL.clock_drift, SYNC_TOLERANCE_S + 1), write.after);
+  watchState(watches, state(PANEL.clock_drift, TOLERANCE_S + 1), P, write.after);
 
-  assert.notEqual(watchedWrite(watches, "sync", write.after), null);
+  assert.notEqual(watchedWrite(watches, SYNC_WATCH, write.after), null);
 
-  watchState(watches, state(PANEL.clock_drift, -SYNC_TOLERANCE_S), write.after);
+  watchState(watches, state(PANEL.clock_drift, -TOLERANCE_S), P, write.after);
 
   assert.equal(watches.size, 0);
 });
 
 test("a watched write is no longer pending once its time is up", () => {
   const watches = new Map();
-  const write = syncWrite(PANEL, NOW);
+  const write = syncWrite(PANEL, P, NOW);
   startWatch(watches, write);
 
-  assert.equal(watchedWrite(watches, "sync", write.until), null);
+  assert.equal(watchedWrite(watches, SYNC_WATCH, write.until), null);
 });
 
 test("a new write of the same kind replaces the earlier one", () => {
@@ -153,15 +171,15 @@ test("a new write of the same kind replaces the earlier one", () => {
   startWatch(watches, summerWrite(PANEL, false, NOW));
 
   assert.equal(watches.size, 1);
-  assert.equal(watchedWrite(watches, "summer", NOW).value, false);
+  assert.equal(watchedWrite(watches, SUMMER_WATCH, NOW).value, false);
 });
 
 test("a read of the old value before the switch shows the summer write doesn't fail it", () => {
   const watches = new Map();
   startWatch(watches, summerWrite(PANEL, true, NOW));
 
-  assert.equal(watchState(watches, state(PANEL.summer_ventilation, false), NOW), null);
-  assert.equal(watchedWrite(watches, "summer", NOW).value, true);
+  assert.equal(watchState(watches, state(PANEL.summer_ventilation, false), P, NOW), null);
+  assert.equal(watchedWrite(watches, SUMMER_WATCH, NOW).value, true);
 });
 
 test("dropping a write the device didn't take forgets it, unless a newer write replaced it", () => {
@@ -171,9 +189,45 @@ test("dropping a write the device didn't take forgets it, unless a newer write r
 
   dropWatch(watches, first);
 
-  assert.equal(watchedWrite(watches, "summer", NOW), second);
+  assert.equal(watchedWrite(watches, SUMMER_WATCH, NOW), second);
 
   dropWatch(watches, second);
 
   assert.equal(watches.size, 0);
+});
+
+test("the clock text is the panel clock and its drift, and empty without a clock", () => {
+  assert.equal(clockText({ time: "10:22", drift: 125 }, STRINGS), `10:22 · ${driftText(125, STRINGS)}`);
+  assert.equal(clockText(null, STRINGS), "");
+});
+
+test("the sync tolerance covers a clock SET waiting for the task on the wire, a late read and whole seconds", () => {
+  assert.equal(TOLERANCE_S, (P.taskTimeoutMs + P.lateClockReadMs + P.msPerS) / P.msPerS);
+});
+
+test("summer ventilation shows a write in flight at once, with no spinner", () => {
+  const watches = new Map();
+  const states = live(state(PANEL.summer_ventilation, false));
+  startWatch(watches, summerWrite(PANEL, true, NOW));
+
+  assert.deepEqual(summerButton(PANEL, states, watches), { on: true, disabled: false });
+  assert.deepEqual(summerButton(PANEL, new Map(), new Map()), { on: false, disabled: true });
+});
+
+test("a watched write's toast names summer ventilation's new value, or the panel's sync", () => {
+  assert.equal(watchFailureText(summerWrite(PANEL, true, NOW), "why", STRINGS), "SUMMER/ON/why");
+  assert.equal(watchFailureText(summerWrite(PANEL, false, NOW), "why", STRINGS), "SUMMER/OFF/why");
+  assert.equal(watchFailureText(syncWrite(PANEL, P, NOW), "why", STRINGS), "PANEL/SYNC/why");
+});
+
+test("a sync whose time ran out left the clock unchanged; a summer write the switch never showed was not taken", () => {
+  assert.equal(expiryReason(syncWrite(PANEL, P, NOW), STRINGS), STRINGS.clock_unchanged);
+  assert.equal(expiryReason(summerWrite(PANEL, true, NOW), STRINGS), STRINGS.unsent);
+});
+
+test("the drift counts in the protocol's seconds", () => {
+  const drift = live(state(PANEL.clock_drift, 60));
+
+  assert.equal(panelClock(PANEL, drift, P, NOW).time, "10:21");
+  assert.equal(panelClock(PANEL, drift, { ...P, msPerS: 2 * P.msPerS }, NOW).time, "10:22");
 });

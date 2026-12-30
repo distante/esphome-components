@@ -3,10 +3,21 @@ import assert from "node:assert/strict";
 
 import { FIXTURE_PROTOCOL as P, FIXTURE_STRINGS as S } from "./fixture_protocol.mjs";
 import { levelLabel, modeLabel } from "./pair_view.mjs";
-import { programBar, programRows, switchTimeLevelLabel } from "./program_view.mjs";
+import {
+  barSegments,
+  fullTime,
+  minutesPerDay,
+  programBar,
+  programControls,
+  programRows,
+  shortTime,
+  switchTimeLevelLabel,
+  timeToWrite,
+} from "./program_view.mjs";
 import { programWrite } from "./writes.mjs";
 
-const DAY = 24 * 60;
+const DAY = minutesPerDay(P);
+const HOUR = P.minutesPerHour;
 const entry = (n) => ({
   switch_time: n,
   enabled: `switch/Switch time ${n} enabled`,
@@ -25,7 +36,7 @@ function states(switchTimes, inEffect) {
   for (const [n, enabled, time, level] of switchTimes) {
     const { enabled: e, time: t, level: l } = entry(n);
     put(e, enabled);
-    put(t, `${time}:00`);
+    put(t, fullTime(time));
     put(l, level);
   }
   if (inEffect !== undefined) {
@@ -102,9 +113,9 @@ test("the bar runs each enabled switch time's level from its time to the next, t
     [3, false, "12:00", LEVEL_2]]), P, null);
 
   assert.deepEqual(programBar(rows, P), [
-    { from: 0, to: 6 * 60, level: 4 },
-    { from: 6 * 60, to: 22 * 60, level: 2 },
-    { from: 22 * 60, to: DAY, level: 4 },
+    { from: 0, to: 6 * HOUR, level: 4 },
+    { from: 6 * HOUR, to: 22 * HOUR, level: 2 },
+    { from: 22 * HOUR, to: DAY, level: 4 },
   ]);
 });
 
@@ -112,8 +123,8 @@ test("a switch time at midnight leaves no empty segment", () => {
   const rows = programRows(PAIR, states([[1, true, "00:00", LEVEL_2], [2, true, "12:00", LEVEL_4]]), P, null);
 
   assert.deepEqual(programBar(rows, P), [
-    { from: 0, to: 12 * 60, level: 2 },
-    { from: 12 * 60, to: DAY, level: 4 },
+    { from: 0, to: 12 * HOUR, level: 2 },
+    { from: 12 * HOUR, to: DAY, level: 4 },
   ]);
 });
 
@@ -129,4 +140,63 @@ test("a switch time level shows as the page's level or mode name", () => {
   assert.equal(switchTimeLevelLabel(P.levelNames[P.offLevel], P, S), levelLabel(P.offLevel, P, S));
   assert.equal(switchTimeLevelLabel(LEVEL_2, P, S), levelLabel(2, P, S));
   assert.equal(switchTimeLevelLabel(P.levelNames[5], P, S), modeLabel(P.levelNames[5], P, S));
+});
+
+test("a time entity's value shows as HH:MM, and HH:MM is written back as the panel's HH:MM:00", () => {
+  assert.equal(shortTime(fullTime("07:30")), "07:30");
+  assert.equal(fullTime("07:30"), "07:30:00");
+});
+
+test("a switch time whose level select shows no option is unread: blank, out of next and of the bar", () => {
+  // web_server sends an unread select as "", its time as 00:00:00 and its switch as off.
+  const live = states([[1, true, "06:30", LEVEL_2], [2, true, "08:00", LEVEL_4], [3, true, "07:00", ""]],
+    `${P.switchTimePrefix}1`);
+
+  const rows = programRows(PAIR, live, P, null);
+
+  assert.deepEqual(rows.map(({ enabled, time, level }) => [enabled, time, level]), [
+    [true, "06:30", LEVEL_2],
+    [true, "08:00", LEVEL_4],
+    [undefined, undefined, undefined],
+  ]);
+  assert.deepEqual(marks(rows), ["now", "next", null]);
+  assert.deepEqual(programBar(rows, P), [
+    { from: 0, to: 6 * HOUR + 30, level: 4 },
+    { from: 6 * HOUR + 30, to: 8 * HOUR, level: 2 },
+    { from: 8 * HOUR, to: DAY, level: 4 },
+  ]);
+});
+
+test("an unread switch time keeps its fields blank while a write to it is in flight", () => {
+  const live = states([[1, false, "00:00", ""]]);
+
+  assert.equal(programRows(PAIR, live, P, programWrite(entry(1), "enabled", true))[0].enabled, undefined);
+});
+
+test("the bar draws each segment that runs a level: a normal level by its height, a mode in the mode colour", () => {
+  const rows = programRows(PAIR, states([[1, true, "00:00", P.levelNames[P.offLevel]], [2, true, "06:00", LEVEL_2],
+    [3, true, "12:00", P.levelNames[5]]]), P, null);
+
+  assert.deepEqual(barSegments(rows, P), [
+    { left: (100 * 6 * HOUR) / DAY, width: (100 * 6 * HOUR) / DAY, mode: false, opacity: 2 / P.maxNormalLevel },
+    { left: (100 * 12 * HOUR) / DAY, width: (100 * 12 * HOUR) / DAY, mode: true, opacity: null },
+  ]);
+});
+
+test("a time input writes, once it loses the focus, a complete time other than the row's", () => {
+  const row = { time: "06:30" };
+
+  assert.equal(timeToWrite("07:15", row), "07:15");
+  assert.equal(timeToWrite("06:30", row), null);
+  assert.equal(timeToWrite("", row), null);
+  assert.equal(timeToWrite("7:1", row), null);
+});
+
+test("a switch time's controls are disabled while a write is in flight, the pair is gone or the field unread", () => {
+  const row = { enabled: true, time: "06:30", level: undefined };
+  const free = { pending: false, connected: true };
+
+  assert.deepEqual(programControls(free, row), { enabled: false, time: false, level: true });
+  assert.deepEqual(programControls({ ...free, pending: true }, row), { enabled: true, time: true, level: true });
+  assert.deepEqual(programControls({ ...free, connected: false }, row), { enabled: true, time: true, level: true });
 });

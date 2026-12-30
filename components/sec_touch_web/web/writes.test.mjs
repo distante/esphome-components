@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { FIXTURE_PROTOCOL as P, FIXTURE_STRINGS as S, fixtureStates } from "./fixture_protocol.mjs";
 import { fill } from "./pair_view.mjs";
+import { fullTime } from "./program_view.mjs";
 import {
   FAILURE_WINDOW_MS,
   dropWrite,
@@ -267,7 +268,7 @@ test("a switch time's time is set as HH:MM, and its level as the encoded select 
 test("a switch time write lands once its entity shows the value: a switch its value, a time its HH:MM", () => {
   for (const [field, value, shown] of [
     ["enabled", true, { value: true, state: "ON" }],
-    ["time", "07:30", { value: "07:30:00", state: "07:30:00" }],
+    ["time", "07:30", { value: fullTime("07:30"), state: fullTime("07:30") }],
     ["level", "level 2", { value: "level 2", state: "level 2" }],
   ]) {
     const writes = new Map();
@@ -288,18 +289,24 @@ test("a switch time write doesn't land on another time with the same hour", () =
   const live = states();
   startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, "time", "07:30"), live, P, T);
 
-  live.set(ENTRY.time, { id: ENTRY.time, value: "07:31:00", state: "07:31:00" });
+  live.set(ENTRY.time, { id: ENTRY.time, value: fullTime("07:31"), state: fullTime("07:31") });
   settleWrites(writes, [PROGRAM_PAIR], live, P);
 
   assert.equal(pendingWrite(writes, PAIR.fan_number, T).value, "07:30");
 });
 
-test("the time-program failure belongs to a switch time write", () => {
+test("the time-program failure belongs to a switch time's enabled write, the only one that writes the mask", () => {
   const writes = new Map();
   const write = programWrite(ENTRY, "enabled", true);
   startWrite(writes, PROGRAM_PAIR, write, states(), P, T);
 
   assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, T), write);
+
+  for (const [field, value] of [["time", "07:30"], ["level", "level 2"]]) {
+    startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, field, value), states(), P, T);
+
+    assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, T), null, field);
+  }
 });
 
 test("a switch time write's toast names the switch time and its field", () => {

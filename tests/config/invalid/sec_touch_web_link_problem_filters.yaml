@@ -1,0 +1,50 @@
+# expect-error: sec_touch_web reads the link state from the raw `link_problem:`, so it takes no `filters:`: remove them
+
+# The link problem sensor that web_server serves turns on only after a delay.
+
+esphome:
+  name: sec-touch-web-link-filters
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+  link_problem:
+    name: "Link Problem"
+    filters:
+      - delayed_on: 10s
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
+
+text_sensor:
+  - platform: sec_touch
+    fan_number: 1
+    mode_text:
+      name: "Kellerraum Mode"
+
+sec_touch_web:

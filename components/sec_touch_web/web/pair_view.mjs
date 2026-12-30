@@ -26,14 +26,21 @@ function knownMode(mode, protocol) {
   return mode !== undefined && mode !== "" && mode !== protocol.modeTextUnknown;
 }
 
-/** The level a running level text (a protocol.levelNames name) names, when it is off or a normal level. */
+/** Whether `level` is one the page sets: off or a normal level. */
+export function isPageLevel(level, protocol) {
+  return pageLevels(protocol).includes(level);
+}
+
+/** The level a level name (a protocol.levelNames name) names, or null. */
+export function levelNamed(name, protocol) {
+  const entry = Object.entries(protocol.levelNames).find(([, levelName]) => levelName === name);
+  return entry === undefined ? null : Number(entry[0]);
+}
+
+/** The level a running level text names, when it is one the page sets. */
 function runningLevel(text, protocol) {
-  const entry = Object.entries(protocol.levelNames).find(([, name]) => name === text);
-  if (entry === undefined) {
-    return null;
-  }
-  const level = Number(entry[0]);
-  return level === protocol.offLevel || isNormalLevel(level, protocol) ? level : null;
+  const level = levelNamed(text, protocol);
+  return isPageLevel(level, protocol) ? level : null;
 }
 
 /**

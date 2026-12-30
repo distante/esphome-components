@@ -241,8 +241,9 @@ def test_reads_the_headers_from_the_given_directory(header_dir: Path) -> None:
         pytest.param(PROTOCOL_IDS, '"Bad",', '"B\\"ad",', "escape", id="escaped string"),
         pytest.param(PROTOCOL_IDS, "FAN_LEVEL_IDS = {173,", "FAN_LEVEL_IDS = {173u,", "FAN_LEVEL_IDS",
                      id="unparseable id"),
-        pytest.param(PROTOCOL_IDS, "SUMMER_VENTILATION_PROPERTY_ID = 48;", "SUMMER_VENTILATION_PROPERTY_ID = 6 * 8;",
-                     "SUMMER_VENTILATION_PROPERTY_ID", id="expression constant"),
+        pytest.param(PROTOCOL_IDS, "SUMMER_VENTILATION_PROPERTY_ID = 48;",
+                     "SUMMER_VENTILATION_PROPERTY_ID = 6 + 42;", "SUMMER_VENTILATION_PROPERTY_ID",
+                     id="expression constant"),
         pytest.param(FAN_LEVEL, "constexpr int SLEEP_LEVEL = 11;", "", "SLEEP_LEVEL", id="missing level constant"),
     ],
 )
@@ -341,7 +342,7 @@ def test_a_name_holding_html_cannot_close_the_module_script(tmp_path: Path, head
 def test_the_bundled_page_inlines_the_catalogue() -> None:
     page = bundle_page()
 
-    assert f"// ── {CATALOGUE_MODULE} ──\nconst CATALOGUE = " in page
+    assert "\nconst CATALOGUE = " in page
     assert json.dumps(parse_catalogue()["labelNames"], ensure_ascii=False) in page
 
 

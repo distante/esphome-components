@@ -5,8 +5,8 @@ header defines: the header stays each value's one source.
 
 Each declaration read from a header must keep one of these forms:
 
-- `constexpr [const] int` or `constexpr [const] uint8_t` set to a (possibly negative) decimal or a hex (`0x0A`) int
-  literal, or an earlier such constant
+- `constexpr [const] int`, `uint8_t`, `uint32_t` or `unsigned long` set to a (possibly negative) decimal or a hex
+  (`0x0A`) int literal, an earlier such constant, or a product (`A * B`) of those
 - `constexpr const char *` or `constexpr std::string_view` set to a string literal
 - a `std::array` of ints, of {value, name} pairs or of `const char *` string literals
 - the NAME_MAPPING string table
@@ -26,7 +26,9 @@ import re
 
 _STRING_OR_COMMENT = re.compile(r'"(?:[^"\\\n]|\\.)*"|//[^\n]*|/\*.*?\*/', re.S)
 _STRING = re.compile(r'"(?:[^"\\\n]|\\.)*"')
-_INT_CONSTANT = re.compile(r"\bconstexpr\s+(?:const\s+)?(?:int|uint8_t)\s+(\w+)\s*=\s*([^;]*);")
+_INT_CONSTANT = re.compile(
+    r"\bconstexpr\s+(?:const\s+)?(?:int|uint8_t|uint32_t|unsigned\s+long)\s+(\w+)\s*=\s*([^;]*);"
+)
 _STRING_CONSTANT = re.compile(r"\bconstexpr\s+(?:const\s+char\s*\*|std::string_view)\s*(\w+)\s*=\s*([^;]*);")
 _INT_ARRAY = re.compile(r"\bconstexpr\s+(?:const\s+)?std::array<int,\s*(\w+)>\s+(\w+)\s*=\s*\{([^{}]*)\};")
 _PAIR_TABLE = re.compile(r"\bconstexpr\s+(?:const\s+)?std::array<\w+,\s*(\w+)>\s+(\w+)\s*=\s*\{\{(.*?)\}\};", re.S)
@@ -97,6 +99,13 @@ class HeaderReader:
             raise ValueError(f"{where}: uses {token}, which it cannot read ({self.unreadable_ints[token]})")
         raise ValueError(f"{where}: cannot read {token!r} as an int literal or a known int constant")
 
+    def _product(self, expression: str, where: str) -> int:
+        """An int literal or constant, or a product of them."""
+        number = 1
+        for factor in expression.split("*"):
+            number *= self._int(factor.strip(), where)
+        return number
+
     def _value(self, token: str, where: str) -> int | str:
         """An int literal or constant, or a string literal or constant."""
         text = _string_literal(token, where)
@@ -125,7 +134,7 @@ class HeaderReader:
         source = _strip_comments(text)
         for name, value in _INT_CONSTANT.findall(source):
             try:
-                number = self._int(value.strip(), f"{where}: {name}")
+                number = self._product(value, f"{where}: {name}")
             except ValueError as error:
                 self._define(self.unreadable_ints, name, str(error), where)
                 continue

@@ -122,6 +122,24 @@ def test_the_protocol_is_read_from_the_headers(headers: dict) -> None:
     assert protocol.get("switchTimePrefix") == "slot "
 
 
+def test_the_time_units_and_panel_timings_are_read_from_the_headers(headers: dict) -> None:
+    edit(headers["time_units.h"], "MS_PER_S = 1000;", "MS_PER_S = 1024;")
+    edit(headers["time_units.h"], "SECONDS_PER_MINUTE = 60;", "SECONDS_PER_MINUTE = 50;")
+    edit(headers["time_units.h"], "MINUTES_PER_HOUR = 60;", "MINUTES_PER_HOUR = 61;")
+    edit(headers["time_units.h"], "HOURS_PER_DAY = 24;", "HOURS_PER_DAY = 25;")
+    edit(headers["time_units.h"], "LATE_CLOCK_READ_MS = 2 * MS_PER_S;", "LATE_CLOCK_READ_MS = 3 * MS_PER_S;")
+    edit(headers["scan_outcome.h"], "TASK_TIMEOUT_MS = 2000;", "TASK_TIMEOUT_MS = 2500;")
+
+    protocol = parse_protocol(headers.values())
+
+    assert protocol.get("msPerS") == 1024
+    assert protocol.get("msPerMinute") == 50 * 1024
+    assert protocol.get("minutesPerHour") == 61
+    assert protocol.get("hoursPerDay") == 25
+    assert protocol.get("lateClockReadMs") == 3 * 1024
+    assert protocol.get("taskTimeoutMs") == 2500
+
+
 def test_the_named_failures_are_the_write_failure_names_entries_of_their_enum_members(headers: dict) -> None:
     edit(headers["property_write.h"], "  NOT_KEPT,", "  MASK_UNREADABLE,")
     edit(headers["property_write.h"], "  MASK_UNREADABLE,\n};", "  NOT_KEPT,\n};")

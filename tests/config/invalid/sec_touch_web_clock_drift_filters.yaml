@@ -1,0 +1,57 @@
+# expect-error: sec_touch_web reads the panel clock and Sync's outcome from the raw `clock_drift:`, so it takes no `filters:`: remove them
+
+# The clock drift sensor that web_server serves scales its value with a filter.
+
+esphome:
+  name: sec-touch-web-drift-filters
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+time:
+  - platform: sntp
+    id: sntp_time
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
+
+text_sensor:
+  - platform: sec_touch
+    fan_number: 1
+    mode_text:
+      name: "Kellerraum Mode"
+
+sensor:
+  - platform: sec_touch
+    clock_drift:
+      name: "Panel Clock Drift"
+      filters:
+        - multiply: 2
+
+sec_touch_web:

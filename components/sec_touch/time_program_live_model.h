@@ -62,10 +62,6 @@ constexpr const char *switch_time_name(int switch_time) {
 
 constexpr uint32_t MS_PER_DAY = static_cast<uint32_t>(SECONDS_PER_DAY) * MS_PER_S;
 
-/// How late a clock read can arrive: the panel drops the milliseconds, then the reply travels (about 1 s); 2 s leaves a
-/// margin.
-constexpr uint32_t LATE_CLOCK_READ_MS = 2 * MS_PER_S;
-
 /// Milliseconds forward from `from` to `to` on a 24 h dial; 0 when equal.
 constexpr uint32_t ms_forward(uint32_t from, uint32_t to) { return (to + MS_PER_DAY - from) % MS_PER_DAY; }
 

@@ -21,6 +21,13 @@ export const FIXTURE_PROTOCOL = {
   timeProgramFailure: "unmasked",
   notKeptFailure: "unkept",
   switchTimePrefix: "slot ",
+  // The real units: the pages compute with the phone's Date, which counts in them.
+  msPerS: 1000,
+  msPerMinute: 60000,
+  minutesPerHour: 60,
+  hoursPerDay: 24,
+  lateClockReadMs: 3000,
+  taskTimeoutMs: 1500,
 };
 
 /** Strings in the shape web/strings/<language>.json has, for the fixture protocol. */

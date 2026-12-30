@@ -2,6 +2,8 @@
 
 import gzip
 from pathlib import Path
+import re
+import subprocess
 import sys
 
 import pytest
@@ -13,6 +15,11 @@ from bundled_page import bundled_const  # noqa: E402
 from page_bundle import bundle_page, gzipped_page, json_const_module  # noqa: E402
 
 PAGE = "page.html"
+# A control page manifest with a pair and every panel entity, so the bundled page holds every module.
+CONTROL_MANIFEST = {
+    "pairs": [{"fan_number": 1, "name": "Küche", "fan": "fan/Küche", "switch_times": []}],
+    "panel": {"global_settings_update_interval": 30000, "clock_drift": "sensor/Drift"},
+}
 
 
 def write_page(web_dir: Path, script: str) -> None:
@@ -32,9 +39,8 @@ def test_inlines_each_module_once_dependencies_first(tmp_path: Path) -> None:
 
     page = bundle_page(tmp_path, PAGE)
 
-    assert page.count("// ── c.mjs ──") == 1
-    assert page.index("// ── c.mjs ──") < page.index("// ── a.mjs ──") < page.index("// ── b.mjs ──")
-    assert page.index("// ── b.mjs ──") < page.index(f"// ── {PAGE} ──") < page.index("a(b());")
+    assert page.count("function c(") == 1
+    assert page.index("function c(") < page.index("function a(") < page.index("const b =") < page.index("a(b());")
     assert "import" not in page
     assert "export" not in page
     assert page.startswith("<p>before</p>")
@@ -46,7 +52,7 @@ def test_serves_a_virtual_module_from_memory(tmp_path: Path) -> None:
 
     page = bundle_page(tmp_path, PAGE, {"virtual.mjs": lambda: "export const VALUE = 42;\n"})
 
-    assert "// ── virtual.mjs ──\nconst VALUE = 42;" in page
+    assert "\nconst VALUE = 42;\nconsole.log(VALUE);" in page
 
 
 def test_only_the_page_may_import_a_virtual_module(tmp_path: Path) -> None:
@@ -122,3 +128,81 @@ def test_a_json_const_cannot_close_the_module_script(tmp_path: Path) -> None:
     assert page.count("</script") == 1
     assert "<!--" not in page
     assert bundled_const(page, "A") == "</script><!--"
+
+
+# ── stripping comments and indentation ──
+
+TRICKY_MODULE = r"""// a line comment
+/* a block
+   comment */
+export function tricky(a, b) {
+    const url = "http://x/*y*/";  // trailing
+    const single = '//not a comment, /* nor this */';
+    const multi = `line one
+    // kept in the template ${"a" /* inner comment */ + `nested // ${a / b}`}
+      indented`;
+    const words = "{one} {two}".replace(/\{(\w+)\}/g, (all, word) => word.toUpperCase());
+    const digits = [/^\d+$/.test("42"), /[/]/.source, /\//.source];
+    const divided = (a) / b / 2;
+    return [url, single, multi, words, digits, divided, typeof /y/];
+}
+"""
+
+
+def run_node(script: str) -> str:
+    command = ["node", "--input-type=module", "-e", script]
+    return subprocess.run(command, capture_output=True, text=True, check=True).stdout
+
+
+def module_script(page: str) -> str:
+    return re.search(r'<script type="module">(.*?)</script>', page, re.S).group(1)
+
+
+def test_the_bundle_strips_js_comments_and_indentation_but_keeps_what_the_code_does(tmp_path: Path) -> None:
+    write_page(tmp_path, 'import { tricky } from "./tricky.mjs";\nconsole.log(JSON.stringify(tricky(8, 2)));\n')
+    write_module(tmp_path, "tricky.mjs", TRICKY_MODULE)
+
+    script = module_script(bundle_page(tmp_path, PAGE))
+
+    module = (tmp_path / "tricky.mjs").as_uri()
+    source = f'import {{ tricky }} from "{module}";\nconsole.log(JSON.stringify(tricky(8, 2)));'
+    assert run_node(script) == run_node(source)
+    for comment in ("a line comment", "a block", "trailing", "inner comment"):
+        assert comment not in script
+    assert "    // kept in the template" in script
+    assert "\n      indented`" in script
+    assert not [line for line in script.splitlines() if line.startswith((" ", "\t")) and "template" not in line
+                and "indented" not in line]
+
+
+def test_the_bundle_strips_html_and_css_comments_but_not_css_strings(tmp_path: Path) -> None:
+    (tmp_path / PAGE).write_text(
+        '<!-- page note -->\n<style>\n  /* style note */\n  a::after { content: "/* kept */"; }\n</style>\n'
+        '<script type="module">\nconsole.log(1);\n</script>\n<!-- end note -->\n',
+        encoding="utf-8",
+    )
+
+    page = bundle_page(tmp_path, PAGE)
+
+    for comment in ("page note", "style note", "end note"):
+        assert comment not in page
+    assert 'content: "/* kept */";' in page
+
+
+@pytest.mark.parametrize("page", ["control_en", "control_de", "sniffer"])
+def test_the_real_pages_bundle_to_a_module_script_that_parses(tmp_path: Path, page: str) -> None:
+    if page == "sniffer":
+        sys.path.insert(0, str(REPO / "components" / "sec_touch_sniffer"))
+        from sniffer_page import bundle_page as bundle  # noqa: PLC0415
+
+        html = bundle()
+    else:
+        sys.path.insert(0, str(REPO / "components" / "sec_touch_web"))
+        from control_page import bundle_page as bundle  # noqa: PLC0415
+
+        html = bundle(CONTROL_MANIFEST, page.removeprefix("control_"))
+    script = tmp_path / "page.mjs"
+    script.write_text(module_script(html), encoding="utf-8")
+
+    subprocess.run(["node", "--check", str(script)], capture_output=True, text=True, check=True)
+    assert not re.search(r"^\s*//", script.read_text(encoding="utf-8"), re.M)

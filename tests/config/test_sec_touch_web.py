@@ -173,7 +173,10 @@ def test_without_a_friendly_name_an_unnamed_entity_takes_the_esphome_name() -> N
                 CONF_MODE_TEXT: f"{TEXT_SENSOR}/Kellerraum Mode",
             },
         ],
-        PANEL: {CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL: DEFAULT_GLOBAL_SETTINGS_MS, SUMMER_VENTILATION: f"{SWITCH}/sec-touch-web-esphome-name"},
+        PANEL: {
+            CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL: DEFAULT_GLOBAL_SETTINGS_MS,
+            SUMMER_VENTILATION: f"{SWITCH}/sec-touch-web-esphome-name",
+        },
     }
 
 

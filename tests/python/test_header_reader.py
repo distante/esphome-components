@@ -57,3 +57,23 @@ def test_an_enum_with_set_values_is_not_read(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="no Some"):
         reader.get(reader.enums, "Some")
+
+
+@pytest.mark.parametrize("int_type", ["uint32_t", "unsigned long", "const unsigned long"])
+def test_reads_a_wider_unsigned_int_constant(tmp_path: Path, int_type: str) -> None:
+    reader = read(tmp_path, f"constexpr {int_type} SOME_MS = 2000;\n")
+
+    assert reader.get(reader.ints, "SOME_MS") == 2000
+
+
+def test_reads_a_product_of_int_literals_and_known_constants(tmp_path: Path) -> None:
+    reader = read(tmp_path, "constexpr int PER = 60;\nconstexpr uint32_t PER_MINUTE = PER * 1000;\n")
+
+    assert reader.get(reader.ints, "PER_MINUTE") == 60000
+
+
+def test_a_product_with_a_factor_it_cannot_read_raises_once_used(tmp_path: Path) -> None:
+    reader = read(tmp_path, "constexpr int PER_MINUTE = static_cast<int>(PER) * 1000;\n")
+
+    with pytest.raises(ValueError, match="PER_MINUTE"):
+        reader.get(reader.ints, "PER_MINUTE")

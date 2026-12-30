@@ -5,8 +5,8 @@ built at every bundle:
   interval, as the component's to_code reads them from the full config.
 - `strings.mjs`: `LANGUAGE` and `STRINGS`, the page's text in the one language the YAML picks, from
   web/strings/<language>.json.
-- `protocol.mjs`: `PROTOCOL`, what the page writes and matches the device's words against, read from HEADER_FILES
-  by sec_touch's header_reader.py; its docstring lists the declaration forms it can read.
+- `protocol.mjs`: `PROTOCOL`, what the page writes, matches the device's words against and counts time in, read
+  from HEADER_FILES by sec_touch's header_reader.py; its docstring lists the declaration forms it can read.
 
 Plain standard library, no ESPHome imports, like page_bundle.py.
 """
@@ -50,6 +50,8 @@ HEADER_FILES = [
     *_mode_options.HEADER_FILES,
     SEC_TOUCH_DIR / "property_write.h",
     SEC_TOUCH_DIR / "time_program_live_words.h",
+    SEC_TOUCH_DIR / "time_units.h",
+    SEC_TOUCH_DIR / "scan_outcome.h",
 ]
 
 
@@ -87,6 +89,12 @@ def parse_protocol(header_files=HEADER_FILES) -> dict:
         "timeProgramFailure": failures[failure_members.index(_TIME_PROGRAM_FAILURE)],
         "notKeptFailure": failures[failure_members.index(_NOT_KEPT_FAILURE)],
         "switchTimePrefix": header.get(header.strings, "SWITCH_TIME_NAME_PREFIX"),
+        "msPerS": header.get(header.ints, "MS_PER_S"),
+        "msPerMinute": header.get(header.ints, "MS_PER_MINUTE"),
+        "minutesPerHour": header.get(header.ints, "MINUTES_PER_HOUR"),
+        "hoursPerDay": header.get(header.ints, "HOURS_PER_DAY"),
+        "lateClockReadMs": header.get(header.ints, "LATE_CLOCK_READ_MS"),
+        "taskTimeoutMs": header.get(header.ints, "TASK_TIMEOUT_MS"),
     }
 
 

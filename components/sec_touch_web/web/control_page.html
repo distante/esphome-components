@@ -129,19 +129,30 @@ import { emptyListText, visiblePairs } from "./hidden_pairs.mjs";
 import { applyState } from "./live_states.mjs";
 import { failedPairWrite, pairEntityIds } from "./pair_events.mjs";
 import {
-  driftText,
+  SYNC_WATCH,
+  clockText,
   dropWatch,
   expireWatches,
+  expiryReason,
   linkDown,
   panelClock,
   startWatch,
-  summerOn,
+  summerButton,
   summerWrite,
   syncWrite,
+  watchFailureText,
   watchedWrite,
   watchState,
 } from "./panel_view.mjs";
-import { MINUTES_PER_DAY, minuteOfDay, programBar, programRows, switchTimeLevelLabel } from "./program_view.mjs";
+import {
+  barSegments,
+  minuteOfDay,
+  percentOfDay,
+  programControls,
+  programRows,
+  switchTimeLevelLabel,
+  timeToWrite,
+} from "./program_view.mjs";
 import {
   fill,
   levelButtons,
@@ -174,7 +185,7 @@ const CLOCK_ICON =
   '<svg viewBox="0 0 24 24"><path d="M12,20A8,8 0 1,0 12,4A8,8 0 0,0 12,20M12,2A10,10 0 1,1 12,22A10,10 0 0,1 12,2' +
   'M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7Z"/></svg>';
 const TOAST_MS = 5000;
-// How often the page renders without a state: the panel clock's minute, and the watched writes whose time is up.
+// How often the page checks, without a state, for a new panel clock minute and for watched writes whose time is up.
 const TICK_MS = 10000;
 
 const pairs = visiblePairs(MANIFEST.pairs, location.search);
@@ -189,6 +200,7 @@ const toast = document.getElementById("toast");
 let sheetPair = null;
 let programNodes = [];
 let toastTimer;
+let shownClock = "";
 
 document.documentElement.lang = LANGUAGE;
 document.title = STRINGS.title;
@@ -233,10 +245,8 @@ function showToast(text) {
   toastTimer = setTimeout(() => toast.togglePopover(false), TOAST_MS);
 }
 
-function send(pair, write) {
-  startWrite(writes, pair, write, states, PROTOCOL, Date.now());
-  setTimeout(render, FAILURE_WINDOW_MS + WINDOW_TIMER_MARGIN_MS);
-  render();
+/** POSTs `write`; when the device doesn't take it, calls `unsent` and renders. */
+function post(write, unsent) {
   fetch(write.url, { method: "POST" })
     .then((response) => {
       if (!response.ok) {
@@ -244,35 +254,30 @@ function send(pair, write) {
       }
     })
     .catch(() => {
-      dropWrite(writes, pair.fan_number, write);
-      showToast(failureText(viewOf(pair).label, write, STRINGS.unsent, PROTOCOL, STRINGS));
+      unsent();
       render();
     });
 }
 
-/** The toast for `write`, a summer ventilation or Sync write (panel_view.mjs), that failed with `reason`. */
-function watchFailureText(write, reason) {
-  const sync = write.key === "sync";
-  const what = sync ? STRINGS.sync : write.value ? STRINGS.on : STRINGS.off;
-  return fill(STRINGS.toast, { pair: sync ? STRINGS.panel : STRINGS.summer, what, reason });
+function send(pair, write) {
+  startWrite(writes, pair, write, states, PROTOCOL, Date.now());
+  setTimeout(render, FAILURE_WINDOW_MS + WINDOW_TIMER_MARGIN_MS);
+  render();
+  post(write, () => {
+    dropWrite(writes, pair.fan_number, write);
+    showToast(failureText(viewOf(pair).label, write, STRINGS.unsent, PROTOCOL, STRINGS));
+  });
 }
 
 function sendWatched(write) {
   const watch = write.id === undefined ? null : startWatch(watches, write);
   render();
-  fetch(write.url, { method: "POST" })
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error(response.status);
-      }
-    })
-    .catch(() => {
-      if (watch !== null) {
-        dropWatch(watches, watch);
-      }
-      showToast(watchFailureText(write, STRINGS.unsent));
-      render();
-    });
+  post(write, () => {
+    if (watch !== null) {
+      dropWatch(watches, watch);
+    }
+    showToast(watchFailureText(write, STRINGS.unsent, STRINGS));
+  });
 }
 
 function meter(view) {
@@ -318,42 +323,54 @@ function row(pair) {
 }
 
 /**
- * The sheet pair's switch time rows. renderProgram updates them in place, so a render while the user picks a time or a
- * level doesn't close the picker.
+ * The sheet pair's switch time rows. renderProgram updates them in place, and never disables or overwrites the
+ * focused time or level, so a render while the user picks one keeps the picker and the edit.
  */
 function buildProgram() {
-  programNodes = (sheetPair.switch_times ?? []).map((entry) => {
+  const pair = sheetPair;
+  programNodes = (pair.switch_times ?? []).map((entry) => {
     const nodes = { entry, item: element("li", ""), tag: element("small", ""), time: element("input", "") };
     nodes.enabled = button("", "", `enabled:${entry.switch_time}`, true, null);
     nodes.time.type = "time";
-    nodes.time.onchange = () => nodes.time.value && send(sheetPair, programWrite(entry, "time", nodes.time.value));
+    nodes.time.onblur = () => {
+      const time = timeToWrite(nodes.time.value, nodes.row);
+      if (time === null || nodes.controls.time) {
+        render();
+        return;
+      }
+      send(pair, programWrite(entry, "time", time));
+    };
     nodes.level = element("select", "");
-    nodes.level.onchange = () => send(sheetPair, programWrite(entry, "level", nodes.level.value));
+    nodes.level.onchange = () => {
+      if (nodes.controls.level) {
+        return;
+      }
+      send(pair, programWrite(entry, "level", nodes.level.value));
+    };
+    nodes.level.onblur = render;
     nodes.item.append(nodes.tag, nodes.enabled, nodes.time, nodes.level);
     return nodes;
   });
   document.getElementById("rows").replaceChildren(...programNodes.map((nodes) => nodes.item));
 }
 
-const percentOfDay = (minutes) => `${(100 * minutes) / MINUTES_PER_DAY}%`;
+const percent = (value) => `${value}%`;
 
 function renderBar(rows) {
   const bar = document.getElementById("bar");
-  bar.replaceChildren(...programBar(rows, PROTOCOL)
-    .filter(({ level }) => level !== null && level !== PROTOCOL.offLevel)
-    .map(({ from, to, level }) => {
-      const segment = element("i", level > PROTOCOL.maxNormalLevel ? "mode" : "");
-      segment.style.left = percentOfDay(from);
-      segment.style.width = percentOfDay(to - from);
-      if (level <= PROTOCOL.maxNormalLevel) {
-        segment.style.opacity = level / PROTOCOL.maxNormalLevel;
-      }
-      return segment;
-    }));
-  const clock = panelClock(panel, states, Date.now());
+  bar.replaceChildren(...barSegments(rows, PROTOCOL).map(({ left, width, mode, opacity }) => {
+    const segment = element("i", mode ? "mode" : "");
+    segment.style.left = percent(left);
+    segment.style.width = percent(width);
+    if (opacity !== null) {
+      segment.style.opacity = opacity;
+    }
+    return segment;
+  }));
+  const clock = panelClock(panel, states, PROTOCOL, Date.now());
   if (clock !== null) {
     const now = element("i", "now");
-    now.style.left = percentOfDay(minuteOfDay(clock.time));
+    now.style.left = percent(percentOfDay(minuteOfDay(clock.time, PROTOCOL), PROTOCOL));
     bar.append(now);
   }
 }
@@ -363,26 +380,29 @@ function renderProgram(view) {
   program.hidden = programNodes.length === 0;
   const pending = pendingWrite(writes, sheetPair.fan_number, Date.now());
   const rows = programRows(sheetPair, states, PROTOCOL, pending);
-  const disabled = view.pending || !view.connected;
   program.className = view.pending ? "pending" : "";
   rows.forEach((row, i) => {
-    const { entry, item, tag, enabled, time, level } = programNodes[i];
+    const nodes = programNodes[i];
+    const { entry, item, tag, enabled, time, level } = nodes;
+    const controls = programControls(view, row);
+    nodes.row = row;
+    nodes.controls = controls;
     const mark = row.mark === null ? "" : ` · ${STRINGS[row.mark]}`;
     item.className = row.mark ?? "";
     tag.textContent = `${fill(STRINGS.switch_time_n, { n: row.switchTime })}${mark}`;
-    enabled.textContent = row.enabled ? STRINGS.on : STRINGS.off;
+    enabled.textContent = row.enabled === undefined ? "" : row.enabled ? STRINGS.on : STRINGS.off;
     enabled.ariaPressed = String(row.enabled === true);
-    enabled.ariaDisabled = String(disabled || row.enabled === undefined);
-    enabled.onclick = enabled.ariaDisabled === "true" ? null
-      : () => send(sheetPair, programWrite(entry, "enabled", !row.enabled));
-    time.disabled = disabled || row.time === undefined;
+    enabled.ariaDisabled = String(controls.enabled);
+    enabled.onclick = controls.enabled ? null : () => send(sheetPair, programWrite(entry, "enabled", !row.enabled));
     if (document.activeElement !== time) {
+      time.disabled = controls.time;
       time.value = row.time ?? "";
     }
-    level.disabled = disabled || row.level === undefined;
     if (document.activeElement !== level) {
+      level.disabled = controls.level;
       const options = states.get(entry.level)?.option ?? (row.level === undefined ? [] : [row.level]);
-      level.replaceChildren(...options.map((name) => new Option(switchTimeLevelLabel(name, PROTOCOL, STRINGS), name)));
+      const label = (name) => switchTimeLevelLabel(name, PROTOCOL, STRINGS);
+      level.replaceChildren(...options.map((name) => new Option(label(name), name)));
       level.value = row.level ?? "";
     }
   });
@@ -420,13 +440,13 @@ function line(name, ...parts) {
   return node;
 }
 
-function renderSummer(now) {
+function renderSummer() {
   if (panel.summer_ventilation === undefined) {
     return;
   }
-  const on = summerOn(panel, states, watches);
-  const toggle = button(on ? STRINGS.on : STRINGS.off, watchedWrite(watches, "summer", now) ? "pending" : "",
-    "summer", !states.has(panel.summer_ventilation), () => sendWatched(summerWrite(panel, !on, Date.now())));
+  const { on, disabled } = summerButton(panel, states, watches);
+  const toggle = button(on ? STRINGS.on : STRINGS.off, "", "summer", disabled,
+    () => sendWatched(summerWrite(panel, !on, Date.now())));
   toggle.ariaPressed = String(on);
   const item = element("li", "item");
   item.append(line(STRINGS.summer, toggle));
@@ -436,16 +456,17 @@ function renderSummer(now) {
 function renderPanel(clock, now) {
   const lines = [];
   if (clock !== null || panel.sync_clock !== undefined) {
-    const parts = [element("small", "", clock === null ? "" : `${clock.time} · ${driftText(clock.drift, STRINGS)}`)];
+    const parts = [element("small", "", clockText(clock, STRINGS))];
     if (panel.sync_clock !== undefined) {
-      const pending = watchedWrite(watches, "sync", now) !== null;
+      const pending = watchedWrite(watches, SYNC_WATCH, now) !== null;
       parts.push(button(STRINGS.sync, pending ? "pending" : "", "sync", pending,
-        () => sendWatched(syncWrite(panel, Date.now()))));
+        () => sendWatched(syncWrite(panel, PROTOCOL, Date.now()))));
     }
     lines.push(line(STRINGS.panel_clock, ...parts));
   }
   if (panel.link_problem !== undefined && states.has(panel.link_problem)) {
-    lines.push(line(STRINGS.link, element("small", "", linkDown(panel, states) ? STRINGS.link_down : STRINGS.link_ok)));
+    const link = linkDown(panel, states) ? STRINGS.link_down : STRINGS.link_ok;
+    lines.push(line(STRINGS.link, element("small", "", link)));
   }
   const card = document.getElementById("panel");
   card.hidden = lines.length === 0;
@@ -455,12 +476,13 @@ function renderPanel(clock, now) {
 function render() {
   const now = Date.now();
   const focused = document.activeElement?.dataset.key;
-  const clock = panelClock(panel, states, now);
+  const clock = panelClock(panel, states, PROTOCOL, now);
   const down = linkDown(panel, states);
   document.body.classList.toggle("down", down);
   document.getElementById("banner").hidden = !down;
-  document.getElementById("clock").textContent = clock === null ? "" : `${clock.time} · ${driftText(clock.drift, STRINGS)}`;
-  renderSummer(now);
+  shownClock = clockText(clock, STRINGS);
+  document.getElementById("clock").textContent = shownClock;
+  renderSummer();
   document.getElementById("pairs").replaceChildren(...pairs.map(row));
   renderPanel(clock, now);
   if (sheetPair !== null) {
@@ -471,11 +493,16 @@ function render() {
   }
 }
 
+// Renders only on a change, so a tap isn't lost on a button the render rebuilds under the finger.
 function tick() {
-  for (const failed of expireWatches(watches, Date.now())) {
-    showToast(watchFailureText(failed, failed.key === "sync" ? STRINGS.clock_unchanged : STRINGS.unsent));
+  const now = Date.now();
+  const failed = expireWatches(watches, now);
+  for (const write of failed) {
+    showToast(watchFailureText(write, expiryReason(write, STRINGS), STRINGS));
   }
-  render();
+  if (failed.length > 0 || clockText(panelClock(panel, states, PROTOCOL, now), STRINGS) !== shownClock) {
+    render();
+  }
 }
 
 // The dialog gives the focus back to the row button that opened it, unless a render replaced that button.
@@ -497,9 +524,9 @@ new EventSource("/events").addEventListener("state", (event) => {
   const message = JSON.parse(event.data);
   const fired = applyState(states, message);
   if (panelIds.has(message.id)) {
-    const failed = watchState(watches, message, Date.now());
+    const failed = watchState(watches, message, PROTOCOL, Date.now());
     if (failed !== null) {
-      showToast(watchFailureText(failed, STRINGS.failures[PROTOCOL.notKeptFailure]));
+      showToast(watchFailureText(failed, STRINGS.failures[PROTOCOL.notKeptFailure], STRINGS));
     }
     render();
     return;

@@ -1,6 +1,7 @@
 #pragma once
 
-// Plain C++, no ESPHome includes: the units of time the components convert between.
+// Plain C++, no ESPHome includes: the units of time the components convert between, and how late a panel clock read
+// arrives.
 
 #include <cstdint>
 
@@ -15,6 +16,10 @@ constexpr int SECONDS_PER_HOUR = MINUTES_PER_HOUR * SECONDS_PER_MINUTE;
 constexpr int SECONDS_PER_DAY = HOURS_PER_DAY * SECONDS_PER_HOUR;
 constexpr uint32_t MS_PER_MINUTE = SECONDS_PER_MINUTE * MS_PER_S;
 constexpr uint32_t MS_PER_HOUR = MINUTES_PER_HOUR * MS_PER_MINUTE;
+
+/// How late a clock read can arrive: the panel drops the milliseconds, then the reply travels (about 1 s); 2 s leaves a
+/// margin.
+constexpr uint32_t LATE_CLOCK_READ_MS = 2 * MS_PER_S;
 
 /// Whether millis() reading `now_ms` has reached `at_ms`. A signed difference, so it stays right across the millis()
 /// wrap for any wait below half the range (about 24.8 days).

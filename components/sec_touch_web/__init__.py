@@ -269,6 +269,20 @@ def _final_validate(config):
                 f"it takes no `{CONF_FILTERS}:`: remove them from the pair with {CONF_FAN_NUMBER} "
                 f"{fan[CONF_FAN_NUMBER]}"
             )
+    # A delta or throttle filter hides the drift published after a sync; any other filter changes the clock shown.
+    for sensor in sec_touch_entries(full_config.get(SENSOR)):
+        drift = sensor.get(CONF_CLOCK_DRIFT)
+        if drift is not None and names.served(drift) and drift.get(CONF_FILTERS):
+            raise cv.Invalid(
+                f"{DOMAIN} reads the panel clock and Sync's outcome from the raw `{CONF_CLOCK_DRIFT}:`, so it takes no "
+                f"`{CONF_FILTERS}:`: remove them"
+            )
+    link_problem = full_config[SEC_TOUCH_DOMAIN].get(CONF_LINK_PROBLEM)
+    if link_problem is not None and names.served(link_problem) and link_problem.get(CONF_FILTERS):
+        raise cv.Invalid(
+            f"{DOMAIN} reads the link state from the raw `{CONF_LINK_PROBLEM}:`, so it takes no `{CONF_FILTERS}:`: "
+            "remove them"
+        )
     manifest(full_config)
     return config
 

@@ -1,4 +1,5 @@
 import { fill, levelLabel, modeLabel } from "./pair_view.mjs";
+import { fullTime } from "./program_view.mjs";
 
 /**
  * How long after this phone's write a pair's write_failed still belongs to it. The fan shows a write as soon as it
@@ -46,10 +47,10 @@ export function programWrite(entry, field, value) {
   return { kind: "program", field, switchTime: entry.switch_time, id, value, url };
 }
 
-/** Whether `states` show `write`, a switch time write: a time shows as `HH:MM:SS`, its seconds always `00`. */
+/** Whether `states` show `write`, a switch time write. */
 function programLanded(write, states) {
   const shown = states.get(write.id)?.value;
-  return write.field === "time" ? shown === `${write.value}:00` : shown === write.value;
+  return shown === (write.field === "time" ? fullTime(write.value) : write.value);
 }
 
 /** Whether `states` show `write` on `pair`. */
@@ -108,14 +109,15 @@ export function pendingWrite(writes, fanNumber, now) {
 
 /**
  * The write a write_failed of the pair, of type `type`, at `now` belongs to: this phone's last write to it, within
- * the failure window; null for none. protocol.timeProgramFailure belongs only to a switch time write: only
- * time-program writes report it. It ends the write's spinner, so /events' state shows, and keeps the write until the window ends or a newer
- * write replaces it: a second failure within the window belongs to it too.
+ * the failure window; null for none. protocol.timeProgramFailure belongs only to a switch time's enabled write: only
+ * a write of the enabled mask reports it. It ends the write's spinner, so /events' state shows, and keeps the write
+ * until the window ends or a newer write replaces it: a second failure within the window belongs to it too.
  */
 export function failWrite(writes, fanNumber, type, protocol, now) {
   const entry = writes.get(fanNumber);
-  const timeProgramOnly = type === protocol.timeProgramFailure && entry?.write.kind !== "program";
-  if (entry === undefined || timeProgramOnly || now - entry.at >= FAILURE_WINDOW_MS) {
+  const maskWrite = entry?.write.kind === "program" && entry.write.field === "enabled";
+  const notItsFailure = type === protocol.timeProgramFailure && !maskWrite;
+  if (entry === undefined || notItsFailure || now - entry.at >= FAILURE_WINDOW_MS) {
     return null;
   }
   entry.failed = true;

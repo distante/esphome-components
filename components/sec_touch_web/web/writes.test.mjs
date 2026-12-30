@@ -10,6 +10,7 @@ import {
   levelWrite,
   modeWrite,
   pendingWrite,
+  programWrite,
   settleWrites,
   startWrite,
   failWrite,
@@ -234,4 +235,76 @@ test("only the last earlier write comes back: dropping it too forgets the pair's
   dropWrite(writes, PAIR.fan_number, middle);
 
   assert.equal(writes.has(PAIR.fan_number), false);
+});
+
+const ENTRY = {
+  switch_time: 2,
+  enabled: "switch/Bad Zeit/Switch time 2 enabled",
+  time: "time/Bad Zeit/Switch time 2 time",
+  level: "select/Bad Zeit/Switch time 2 level",
+};
+const PROGRAM_PAIR = { ...PAIR, switch_times: [ENTRY] };
+const [, , UNMASKED] = P.failures;
+
+test("a switch time's enabled switch turns on or off through its REST URL", () => {
+  assert.deepEqual(programWrite(ENTRY, "enabled", true), {
+    kind: "program",
+    field: "enabled",
+    switchTime: 2,
+    id: ENTRY.enabled,
+    value: true,
+    url: "/switch/Bad%20Zeit/Switch%20time%202%20enabled/turn_on",
+  });
+  assert.equal(programWrite(ENTRY, "enabled", false).url, "/switch/Bad%20Zeit/Switch%20time%202%20enabled/turn_off");
+});
+
+test("a switch time's time is set as HH:MM, and its level as the encoded select option", () => {
+  assert.equal(programWrite(ENTRY, "time", "07:30").url, "/time/Bad%20Zeit/Switch%20time%202%20time/set?value=07%3A30");
+  assert.equal(programWrite(ENTRY, "level", "level 2&x").url,
+    "/select/Bad%20Zeit/Switch%20time%202%20level/set?option=level%202%26x");
+});
+
+test("a switch time write lands once its entity shows the value: a switch its value, a time its HH:MM", () => {
+  for (const [field, value, shown] of [
+    ["enabled", true, { value: true, state: "ON" }],
+    ["time", "07:30", { value: "07:30:00", state: "07:30:00" }],
+    ["level", "level 2", { value: "level 2", state: "level 2" }],
+  ]) {
+    const writes = new Map();
+    const live = states();
+    startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, field, value), live, P, T);
+
+    assert.equal(pendingWrite(writes, PAIR.fan_number, T).value, value, field);
+
+    live.set(ENTRY[field], { id: ENTRY[field], ...shown });
+    settleWrites(writes, [PROGRAM_PAIR], live, P);
+
+    assert.equal(pendingWrite(writes, PAIR.fan_number, T), null, field);
+  }
+});
+
+test("a switch time write doesn't land on another time with the same hour", () => {
+  const writes = new Map();
+  const live = states();
+  startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, "time", "07:30"), live, P, T);
+
+  live.set(ENTRY.time, { id: ENTRY.time, value: "07:31:00", state: "07:31:00" });
+  settleWrites(writes, [PROGRAM_PAIR], live, P);
+
+  assert.equal(pendingWrite(writes, PAIR.fan_number, T).value, "07:30");
+});
+
+test("the time-program failure belongs to a switch time write", () => {
+  const writes = new Map();
+  const write = programWrite(ENTRY, "enabled", true);
+  startWrite(writes, PROGRAM_PAIR, write, states(), P, T);
+
+  assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, T), write);
+});
+
+test("a switch time write's toast names the switch time and its field", () => {
+  const strings = { ...S, switch_time_n: "ST{n}", fields: { enabled: "on?", time: "when", level: "how" } };
+
+  assert.equal(failureText("Bad", programWrite(ENTRY, "time", "07:30"), TIMEOUT, P, strings),
+    fill(S.toast, { pair: "Bad", what: "ST2 when", reason: S.failures[TIMEOUT] }));
 });

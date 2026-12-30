@@ -1,8 +1,8 @@
 """The control page (web/control_page.html), bundled by sec_touch's page_bundle.py with the virtual modules below,
 built at every bundle:
 
-- `manifest.mjs`: `MANIFEST`, the entities of each shown pair and of the panel, as the component's to_code reads
-  them from the full config.
+- `manifest.mjs`: `MANIFEST`, the entities of each shown pair and of the panel, and the panel's global settings poll
+  interval, as the component's to_code reads them from the full config.
 - `strings.mjs`: `LANGUAGE` and `STRINGS`, the page's text in the one language the YAML picks, from
   web/strings/<language>.json.
 - `protocol.mjs`: `PROTOCOL`, what the page writes and matches the device's words against, read from HEADER_FILES
@@ -29,6 +29,8 @@ STRINGS_CONST = "STRINGS"
 PROTOCOL_CONST = "PROTOCOL"
 # The WriteFailure member that only time-program writes report, for the page's writes.mjs failWrite.
 _TIME_PROGRAM_FAILURE = "MASK_UNREADABLE"
+# The WriteFailure member of a write the panel didn't keep, for the page's summer ventilation toast.
+_NOT_KEPT_FAILURE = "NOT_KEPT"
 
 
 def _load_sec_touch_module(name: str):
@@ -47,6 +49,7 @@ HEADER_FILES = [
     Path(__file__).parent / "control_paths.h",
     *_mode_options.HEADER_FILES,
     SEC_TOUCH_DIR / "property_write.h",
+    SEC_TOUCH_DIR / "time_program_live_words.h",
 ]
 
 
@@ -65,6 +68,7 @@ def parse_protocol(header_files=HEADER_FILES) -> dict:
     normal_mode = header.get(header.strings, "NORMAL_PRESET_NAME")
     mode_text_off = header.get(header.strings, "MODE_TEXT_OFF")
     failures = header.get(header.string_tables, "WRITE_FAILURE_NAMES")
+    failure_members = header.get(header.enums, "WriteFailure")
     return {
         "modePath": header.get(header.strings, "CONTROL_MODE_PATH"),
         "modeFanNumberKey": header.get(header.strings, "CONTROL_MODE_FAN_NUMBER_KEY"),
@@ -80,7 +84,9 @@ def parse_protocol(header_files=HEADER_FILES) -> dict:
         "modeTextNotConnected": header.get(header.strings, "MODE_TEXT_NOT_CONNECTED"),
         "modeTextUnknown": header.get(header.strings, "MODE_TEXT_UNKNOWN"),
         "failures": failures,
-        "timeProgramFailure": failures[header.get(header.enums, "WriteFailure").index(_TIME_PROGRAM_FAILURE)],
+        "timeProgramFailure": failures[failure_members.index(_TIME_PROGRAM_FAILURE)],
+        "notKeptFailure": failures[failure_members.index(_NOT_KEPT_FAILURE)],
+        "switchTimePrefix": header.get(header.strings, "SWITCH_TIME_NAME_PREFIX"),
     }
 
 

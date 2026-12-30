@@ -27,5 +27,25 @@
     "mask_unreadable": "the panel could not be read"
   },
   "unsent": "the device did not take it",
-  "toast": "Not saved · {pair}, {what}: {reason}."
+  "toast": "Not saved · {pair}, {what}: {reason}.",
+  "on": "On",
+  "summer": "Summer ventilation",
+  "panel": "Panel",
+  "panel_clock": "Panel clock",
+  "drift": "{drift} s",
+  "sync": "Sync",
+  "link": "Link",
+  "link_ok": "OK",
+  "link_down": "No answer",
+  "banner": "The panel is not answering. Values may be old.",
+  "program": "Time program",
+  "switch_time_n": "Switch time {n}",
+  "fields": {
+    "enabled": "on/off",
+    "time": "time",
+    "level": "level"
+  },
+  "now": "Running now",
+  "next": "Next",
+  "clock_unchanged": "the panel clock did not change"
 }

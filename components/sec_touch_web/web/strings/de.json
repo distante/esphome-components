@@ -27,5 +27,25 @@
     "mask_unreadable": "das Panel war nicht lesbar"
   },
   "unsent": "das Gerät hat es nicht angenommen",
-  "toast": "Nicht gespeichert · {pair}, {what}: {reason}."
+  "toast": "Nicht gespeichert · {pair}, {what}: {reason}.",
+  "on": "Ein",
+  "summer": "Sommerlüftung",
+  "panel": "Panel",
+  "panel_clock": "Panel-Uhr",
+  "drift": "{drift} s",
+  "sync": "Stellen",
+  "link": "Verbindung",
+  "link_ok": "OK",
+  "link_down": "Keine Antwort",
+  "banner": "Das Panel antwortet nicht. Werte können veraltet sein.",
+  "program": "Zeitprogramm",
+  "switch_time_n": "Schaltzeit {n}",
+  "fields": {
+    "enabled": "Ein/Aus",
+    "time": "Zeit",
+    "level": "Stufe"
+  },
+  "now": "Läuft jetzt",
+  "next": "Als Nächstes",
+  "clock_unchanged": "die Panel-Uhr hat sich nicht geändert"
 }

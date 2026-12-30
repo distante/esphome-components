@@ -17,8 +17,10 @@ export const FIXTURE_PROTOCOL = {
   modeTextOff: "Off",
   modeTextNotConnected: "Gone",
   modeTextUnknown: "Huh",
-  failures: ["refused", "timeout", "unmasked"],
+  failures: ["refused", "timeout", "unmasked", "unkept"],
   timeProgramFailure: "unmasked",
+  notKeptFailure: "unkept",
+  switchTimePrefix: "slot ",
 };
 
 /** Strings in the shape web/strings/<language>.json has, for the fixture protocol. */
@@ -30,7 +32,7 @@ export const FIXTURE_STRINGS = {
   level: "LEVEL",
   mode: "MODE",
   modes: { Usual: "usual", Boost: "boost", Clock: "clock" },
-  failures: { refused: "no", timeout: "silent", unmasked: "unmasked" },
+  failures: { refused: "no", timeout: "silent", unmasked: "unmasked", unkept: "unkept" },
   unsent: "unsent",
   toast: "{pair}/{what}/{reason}",
   no_pairs: "NONE",

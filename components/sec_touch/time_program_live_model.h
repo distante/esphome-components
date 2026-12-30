@@ -16,17 +16,11 @@
 #include "protocol_ids.h"
 #include "time_program_codec.h"
 #include "time_program_ids.h"
+#include "time_program_live_words.h"
 #include "time_units.h"
 
 namespace esphome {
 namespace sec_touch {
-
-/// The state words of the live-state entities. `not running`, not `off`: `off` is level 0's name.
-inline constexpr const char *LIVE_STATE_NONE = "none";
-inline constexpr const char *LIVE_STATE_NOT_RUNNING = "not running";
-inline constexpr const char *LIVE_STATE_CONFLICT = "conflict";
-/// A switch time in effect shows as this prefix and its number: `switch time 3`.
-inline constexpr const char *SWITCH_TIME_NAME_PREFIX = "switch time ";
 
 namespace live_model_detail {
 

@@ -34,6 +34,7 @@ from esphome.components.sec_touch import (
     CONF_ENABLED,
     CONF_FAN_NUMBER,
     CONF_FIELD_ENTITIES,
+    CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL,
     CONF_LINK_PROBLEM,
     CONF_RUNNING_LEVEL,
     CONF_SWITCH_TIME,
@@ -209,9 +210,11 @@ def _pair(fan, full_config, names):
 
 
 def _panel(full_config, names):
-    """The manifest's panel entities: the hub's and those of the platforms without a pair."""
-    panel = {}
-    _put(panel, CONF_LINK_PROBLEM, names, BINARY_SENSOR, full_config[SEC_TOUCH_DOMAIN].get(CONF_LINK_PROBLEM))
+    """The manifest's panel entities, the hub's and those of the platforms without a pair, and the hub's global
+    settings poll interval in ms: how long the page waits for the panel to read back a panel entity."""
+    hub = full_config[SEC_TOUCH_DOMAIN]
+    panel = {CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL: hub[CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL].total_milliseconds}
+    _put(panel, CONF_LINK_PROBLEM, names, BINARY_SENSOR, hub.get(CONF_LINK_PROBLEM))
     for switch in sec_touch_entries(full_config.get(SWITCH)):
         _put(panel, SUMMER_VENTILATION, names, SWITCH, switch)
     for button in sec_touch_entries(full_config.get(BUTTON)):

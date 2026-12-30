@@ -70,6 +70,7 @@ FAN_LABEL_IDS = (78, 79, 80, 81, 82, 83)
 CONF_SEC_TOUCH_ID = "sec_touch_id"
 CONF_INTER_TASK_DELAY = "inter_task_delay_ms"
 CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL = "global_settings_update_interval"
+DEFAULT_GLOBAL_SETTINGS_UPDATE_INTERVAL = "30s"
 CONF_OPTIONAL_CRC = "optional_crc"
 CONF_FAN_NUMBER = "fan_number"
 # Panel link problem (GLOSSARY.md).
@@ -446,7 +447,7 @@ CONFIG_SCHEMA = cv.Schema(
         cv.GenerateID(): cv.declare_id(SECTouchComponent),
         cv.Optional(CONF_INTER_TASK_DELAY, default=30): cv.positive_int,
         cv.Optional(
-            CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL, default="30s"
+            CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL, default=DEFAULT_GLOBAL_SETTINGS_UPDATE_INTERVAL
         ): cv.positive_time_period_milliseconds,
         cv.Optional(CONF_OPTIONAL_CRC, default=False): cv.boolean,
         # Positive: a zero interval would poll every idle loop.

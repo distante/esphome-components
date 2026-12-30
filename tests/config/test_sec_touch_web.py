@@ -6,10 +6,12 @@ import re
 
 import pytest
 
+import esphome.config_validation as cv
 from esphome.components import sec_touch_sniffer, sec_touch_web
 from esphome.components.sec_touch import (
     CONF_ENABLED,
     CONF_FAN_NUMBER,
+    CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL,
     CONF_LINK_PROBLEM,
     CONF_NEXT_CHANGE,
     CONF_NEXT_LEVEL,
@@ -18,6 +20,7 @@ from esphome.components.sec_touch import (
     CONF_SWITCH_TIME_IN_EFFECT,
     CONF_SWITCH_TIMES,
     CONF_WRITE_FAILED,
+    DEFAULT_GLOBAL_SETTINGS_UPDATE_INTERVAL,
 )
 from esphome.components.sec_touch.button import CONF_PROGRAM_TEXT_UPDATE, CONF_SYNC_CLOCK
 from esphome.components.sec_touch.select import CONF_MODE_SELECT
@@ -86,6 +89,9 @@ def bundled_control_page(fixture) -> str:
 
 
 PAIR_1_DEVICE = "Kellerraum Zeitprogramm"
+DEFAULT_GLOBAL_SETTINGS_MS = cv.positive_time_period_milliseconds(
+    DEFAULT_GLOBAL_SETTINGS_UPDATE_INTERVAL
+).total_milliseconds
 
 
 def test_the_manifest_lists_each_shown_pair_and_the_panel() -> None:
@@ -126,6 +132,7 @@ def test_the_manifest_lists_each_shown_pair_and_the_panel() -> None:
             },
         ],
         PANEL: {
+            CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL: 45000,
             CONF_LINK_PROBLEM: f"{BINARY_SENSOR}/Link Problem",
             SUMMER_VENTILATION: f"{SWITCH}/Lüftung",
             CONF_PROGRAM_TEXT_UPDATE: f"{BUTTON}/Program Labels Update",
@@ -149,7 +156,7 @@ def test_with_include_internal_the_manifest_lists_internal_entities() -> None:
                 CONF_MODE_TEXT: f"{TEXT_SENSOR}/Bad Anzeige/Bad Anzeige",
             },
         ],
-        PANEL: {},
+        PANEL: {CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL: DEFAULT_GLOBAL_SETTINGS_MS},
     }
 
 
@@ -166,7 +173,7 @@ def test_without_a_friendly_name_an_unnamed_entity_takes_the_esphome_name() -> N
                 CONF_MODE_TEXT: f"{TEXT_SENSOR}/Kellerraum Mode",
             },
         ],
-        PANEL: {SUMMER_VENTILATION: f"{SWITCH}/sec-touch-web-esphome-name"},
+        PANEL: {CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL: DEFAULT_GLOBAL_SETTINGS_MS, SUMMER_VENTILATION: f"{SWITCH}/sec-touch-web-esphome-name"},
     }
 
 
@@ -183,7 +190,7 @@ def test_with_the_mac_suffix_an_unnamed_entity_on_a_device_takes_the_device_name
                 CONF_MODE_TEXT: f"{TEXT_SENSOR}/Küche Anzeige/Küche Anzeige",
             },
         ],
-        PANEL: {},
+        PANEL: {CONF_GLOBAL_SETTINGS_UPDATE_INTERVAL: DEFAULT_GLOBAL_SETTINGS_MS},
     }
 
 

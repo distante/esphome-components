@@ -21,6 +21,16 @@ test("a later message replaces the earlier one", () => {
   assert.equal(states.get("text_sensor/Mode").state, "Boost");
 });
 
+test("a state message keeps what only the connect message carried, such as a select's options", () => {
+  const states = new Map();
+  applyState(states, { id: "select/Level", value: "off", state: "off", option: ["off", "level 1"] });
+
+  applyState(states, { id: "select/Level", value: "level 1", state: "level 1" });
+
+  assert.deepEqual(states.get("select/Level").option, ["off", "level 1"]);
+  assert.equal(states.get("select/Level").state, "level 1");
+});
+
 test("an event that fires is returned with its type", () => {
   assert.deepEqual(applyState(new Map(), { id: "event/Bad write failed", event_type: "refused" }), {
     id: "event/Bad write failed",

@@ -3,7 +3,8 @@
 # main device: its label text and its time program's running level are internal, which web_server doesn't serve, so
 # the running level may keep its filters. Its time program lists no switch time. Pair 3's fan is internal, so the page
 # leaves it out and it needs no write_failed or mode text. The panel entities are all declared; the summer
-# ventilation switch has no name of its own, so it takes the friendly name.
+# ventilation switch has no name of its own, so it takes the friendly name. The global settings poll isn't the
+# default, so the manifest's interval is read from the YAML.
 # The wifi credentials are placeholders: the build never connects.
 
 esphome:
@@ -46,6 +47,7 @@ uart:
 
 sec_touch:
   uart_id: sec_touch_uart
+  global_settings_update_interval: 45s
   link_problem:
     name: "Link Problem"
   time_programs:

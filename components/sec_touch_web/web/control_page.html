@@ -2,7 +2,7 @@
 <!--
   The control page. At build time sec_touch's page_bundle.py inlines every ./*.mjs module the page imports, with
   manifest.mjs, strings.mjs and protocol.mjs supplied by control_page.py, and gzips it into flash; the device serves
-  it at GET /. Live state comes from web_server's /events, level writes go to its REST API, mode writes to ours.
+  it at GET /. Live state comes from web_server's /events, writes go to its REST API, mode writes to ours.
 -->
 <html>
   <head>
@@ -63,15 +63,42 @@
       dialog header { display: flex; align-items: center; gap: 10px; }
       dialog header div { flex: 1; }
       dialog b { font-size: 20px; font-weight: 500; }
+      h1 { display: flex; justify-content: space-between; align-items: baseline; }
+      h1 small { font-weight: normal; }
+      .banner { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #c62828; color: #fff; }
+      .down .item, .down .card { opacity: .5; }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0 12px;
+        margin-top: 8px; }
+      .line { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+      .line span { flex: 1; }
+      .line + .line { border-top: 1px solid var(--line); }
+      .item .line { flex: 1; padding-left: 12px; }
+      [aria-pressed="true"] { background: var(--on); color: #fff; border-color: var(--on); }
+      summary { font-size: 13px; text-transform: uppercase; color: var(--dim); font-weight: 500; margin: 14px 0 8px;
+        cursor: pointer; }
+      .bar { position: relative; height: 14px; border-radius: 7px; background: var(--soft); overflow: hidden; }
+      .bar i { position: absolute; top: 0; bottom: 0; background: var(--level); }
+      .bar .mode { background: var(--accent); }
+      .bar .now { width: 2px; background: var(--text); }
+      .hours { display: flex; justify-content: space-between; margin-bottom: 6px; }
+      .rows li { display: grid; grid-template-columns: 1fr 1.3fr 1.3fr; gap: 6px; padding: 6px 0; }
+      .rows small { grid-column: 1 / -1; }
+      .rows .now small, .rows .next small { color: var(--accent); font-weight: bold; }
+      .rows input, .rows select { font: inherit; color: inherit; background: var(--card); width: 100%;
+        border: 1px solid var(--line); border-radius: 12px; padding: 9px 6px; }
       #toast { inset: auto auto 24px 50%; margin: 0; transform: translateX(-50%); width: min(370px, 92vw);
         padding: 12px 16px; border: 0; border-radius: 10px; background: #323232; color: #fff; }
     </style>
   </head>
   <body>
-    <h1 id="title"></h1>
+    <h1><span id="title"></span><small id="clock"></small></h1>
     <main>
+      <p class="banner" id="banner" hidden></p>
+      <ul id="summer"></ul>
       <ul id="pairs"></ul>
+      <p id="empty" hidden></p>
       <p class="hint" id="hint"></p>
+      <section class="card" id="panel" hidden></section>
     </main>
     <!-- The dialog has no padding: its .sheet fills it, so a tap whose target is the dialog is on the backdrop. -->
     <dialog id="sheet">
@@ -84,6 +111,12 @@
         <div class="levels" id="levels"></div>
         <h3 id="mode-heading"></h3>
         <div class="modes" id="modes"></div>
+        <details id="program">
+          <summary id="program-heading"></summary>
+          <div class="bar" id="bar"></div>
+          <div class="hours hint"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+          <ul class="rows" id="rows"></ul>
+        </details>
       </div>
     </dialog>
     <!-- A popover, so it shows above the open sheet: both sit in the top layer, the later one on top. -->
@@ -96,6 +129,21 @@ import { emptyListText, visiblePairs } from "./hidden_pairs.mjs";
 import { applyState } from "./live_states.mjs";
 import { failedPairWrite, pairEntityIds } from "./pair_events.mjs";
 import {
+  driftText,
+  dropWatch,
+  expireWatches,
+  linkDown,
+  panelClock,
+  startWatch,
+  summerOn,
+  summerWrite,
+  syncWrite,
+  watchedWrite,
+  watchState,
+} from "./panel_view.mjs";
+import { MINUTES_PER_DAY, minuteOfDay, programBar, programRows, switchTimeLevelLabel } from "./program_view.mjs";
+import {
+  fill,
   levelButtons,
   levelLabel,
   meterBars,
@@ -113,6 +161,7 @@ import {
   levelWrite,
   modeWrite,
   pendingWrite,
+  programWrite,
   settleWrites,
   startWrite,
 } from "./writes.mjs";
@@ -125,20 +174,27 @@ const CLOCK_ICON =
   '<svg viewBox="0 0 24 24"><path d="M12,20A8,8 0 1,0 12,4A8,8 0 0,0 12,20M12,2A10,10 0 1,1 12,22A10,10 0 0,1 12,2' +
   'M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7Z"/></svg>';
 const TOAST_MS = 5000;
+// How often the page renders without a state: the panel clock's minute, and the watched writes whose time is up.
+const TICK_MS = 10000;
 
 const pairs = visiblePairs(MANIFEST.pairs, location.search);
 const shownIds = pairEntityIds(pairs);
+const panel = MANIFEST.panel;
+const panelIds = new Set(Object.values(panel).filter((value) => typeof value === "string"));
 const states = new Map();
 const writes = new Map();
+const watches = new Map();
 const sheet = document.getElementById("sheet");
 const toast = document.getElementById("toast");
 let sheetPair = null;
+let programNodes = [];
 let toastTimer;
 
 document.documentElement.lang = LANGUAGE;
 document.title = STRINGS.title;
 for (const [id, text] of [["title", STRINGS.title], ["hint", STRINGS.hint], ["done", STRINGS.done],
-    ["level-heading", STRINGS.level], ["mode-heading", STRINGS.mode]]) {
+    ["level-heading", STRINGS.level], ["mode-heading", STRINGS.mode], ["program-heading", STRINGS.program],
+    ["banner", STRINGS.banner]]) {
   document.getElementById(id).textContent = text;
 }
 
@@ -194,6 +250,31 @@ function send(pair, write) {
     });
 }
 
+/** The toast for `write`, a summer ventilation or Sync write (panel_view.mjs), that failed with `reason`. */
+function watchFailureText(write, reason) {
+  const sync = write.key === "sync";
+  const what = sync ? STRINGS.sync : write.value ? STRINGS.on : STRINGS.off;
+  return fill(STRINGS.toast, { pair: sync ? STRINGS.panel : STRINGS.summer, what, reason });
+}
+
+function sendWatched(write) {
+  const watch = write.id === undefined ? null : startWatch(watches, write);
+  render();
+  fetch(write.url, { method: "POST" })
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(response.status);
+      }
+    })
+    .catch(() => {
+      if (watch !== null) {
+        dropWatch(watches, watch);
+      }
+      showToast(watchFailureText(write, STRINGS.unsent));
+      render();
+    });
+}
+
 function meter(view) {
   const node = element("span", view.ring === null ? "meter" : "meter auto");
   node.append(...meterBars(view, PROTOCOL).map((filled) => element("i", filled ? "f" : "")));
@@ -219,6 +300,8 @@ function row(pair) {
   text.append(meter(view));
   open.onclick = () => {
     sheetPair = pair;
+    buildProgram();
+    document.getElementById("program").open = viewOf(pair).mode === PROTOCOL.automaticTimeMode;
     renderSheet();
     sheet.showModal();
   };
@@ -232,6 +315,78 @@ function row(pair) {
   }
   item.append(steps);
   return item;
+}
+
+/**
+ * The sheet pair's switch time rows. renderProgram updates them in place, so a render while the user picks a time or a
+ * level doesn't close the picker.
+ */
+function buildProgram() {
+  programNodes = (sheetPair.switch_times ?? []).map((entry) => {
+    const nodes = { entry, item: element("li", ""), tag: element("small", ""), time: element("input", "") };
+    nodes.enabled = button("", "", `enabled:${entry.switch_time}`, true, null);
+    nodes.time.type = "time";
+    nodes.time.onchange = () => nodes.time.value && send(sheetPair, programWrite(entry, "time", nodes.time.value));
+    nodes.level = element("select", "");
+    nodes.level.onchange = () => send(sheetPair, programWrite(entry, "level", nodes.level.value));
+    nodes.item.append(nodes.tag, nodes.enabled, nodes.time, nodes.level);
+    return nodes;
+  });
+  document.getElementById("rows").replaceChildren(...programNodes.map((nodes) => nodes.item));
+}
+
+const percentOfDay = (minutes) => `${(100 * minutes) / MINUTES_PER_DAY}%`;
+
+function renderBar(rows) {
+  const bar = document.getElementById("bar");
+  bar.replaceChildren(...programBar(rows, PROTOCOL)
+    .filter(({ level }) => level !== null && level !== PROTOCOL.offLevel)
+    .map(({ from, to, level }) => {
+      const segment = element("i", level > PROTOCOL.maxNormalLevel ? "mode" : "");
+      segment.style.left = percentOfDay(from);
+      segment.style.width = percentOfDay(to - from);
+      if (level <= PROTOCOL.maxNormalLevel) {
+        segment.style.opacity = level / PROTOCOL.maxNormalLevel;
+      }
+      return segment;
+    }));
+  const clock = panelClock(panel, states, Date.now());
+  if (clock !== null) {
+    const now = element("i", "now");
+    now.style.left = percentOfDay(minuteOfDay(clock.time));
+    bar.append(now);
+  }
+}
+
+function renderProgram(view) {
+  const program = document.getElementById("program");
+  program.hidden = programNodes.length === 0;
+  const pending = pendingWrite(writes, sheetPair.fan_number, Date.now());
+  const rows = programRows(sheetPair, states, PROTOCOL, pending);
+  const disabled = view.pending || !view.connected;
+  program.className = view.pending ? "pending" : "";
+  rows.forEach((row, i) => {
+    const { entry, item, tag, enabled, time, level } = programNodes[i];
+    const mark = row.mark === null ? "" : ` · ${STRINGS[row.mark]}`;
+    item.className = row.mark ?? "";
+    tag.textContent = `${fill(STRINGS.switch_time_n, { n: row.switchTime })}${mark}`;
+    enabled.textContent = row.enabled ? STRINGS.on : STRINGS.off;
+    enabled.ariaPressed = String(row.enabled === true);
+    enabled.ariaDisabled = String(disabled || row.enabled === undefined);
+    enabled.onclick = enabled.ariaDisabled === "true" ? null
+      : () => send(sheetPair, programWrite(entry, "enabled", !row.enabled));
+    time.disabled = disabled || row.time === undefined;
+    if (document.activeElement !== time) {
+      time.value = row.time ?? "";
+    }
+    level.disabled = disabled || row.level === undefined;
+    if (document.activeElement !== level) {
+      const options = states.get(entry.level)?.option ?? (row.level === undefined ? [] : [row.level]);
+      level.replaceChildren(...options.map((name) => new Option(switchTimeLevelLabel(name, PROTOCOL, STRINGS), name)));
+      level.value = row.level ?? "";
+    }
+  });
+  renderBar(rows);
 }
 
 function renderSheet() {
@@ -255,17 +410,72 @@ function renderSheet() {
   modes.replaceChildren(...modeButtons(view, PROTOCOL).map(({ mode, look, disabled }) =>
     button(modeLabel(mode, PROTOCOL, STRINGS), look, `mode:${mode}`, disabled,
       () => send(sheetPair, modeWrite(sheetPair, mode, PROTOCOL)))));
+  renderProgram(view);
+}
+
+/** A line of the summer row or the Panel card: its name, then `parts`. */
+function line(name, ...parts) {
+  const node = element("div", "line");
+  node.append(element("span", "", name), ...parts);
+  return node;
+}
+
+function renderSummer(now) {
+  if (panel.summer_ventilation === undefined) {
+    return;
+  }
+  const on = summerOn(panel, states, watches);
+  const toggle = button(on ? STRINGS.on : STRINGS.off, watchedWrite(watches, "summer", now) ? "pending" : "",
+    "summer", !states.has(panel.summer_ventilation), () => sendWatched(summerWrite(panel, !on, Date.now())));
+  toggle.ariaPressed = String(on);
+  const item = element("li", "item");
+  item.append(line(STRINGS.summer, toggle));
+  document.getElementById("summer").replaceChildren(item);
+}
+
+function renderPanel(clock, now) {
+  const lines = [];
+  if (clock !== null || panel.sync_clock !== undefined) {
+    const parts = [element("small", "", clock === null ? "" : `${clock.time} · ${driftText(clock.drift, STRINGS)}`)];
+    if (panel.sync_clock !== undefined) {
+      const pending = watchedWrite(watches, "sync", now) !== null;
+      parts.push(button(STRINGS.sync, pending ? "pending" : "", "sync", pending,
+        () => sendWatched(syncWrite(panel, Date.now()))));
+    }
+    lines.push(line(STRINGS.panel_clock, ...parts));
+  }
+  if (panel.link_problem !== undefined && states.has(panel.link_problem)) {
+    lines.push(line(STRINGS.link, element("small", "", linkDown(panel, states) ? STRINGS.link_down : STRINGS.link_ok)));
+  }
+  const card = document.getElementById("panel");
+  card.hidden = lines.length === 0;
+  card.replaceChildren(element("h3", "", STRINGS.panel), ...lines);
 }
 
 function render() {
+  const now = Date.now();
   const focused = document.activeElement?.dataset.key;
+  const clock = panelClock(panel, states, now);
+  const down = linkDown(panel, states);
+  document.body.classList.toggle("down", down);
+  document.getElementById("banner").hidden = !down;
+  document.getElementById("clock").textContent = clock === null ? "" : `${clock.time} · ${driftText(clock.drift, STRINGS)}`;
+  renderSummer(now);
   document.getElementById("pairs").replaceChildren(...pairs.map(row));
+  renderPanel(clock, now);
   if (sheetPair !== null) {
     renderSheet();
   }
   if (focused !== undefined) {
     focusKey(focused);
   }
+}
+
+function tick() {
+  for (const failed of expireWatches(watches, Date.now())) {
+    showToast(watchFailureText(failed, failed.key === "sync" ? STRINGS.clock_unchanged : STRINGS.unsent));
+  }
+  render();
 }
 
 // The dialog gives the focus back to the row button that opened it, unless a render replaced that button.
@@ -277,24 +487,33 @@ sheet.onclick = (event) => event.target === sheet && sheet.close();
 
 const emptyText = emptyListText(MANIFEST.pairs, pairs, STRINGS);
 if (emptyText !== null) {
-  document.getElementById("pairs").replaceWith(emptyText);
+  document.getElementById("empty").textContent = emptyText;
+  document.getElementById("empty").hidden = false;
   document.getElementById("hint").hidden = true;
-} else {
-  render();
-  new EventSource("/events").addEventListener("state", (event) => {
-    const message = JSON.parse(event.data);
-    const fired = applyState(states, message);
-    if (!shownIds.has(message.id)) {
-      return;
-    }
-    settleWrites(writes, pairs, states, PROTOCOL);
-    const failure = fired && failedPairWrite(pairs, writes, fired, PROTOCOL, Date.now());
-    if (failure) {
-      showToast(failureText(viewOf(failure.pair).label, failure.write, fired.type, PROTOCOL, STRINGS));
+}
+render();
+setInterval(tick, TICK_MS);
+new EventSource("/events").addEventListener("state", (event) => {
+  const message = JSON.parse(event.data);
+  const fired = applyState(states, message);
+  if (panelIds.has(message.id)) {
+    const failed = watchState(watches, message, Date.now());
+    if (failed !== null) {
+      showToast(watchFailureText(failed, STRINGS.failures[PROTOCOL.notKeptFailure]));
     }
     render();
-  });
-}
+    return;
+  }
+  if (!shownIds.has(message.id)) {
+    return;
+  }
+  settleWrites(writes, pairs, states, PROTOCOL);
+  const failure = fired && failedPairWrite(pairs, writes, fired, PROTOCOL, Date.now());
+  if (failure) {
+    showToast(failureText(viewOf(failure.pair).label, failure.write, fired.type, PROTOCOL, STRINGS));
+  }
+  render();
+});
 </script>
   </body>
 </html>

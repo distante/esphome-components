@@ -13,7 +13,7 @@ export const FAILURE_WINDOW_MS = 30000;
 export const WINDOW_TIMER_MARGIN_MS = 100;
 
 /** web_server's REST URL of entity `id` (`<domain>/[<device>/]<name>`) with `action`. */
-function entityUrl(id, action) {
+export function entityUrl(id, action) {
   return `/${id.split("/").map(encodeURIComponent).join("/")}/${action}`;
 }
 
@@ -31,8 +31,32 @@ export function modeWrite(pair, mode, protocol) {
   return { kind: "mode", value: mode, url: `${protocol.modePath}?${query}` };
 }
 
+/**
+ * The write that sets `field` of switch time `entry` (a manifest switch_times entry) to `value`: `enabled` true or
+ * false, `time` as `HH:MM`, or `level` as a level select option. web_server's REST for its switch, time or select.
+ */
+export function programWrite(entry, field, value) {
+  const id = entry[field];
+  let url;
+  if (field === "enabled") {
+    url = entityUrl(id, value ? "turn_on" : "turn_off");
+  } else {
+    url = `${entityUrl(id, "set")}?${field === "time" ? "value" : "option"}=${encodeURIComponent(value)}`;
+  }
+  return { kind: "program", field, switchTime: entry.switch_time, id, value, url };
+}
+
+/** Whether `states` show `write`, a switch time write: a time shows as `HH:MM:SS`, its seconds always `00`. */
+function programLanded(write, states) {
+  const shown = states.get(write.id)?.value;
+  return write.field === "time" ? shown === `${write.value}:00` : shown === write.value;
+}
+
 /** Whether `states` show `write` on `pair`. */
 function landed(write, pair, states, protocol) {
+  if (write.kind === "program") {
+    return programLanded(write, states);
+  }
   const mode = states.get(pair.mode_text)?.state;
   if (write.kind === "mode") {
     return mode === write.value;
@@ -84,13 +108,14 @@ export function pendingWrite(writes, fanNumber, now) {
 
 /**
  * The write a write_failed of the pair, of type `type`, at `now` belongs to: this phone's last write to it, within
- * the failure window; null for none. protocol.timeProgramFailure belongs to none: only time-program writes report
- * it. It ends the write's spinner, so /events' state shows, and keeps the write until the window ends or a newer
+ * the failure window; null for none. protocol.timeProgramFailure belongs only to a switch time write: only
+ * time-program writes report it. It ends the write's spinner, so /events' state shows, and keeps the write until the window ends or a newer
  * write replaces it: a second failure within the window belongs to it too.
  */
 export function failWrite(writes, fanNumber, type, protocol, now) {
   const entry = writes.get(fanNumber);
-  if (entry === undefined || type === protocol.timeProgramFailure || now - entry.at >= FAILURE_WINDOW_MS) {
+  const timeProgramOnly = type === protocol.timeProgramFailure && entry?.write.kind !== "program";
+  if (entry === undefined || timeProgramOnly || now - entry.at >= FAILURE_WINDOW_MS) {
     return null;
   }
   entry.failed = true;
@@ -115,9 +140,13 @@ export function dropWrite(writes, fanNumber, write) {
 
 /** The toast for `write` on the pair labelled `label` that failed with `reason`, a write_failed type. */
 export function failureText(label, write, reason, protocol, strings) {
-  const what =
-    write.kind === "level"
-      ? levelLabel(write.value, protocol, strings)
-      : `${strings.mode} ${modeLabel(write.value, protocol, strings)}`;
+  let what;
+  if (write.kind === "level") {
+    what = levelLabel(write.value, protocol, strings);
+  } else if (write.kind === "mode") {
+    what = `${strings.mode} ${modeLabel(write.value, protocol, strings)}`;
+  } else {
+    what = `${fill(strings.switch_time_n, { n: write.switchTime })} ${strings.fields[write.field]}`;
+  }
   return fill(strings.toast, { pair: label, what, reason: strings.failures[reason] ?? reason });
 }

@@ -160,6 +160,15 @@ Enforces [Error handling](../coding-standards/SKILL.md#c-style): a page shows a 
 
 Done when each read entity lists its values, and each value the page mistakes for a real reading is reported with its `file:line`.
 
+## Every page control works in a real browser
+
+Enforces [Error handling](../coding-standards/SKILL.md#c-style) for the page glue, which the Page JS layer of [Tests](../coding-standards/SKILL.md#tests) leaves untested.
+
+1. For each handler the diff adds or changes in a page's glue (`onclick = …`, `onblur = …`), check what it returns: a property handler that returns `false` cancels the event's default action. Example: the control page's `sheet.onclick = (event) => event.target === sheet && sheet.close()` returned `false` for every tap inside the sheet, so Done didn't close it and the Time program `<summary>` didn't unfold.
+2. Bundle the changed page, serve it against a mock of the `/events` and REST it uses, and in headless Chromium use every control it shows, native ones included (`<summary>`, form buttons, time inputs, selects), alone and right after another control had the focus. Check that each does its job.
+
+Done when each changed handler names its return value, and each control that doesn't do its job is reported with its `file:line`.
+
 ## Stored state reads well in a later version
 
 Enforces [Stored state](../coding-standards/SKILL.md#stored-state).

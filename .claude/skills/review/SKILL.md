@@ -157,8 +157,9 @@ Enforces [Error handling](../coding-standards/SKILL.md#c-style): a page shows a 
 
 1. For each entity a page in `components/*/web/` reads from web_server's `/events` or REST, list every value that entity can send: the state before its first publish (a text sensor sends `""`), and every value its publisher can set, fallback words included.
 2. Check that the page handles each one, and that a test feeds it each value that isn't a real reading. Example: the control page took a mode text of `""` (never published) and of `Unknown` (a fan without a preset) as a connected pair, and enabled its controls.
+3. For each entity whose sent value the page compares with a protocol word or number, check that the component serving the page refuses `filters:` on it, and that an invalid fixture pins the refusal. Example: `switch_time_in_effect` accepted a `substitute` filter, so its text no longer started with the switch-time word and the control page marked no row as running or next.
 
-Done when each read entity lists its values, and each value the page mistakes for a real reading is reported with its `file:line`.
+Done when each read entity lists its values, each value the page mistakes for a real reading is reported with its `file:line`, and each compared entity that accepts `filters:` is reported with the validation's `file:line`.
 
 ## Every page control works in a real browser
 
@@ -166,8 +167,18 @@ Enforces [Error handling](../coding-standards/SKILL.md#c-style) for the page glu
 
 1. For each handler the diff adds or changes in a page's glue (`onclick = …`, `onblur = …`), check what it returns: a property handler that returns `false` cancels the event's default action. Example: the control page's `sheet.onclick = (event) => event.target === sheet && sheet.close()` returned `false` for every tap inside the sheet, so Done didn't close it and the Time program `<summary>` didn't unfold.
 2. Bundle the changed page, serve it against a mock of the `/events` and REST it uses, and in headless Chromium use every control it shows, native ones included (`<summary>`, form buttons, time inputs, selects), alone and right after another control had the focus. Check that each does its job.
+3. For each control that sends a write, make the mock fail the write while the control still has the focus, and check that the control shows the device's value again. Example: after a level pick the select kept the focus, and the page skipped redrawing it, so it showed the rejected level under a "Not saved" toast until the user tapped elsewhere.
 
 Done when each changed handler names its return value, and each control that doesn't do its job is reported with its `file:line`.
+
+## A page deadline holds after the phone sleeps
+
+Enforces [Error handling](../coding-standards/SKILL.md#c-style): a page reports a failure only when the answer really didn't come.
+
+1. List every deadline the diff adds or changes in a page that ends in a failure message or a rollback (a watch for a write's outcome, a write window).
+2. For each, picture the phone sleeping past the deadline: on wake, the overdue timer can run before `/events` reconnects and delivers the answer. Check that the deadline waits for the connection to be open again before it fails, and that a test pins it. Example: Sync takes a minute or two; a user who locked the phone got "the panel clock did not change" for a Sync that worked.
+
+Done when each deadline is listed, and each one that can fail before `/events` is back is reported with its `file:line`.
 
 ## Stored state reads well in a later version
 

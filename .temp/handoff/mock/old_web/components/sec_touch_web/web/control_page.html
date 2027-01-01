@@ -1,0 +1,546 @@
+<!doctype html>
+<!--
+  The control page. At build time sec_touch's page_bundle.py inlines every ./*.mjs module the page imports, with
+  manifest.mjs, strings.mjs and protocol.mjs supplied by control_page.py, and gzips it into flash; the device serves
+  it at GET /. Live state comes from web_server's /events, writes go to its REST API, mode writes to ours.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SEC-Touch</title>
+    <style>
+      :root { --bg: #fafafa; --card: #fff; --text: #141414; --dim: #5e5e5e; --line: #e0e0e0; --soft: #f1f1f1;
+        --accent: #ff9800; --accent-soft: #fff3e0; --level: #55b8d2; --grey: #bdbdbd; --on: #5aa95a;
+        --on-soft: #dff0df; }
+      * { box-sizing: border-box; }
+      body { margin: 0 auto; max-width: 480px; background: var(--bg); color: var(--text);
+        font: 15px/1.4 system-ui, sans-serif; }
+      h1 { font-size: 17px; margin: 0; padding: 12px 14px; background: var(--card);
+        border-bottom: 1px solid var(--line); }
+      h3 { font-size: 13px; text-transform: uppercase; color: var(--dim); font-weight: 500; margin: 14px 0 8px; }
+      main { padding: 12px 14px; }
+      ul { list-style: none; margin: 0; padding: 0; }
+      small, .hint { font-size: 12px; color: var(--dim); }
+      svg { width: 18px; height: 18px; fill: currentColor; }
+      button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+        border-radius: 12px; padding: 10px; cursor: pointer; }
+      button[aria-disabled="true"] { cursor: default; opacity: .4; }
+      .item { display: flex; align-items: center; padding-right: 12px; margin-bottom: 8px; background: var(--card);
+        border: 1px solid var(--line); border-radius: 14px; }
+      .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 12px; border: 0;
+        background: none; text-align: left; }
+      .steps { display: flex; gap: 10px; }
+      .steps button { width: 44px; height: 44px; padding: 0; font-size: 22px; }
+      .na { opacity: .5; }
+      .disc { width: 40px; height: 40px; border-radius: 50%; background: var(--soft); color: var(--grey);
+        display: grid; place-items: center; flex: none; }
+      .on .disc { background: var(--on-soft); color: var(--on); }
+      .on .disc svg { animation: spin 2s linear infinite; }
+      .meter { display: flex; gap: 3px; margin-top: 5px; }
+      .meter i { width: 16px; height: 6px; border-radius: 3px; background: var(--soft); }
+      .meter .f { background: var(--level); }
+      .auto .f { background: var(--accent); }
+      .levels, .modes { display: grid; gap: 6px; }
+      .levels { grid-auto-flow: column; grid-auto-columns: 1fr; }
+      .levels button { padding: 12px 0; font-weight: bold; }
+      .modes { grid-template-columns: repeat(3, 1fr); }
+      .modes button { padding: 9px 4px; font-size: 13px; }
+      .solid { background: var(--accent); color: #fff; border-color: var(--accent); }
+      .grey { background: var(--grey); color: #fff; border-color: var(--grey); }
+      .ring { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); border-color: transparent; }
+      .ring svg { width: 14px; height: 14px; margin-right: 3px; vertical-align: -2px; color: var(--accent); }
+      .pending { position: relative; }
+      .pending::after { content: ""; position: absolute; top: 4px; right: 4px; width: 12px; height: 12px;
+        border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent;
+        animation: spin .8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { *, ::after { animation: none !important; } }
+      dialog { width: 100%; max-width: 480px; margin: auto auto 0; border: 0; border-radius: 18px 18px 0 0;
+        padding: 0; background: var(--bg); color: inherit; }
+      .sheet { padding: 14px 14px 28px; }
+      dialog::backdrop { background: #0006; }
+      dialog header { display: flex; align-items: center; gap: 10px; }
+      dialog header div { flex: 1; }
+      dialog b { font-size: 20px; font-weight: 500; }
+      h1 { display: flex; justify-content: space-between; align-items: baseline; }
+      h1 small { font-weight: normal; }
+      .banner { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #c62828; color: #fff; }
+      .down .item, .down .card { opacity: .5; }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0 12px;
+        margin-top: 8px; }
+      .line { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+      .line span { flex: 1; }
+      .line + .line { border-top: 1px solid var(--line); }
+      .item .line { flex: 1; padding-left: 12px; }
+      [aria-pressed="true"] { background: var(--on); color: #fff; border-color: var(--on); }
+      summary { font-size: 13px; text-transform: uppercase; color: var(--dim); font-weight: 500; margin: 14px 0 8px;
+        cursor: pointer; }
+      .bar { position: relative; height: 14px; border-radius: 7px; background: var(--soft); overflow: hidden; }
+      .bar i { position: absolute; top: 0; bottom: 0; background: var(--level); }
+      .bar .mode { background: var(--accent); }
+      .bar .now { width: 2px; background: var(--text); }
+      .hours { display: flex; justify-content: space-between; margin-bottom: 6px; }
+      .rows li { display: grid; grid-template-columns: 1fr 1.3fr 1.3fr; gap: 6px; padding: 6px 0; }
+      .rows small { grid-column: 1 / -1; }
+      .rows .now small, .rows .next small { color: var(--accent); font-weight: bold; }
+      .rows input, .rows select { font: inherit; color: inherit; background: var(--card); width: 100%;
+        border: 1px solid var(--line); border-radius: 12px; padding: 9px 6px; }
+      #toast { inset: auto auto 24px 50%; margin: 0; transform: translateX(-50%); width: min(370px, 92vw);
+        padding: 12px 16px; border: 0; border-radius: 10px; background: #323232; color: #fff; }
+    </style>
+  </head>
+  <body>
+    <h1><span id="title"></span><small id="clock"></small></h1>
+    <main>
+      <p class="banner" id="banner" hidden></p>
+      <ul id="summer"></ul>
+      <ul id="pairs"></ul>
+      <p id="empty" hidden></p>
+      <p class="hint" id="hint"></p>
+      <section class="card" id="panel" hidden></section>
+    </main>
+    <!-- The dialog has no padding: its .sheet fills it, so a tap whose target is the dialog is on the backdrop. -->
+    <dialog id="sheet">
+      <div class="sheet">
+        <header>
+          <div><b id="sheet-title"></b><br /><small id="sheet-state"></small></div>
+          <form method="dialog"><button id="done"></button></form>
+        </header>
+        <h3 id="level-heading"></h3>
+        <div class="levels" id="levels"></div>
+        <h3 id="mode-heading"></h3>
+        <div class="modes" id="modes"></div>
+        <details id="program">
+          <summary id="program-heading"></summary>
+          <div class="bar" id="bar"></div>
+          <div class="hours hint"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+          <ul class="rows" id="rows"></ul>
+        </details>
+      </div>
+    </dialog>
+    <!-- A popover, so it shows above the open sheet: both sit in the top layer, the later one on top. -->
+    <output id="toast" popover="manual"></output>
+<script type="module">
+import { MANIFEST } from "./manifest.mjs";
+import { LANGUAGE, STRINGS } from "./strings.mjs";
+import { PROTOCOL } from "./protocol.mjs";
+import { emptyListText, visiblePairs } from "./hidden_pairs.mjs";
+import { applyState } from "./live_states.mjs";
+import { failedPairWrite, pairEntityIds } from "./pair_events.mjs";
+import {
+  SYNC_WATCH,
+  clockText,
+  dropWatch,
+  expireWatches,
+  expiryReason,
+  linkDown,
+  panelClock,
+  startWatch,
+  summerButton,
+  summerWrite,
+  syncWrite,
+  watchFailureText,
+  watchedWrite,
+  watchState,
+} from "./panel_view.mjs";
+import {
+  barSegments,
+  minuteOfDay,
+  percentOfDay,
+  programControls,
+  programRows,
+  switchTimeLevelLabel,
+  timeToWrite,
+} from "./program_view.mjs";
+import {
+  fill,
+  levelButtons,
+  levelLabel,
+  meterBars,
+  modeButtons,
+  modeLabel,
+  pairView,
+  stateText,
+  stepButton,
+} from "./pair_view.mjs";
+import {
+  FAILURE_WINDOW_MS,
+  WINDOW_TIMER_MARGIN_MS,
+  dropWrite,
+  failureText,
+  levelWrite,
+  modeWrite,
+  pendingWrite,
+  programWrite,
+  settleWrites,
+  startWrite,
+} from "./writes.mjs";
+
+const FAN_ICON =
+  '<svg viewBox="0 0 24 24"><path d="M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12.5,2C17,2 17.11,5.57 14.75,6.75C13.76,7.24 13.32,8.29 13.13,9.22C13.61,9.42 14.03,9.73 14.35,10.13C18.05,8.13 22.03,8.92 22.03,12.5C22.03,17 18.46,17.1 17.28,14.73C16.78,13.74 15.72,13.3 14.79,13.11C14.59,13.59 14.28,14 13.88,14.34C15.87,18.03 15.08,22 11.5,22C7,22 6.91,18.42 9.27,17.24C10.25,16.75 10.69,15.71 10.89,14.79C10.4,14.59 9.97,14.27 9.65,13.87C5.96,15.85 2,15.07 2,11.5C2,7 5.56,6.89 6.74,9.26C7.24,10.25 8.29,10.68 9.22,10.87C9.41,10.39 9.73,9.97 10.14,9.65C8.15,5.96 8.94,2 12.5,2Z"/></svg>';
+
+// MDI clock: the level an Automatik Zeit program runs.
+const CLOCK_ICON =
+  '<svg viewBox="0 0 24 24"><path d="M12,20A8,8 0 1,0 12,4A8,8 0 0,0 12,20M12,2A10,10 0 1,1 12,22A10,10 0 0,1 12,2' +
+  'M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7Z"/></svg>';
+const TOAST_MS = 5000;
+// How often the page checks, without a state, for a new panel clock minute and for watched writes whose time is up.
+const TICK_MS = 10000;
+
+const pairs = visiblePairs(MANIFEST.pairs, location.search);
+const shownIds = pairEntityIds(pairs);
+const panel = MANIFEST.panel;
+const panelIds = new Set(Object.values(panel).filter((value) => typeof value === "string"));
+const states = new Map();
+const writes = new Map();
+const watches = new Map();
+const sheet = document.getElementById("sheet");
+const toast = document.getElementById("toast");
+let sheetPair = null;
+let programNodes = [];
+let toastTimer;
+let shownClock = "";
+
+document.documentElement.lang = LANGUAGE;
+document.title = STRINGS.title;
+for (const [id, text] of [["title", STRINGS.title], ["hint", STRINGS.hint], ["done", STRINGS.done],
+    ["level-heading", STRINGS.level], ["mode-heading", STRINGS.mode], ["program-heading", STRINGS.program],
+    ["banner", STRINGS.banner]]) {
+  document.getElementById(id).textContent = text;
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) {
+    node.textContent = text;
+  }
+  return node;
+}
+
+/**
+ * A button that render() focuses again when it rebuilds the page while the button has the focus: `key` names the
+ * control. An inert one is aria-disabled, not disabled, so it keeps the focus while a write is in flight.
+ */
+function button(text, className, key, disabled, onClick) {
+  const node = element("button", className, text);
+  node.dataset.key = key;
+  node.ariaDisabled = String(disabled);
+  node.onclick = disabled ? null : onClick;
+  return node;
+}
+
+function focusKey(key) {
+  [...document.querySelectorAll("[data-key]")].find((node) => node.dataset.key === key)?.focus();
+}
+
+const viewOf = (pair) => pairView(pair, states, PROTOCOL, pendingWrite(writes, pair.fan_number, Date.now()));
+
+function showToast(text) {
+  toast.textContent = text;
+  toast.togglePopover(false);
+  toast.togglePopover(true);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.togglePopover(false), TOAST_MS);
+}
+
+/** POSTs `write`; when the device doesn't take it, calls `unsent` and renders. */
+function post(write, unsent) {
+  fetch(write.url, { method: "POST" })
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(response.status);
+      }
+    })
+    .catch(() => {
+      unsent();
+      render();
+    });
+}
+
+function send(pair, write) {
+  startWrite(writes, pair, write, states, PROTOCOL, Date.now());
+  setTimeout(render, FAILURE_WINDOW_MS + WINDOW_TIMER_MARGIN_MS);
+  render();
+  post(write, () => {
+    dropWrite(writes, pair.fan_number, write);
+    showToast(failureText(viewOf(pair).label, write, STRINGS.unsent, PROTOCOL, STRINGS));
+  });
+}
+
+function sendWatched(write) {
+  const watch = write.id === undefined ? null : startWatch(watches, write);
+  render();
+  post(write, () => {
+    if (watch !== null) {
+      dropWatch(watches, watch);
+    }
+    showToast(watchFailureText(write, STRINGS.unsent, STRINGS));
+  });
+}
+
+function meter(view) {
+  const node = element("span", view.ring === null ? "meter" : "meter auto");
+  node.append(...meterBars(view, PROTOCOL).map((filled) => element("i", filled ? "f" : "")));
+  return node;
+}
+
+function row(pair) {
+  const view = viewOf(pair);
+  const look = `${view.on ? " on" : ""}${view.connected ? "" : " na"}`;
+  const item = element("li", `item${look}`);
+  const disc = element("span", "disc");
+  disc.innerHTML = FAN_ICON;
+  const text = element("span", "");
+  const state = element("small", "", stateText(view, PROTOCOL, STRINGS));
+  text.append(element("b", "", view.label), document.createElement("br"), state);
+  const open = element(view.connected ? "button" : "span", "open");
+  open.dataset.key = `open:${pair.fan_number}`;
+  open.append(disc, text);
+  item.append(open);
+  if (!view.connected) {
+    return item;
+  }
+  text.append(meter(view));
+  open.onclick = () => {
+    sheetPair = pair;
+    buildProgram();
+    document.getElementById("program").open = viewOf(pair).mode === PROTOCOL.automaticTimeMode;
+    renderSheet();
+    sheet.showModal();
+  };
+  const steps = element("span", view.pending ? "steps pending" : "steps");
+  for (const [sign, label, delta] of [["−", STRINGS.lower, -1], ["+", STRINGS.higher, 1]]) {
+    const { level, disabled } = stepButton(view, delta, PROTOCOL);
+    const key = `step:${pair.fan_number}:${delta}`;
+    const step = button(sign, "", key, disabled, () => send(pair, levelWrite(pair, level, PROTOCOL)));
+    step.ariaLabel = label;
+    steps.append(step);
+  }
+  item.append(steps);
+  return item;
+}
+
+/**
+ * The sheet pair's switch time rows. renderProgram updates them in place, and never disables or overwrites the
+ * focused time or level, so a render while the user picks one keeps the picker and the edit.
+ */
+function buildProgram() {
+  const pair = sheetPair;
+  programNodes = (pair.switch_times ?? []).map((entry) => {
+    const nodes = { entry, item: element("li", ""), tag: element("small", ""), time: element("input", "") };
+    nodes.enabled = button("", "", `enabled:${entry.switch_time}`, true, null);
+    nodes.time.type = "time";
+    nodes.time.onblur = () => {
+      const time = timeToWrite(nodes.time.value, nodes.row);
+      if (time === null || nodes.controls.time) {
+        render();
+        return;
+      }
+      send(pair, programWrite(entry, "time", time));
+    };
+    nodes.level = element("select", "");
+    nodes.level.onchange = () => {
+      if (nodes.controls.level) {
+        return;
+      }
+      send(pair, programWrite(entry, "level", nodes.level.value));
+    };
+    nodes.level.onblur = render;
+    nodes.item.append(nodes.tag, nodes.enabled, nodes.time, nodes.level);
+    return nodes;
+  });
+  document.getElementById("rows").replaceChildren(...programNodes.map((nodes) => nodes.item));
+}
+
+const percent = (value) => `${value}%`;
+
+function renderBar(rows) {
+  const bar = document.getElementById("bar");
+  bar.replaceChildren(...barSegments(rows, PROTOCOL).map(({ left, width, mode, opacity }) => {
+    const segment = element("i", mode ? "mode" : "");
+    segment.style.left = percent(left);
+    segment.style.width = percent(width);
+    if (opacity !== null) {
+      segment.style.opacity = opacity;
+    }
+    return segment;
+  }));
+  const clock = panelClock(panel, states, PROTOCOL, Date.now());
+  if (clock !== null) {
+    const now = element("i", "now");
+    now.style.left = percent(percentOfDay(minuteOfDay(clock.time, PROTOCOL), PROTOCOL));
+    bar.append(now);
+  }
+}
+
+function renderProgram(view) {
+  const program = document.getElementById("program");
+  program.hidden = programNodes.length === 0;
+  const pending = pendingWrite(writes, sheetPair.fan_number, Date.now());
+  const rows = programRows(sheetPair, states, PROTOCOL, pending);
+  program.className = view.pending ? "pending" : "";
+  rows.forEach((row, i) => {
+    const nodes = programNodes[i];
+    const { entry, item, tag, enabled, time, level } = nodes;
+    const controls = programControls(view, row);
+    nodes.row = row;
+    nodes.controls = controls;
+    const mark = row.mark === null ? "" : ` · ${STRINGS[row.mark]}`;
+    item.className = row.mark ?? "";
+    tag.textContent = `${fill(STRINGS.switch_time_n, { n: row.switchTime })}${mark}`;
+    enabled.textContent = row.enabled === undefined ? "" : row.enabled ? STRINGS.on : STRINGS.off;
+    enabled.ariaPressed = String(row.enabled === true);
+    enabled.ariaDisabled = String(controls.enabled);
+    enabled.onclick = controls.enabled ? null : () => send(sheetPair, programWrite(entry, "enabled", !row.enabled));
+    if (document.activeElement !== time) {
+      time.disabled = controls.time;
+      time.value = row.time ?? "";
+    }
+    if (document.activeElement !== level) {
+      level.disabled = controls.level;
+      const options = states.get(entry.level)?.option ?? (row.level === undefined ? [] : [row.level]);
+      const label = (name) => switchTimeLevelLabel(name, PROTOCOL, STRINGS);
+      level.replaceChildren(...options.map((name) => new Option(label(name), name)));
+      level.value = row.level ?? "";
+    }
+  });
+  renderBar(rows);
+}
+
+function renderSheet() {
+  const view = viewOf(sheetPair);
+  document.getElementById("sheet-title").textContent = view.label;
+  document.getElementById("sheet-state").textContent = stateText(view, PROTOCOL, STRINGS);
+  const levels = document.getElementById("levels");
+  const modes = document.getElementById("modes");
+  levels.className = `levels${view.pending ? " pending" : ""}`;
+  modes.className = `modes${view.pending ? " pending" : ""}`;
+  levels.replaceChildren(...levelButtons(view, PROTOCOL).map(({ level, look, disabled }) => {
+    const name = level === PROTOCOL.offLevel ? STRINGS.off : String(level);
+    const node = button(name, look, `level:${level}`, disabled,
+      () => send(sheetPair, levelWrite(sheetPair, level, PROTOCOL)));
+    if (look === "ring") {
+      node.insertAdjacentHTML("afterbegin", CLOCK_ICON);
+    }
+    node.ariaLabel = levelLabel(level, PROTOCOL, STRINGS);
+    return node;
+  }));
+  modes.replaceChildren(...modeButtons(view, PROTOCOL).map(({ mode, look, disabled }) =>
+    button(modeLabel(mode, PROTOCOL, STRINGS), look, `mode:${mode}`, disabled,
+      () => send(sheetPair, modeWrite(sheetPair, mode, PROTOCOL)))));
+  renderProgram(view);
+}
+
+/** A line of the summer row or the Panel card: its name, then `parts`. */
+function line(name, ...parts) {
+  const node = element("div", "line");
+  node.append(element("span", "", name), ...parts);
+  return node;
+}
+
+function renderSummer() {
+  if (panel.summer_ventilation === undefined) {
+    return;
+  }
+  const { on, disabled } = summerButton(panel, states, watches);
+  const toggle = button(on ? STRINGS.on : STRINGS.off, "", "summer", disabled,
+    () => sendWatched(summerWrite(panel, !on, Date.now())));
+  toggle.ariaPressed = String(on);
+  const item = element("li", "item");
+  item.append(line(STRINGS.summer, toggle));
+  document.getElementById("summer").replaceChildren(item);
+}
+
+function renderPanel(clock, now) {
+  const lines = [];
+  if (clock !== null || panel.sync_clock !== undefined) {
+    const parts = [element("small", "", clockText(clock, STRINGS))];
+    if (panel.sync_clock !== undefined) {
+      const pending = watchedWrite(watches, SYNC_WATCH, now) !== null;
+      parts.push(button(STRINGS.sync, pending ? "pending" : "", "sync", pending,
+        () => sendWatched(syncWrite(panel, PROTOCOL, Date.now()))));
+    }
+    lines.push(line(STRINGS.panel_clock, ...parts));
+  }
+  if (panel.link_problem !== undefined && states.has(panel.link_problem)) {
+    const link = linkDown(panel, states) ? STRINGS.link_down : STRINGS.link_ok;
+    lines.push(line(STRINGS.link, element("small", "", link)));
+  }
+  const card = document.getElementById("panel");
+  card.hidden = lines.length === 0;
+  card.replaceChildren(element("h3", "", STRINGS.panel), ...lines);
+}
+
+function render() {
+  const now = Date.now();
+  const focused = document.activeElement?.dataset.key;
+  const clock = panelClock(panel, states, PROTOCOL, now);
+  const down = linkDown(panel, states);
+  document.body.classList.toggle("down", down);
+  document.getElementById("banner").hidden = !down;
+  shownClock = clockText(clock, STRINGS);
+  document.getElementById("clock").textContent = shownClock;
+  renderSummer();
+  document.getElementById("pairs").replaceChildren(...pairs.map(row));
+  renderPanel(clock, now);
+  if (sheetPair !== null) {
+    renderSheet();
+  }
+  if (focused !== undefined) {
+    focusKey(focused);
+  }
+}
+
+// Renders only on a change, so a tap isn't lost on a button the render rebuilds under the finger.
+function tick() {
+  const now = Date.now();
+  const failed = expireWatches(watches, now);
+  for (const write of failed) {
+    showToast(watchFailureText(write, expiryReason(write, STRINGS), STRINGS));
+  }
+  if (failed.length > 0 || clockText(panelClock(panel, states, PROTOCOL, now), STRINGS) !== shownClock) {
+    render();
+  }
+}
+
+// The dialog gives the focus back to the row button that opened it, unless a render replaced that button.
+sheet.onclose = () => {
+  focusKey(`open:${sheetPair.fan_number}`);
+  sheetPair = null;
+};
+sheet.onclick = (event) => { if (event.target === sheet) { sheet.close(); } };
+
+const emptyText = emptyListText(MANIFEST.pairs, pairs, STRINGS);
+if (emptyText !== null) {
+  document.getElementById("empty").textContent = emptyText;
+  document.getElementById("empty").hidden = false;
+  document.getElementById("hint").hidden = true;
+}
+render();
+setInterval(tick, TICK_MS);
+new EventSource("/events").addEventListener("state", (event) => {
+  const message = JSON.parse(event.data);
+  const fired = applyState(states, message);
+  if (panelIds.has(message.id)) {
+    const failed = watchState(watches, message, PROTOCOL, Date.now());
+    if (failed !== null) {
+      showToast(watchFailureText(failed, STRINGS.failures[PROTOCOL.notKeptFailure], STRINGS));
+    }
+    render();
+    return;
+  }
+  if (!shownIds.has(message.id)) {
+    return;
+  }
+  settleWrites(writes, pairs, states, PROTOCOL);
+  const failure = fired && failedPairWrite(pairs, writes, fired, PROTOCOL, Date.now());
+  if (failure) {
+    showToast(failureText(viewOf(failure.pair).label, failure.write, fired.type, PROTOCOL, STRINGS));
+  }
+  render();
+});
+</script>
+  </body>
+</html>

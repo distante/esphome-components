@@ -1,0 +1,998 @@
+<!doctype html>
+
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SEC-Touch</title>
+    <style>
+      :root { --bg: #fafafa; --card: #fff; --text: #141414; --dim: #5e5e5e; --line: #e0e0e0; --soft: #f1f1f1;
+        --accent: #ff9800; --accent-soft: #fff3e0; --level: #55b8d2; --grey: #bdbdbd; --on: #5aa95a;
+        --on-soft: #dff0df; }
+      * { box-sizing: border-box; }
+      body { margin: 0 auto; max-width: 480px; background: var(--bg); color: var(--text);
+        font: 15px/1.4 system-ui, sans-serif; }
+      h1 { font-size: 17px; margin: 0; padding: 12px 14px; background: var(--card);
+        border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: baseline; }
+      h3, summary { font-size: 13px; text-transform: uppercase; color: var(--dim); font-weight: 500;
+        margin: 14px 0 8px; }
+      main { padding: 12px 14px; }
+      ul { list-style: none; margin: 0; padding: 0; }
+      small, .hint { font-size: 12px; color: var(--dim); }
+      svg { width: 18px; height: 18px; fill: currentColor; }
+      button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+        border-radius: 12px; padding: 10px; cursor: pointer; }
+      button[aria-disabled="true"] { cursor: default; opacity: .4; }
+      .item { display: flex; align-items: center; padding-right: 12px; margin-bottom: 8px; background: var(--card);
+        border: 1px solid var(--line); border-radius: 14px; }
+      .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 12px; border: 0;
+        background: none; text-align: left; }
+      .steps { display: flex; gap: 10px; }
+      .steps button { width: 44px; height: 44px; padding: 0; font-size: 22px; }
+      .na { opacity: .5; }
+      .disc { width: 40px; height: 40px; border-radius: 50%; background: var(--soft); color: var(--grey);
+        display: grid; place-items: center; flex: none; }
+      .on .disc { background: var(--on-soft); color: var(--on); }
+      .on .disc svg { animation: spin 2s linear infinite; }
+      .meter { display: flex; gap: 3px; margin-top: 5px; }
+      .meter i { width: 16px; height: 6px; border-radius: 3px; background: var(--soft); }
+      .meter .f { background: var(--level); }
+      .auto .f { background: var(--accent); }
+      .levels, .modes { display: grid; gap: 6px; }
+      .levels { grid-auto-flow: column; grid-auto-columns: 1fr; }
+      .levels button { padding: 12px 0; font-weight: bold; }
+      .modes { grid-template-columns: repeat(3, 1fr); }
+      .modes button { padding: 9px 4px; font-size: 13px; }
+      .solid { background: var(--accent); color: #fff; border-color: var(--accent); }
+      .grey { background: var(--grey); color: #fff; border-color: var(--grey); }
+      .ring { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); border-color: transparent; }
+      .ring svg { width: 14px; height: 14px; margin-right: 3px; vertical-align: -2px; color: var(--accent); }
+      .pending { position: relative; }
+      .pending::after { content: ""; position: absolute; top: 4px; right: 4px; width: 12px; height: 12px;
+        border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent;
+        animation: spin .8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { *, ::after { animation: none !important; } }
+      dialog { width: 100%; max-width: 480px; margin: auto auto 0; border: 0; border-radius: 18px 18px 0 0;
+        padding: 0; background: var(--bg); color: inherit; }
+      .sheet { padding: 14px 14px 28px; }
+      dialog::backdrop { background: #0006; }
+      dialog header { display: flex; align-items: center; gap: 10px; }
+      dialog header div { flex: 1; }
+      dialog b { font-size: 20px; font-weight: 500; }
+      h1 small { font-weight: normal; }
+      .banner { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #c62828; color: #fff; }
+      .down .item, .down .card { opacity: .5; }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0 12px;
+        margin-top: 8px; }
+      .line { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+      .line span { flex: 1; }
+      .line + .line { border-top: 1px solid var(--line); }
+      .item .line { flex: 1; padding-left: 12px; }
+      [aria-pressed="true"] { background: var(--on); color: #fff; border-color: var(--on); }
+      summary { cursor: pointer; }
+      .bar { position: relative; height: 14px; border-radius: 7px; background: var(--soft); overflow: hidden; }
+      .bar i { position: absolute; top: 0; bottom: 0; background: var(--level); }
+      .bar .mode { background: var(--accent); }
+      .bar .now { width: 2px; background: var(--text); }
+      .hours { display: flex; justify-content: space-between; margin-bottom: 6px; }
+      .rows li { display: grid; grid-template-columns: 1fr 1.3fr 1.3fr; gap: 6px; padding: 6px 0; }
+      .rows small { grid-column: 1 / -1; }
+      .rows .now small, .rows .next small { color: var(--accent); font-weight: bold; }
+      .rows input, .rows select { font: inherit; color: inherit; background: var(--card); width: 100%;
+        border: 1px solid var(--line); border-radius: 12px; padding: 9px 6px; }
+      #toast { inset: auto auto 24px 50%; margin: 0; transform: translateX(-50%); width: min(370px, 92vw);
+        padding: 12px 16px; border: 0; border-radius: 10px; background: #323232; color: #fff; }
+    </style>
+  </head>
+  <body>
+    <h1><span id="title"></span><small id="clock"></small></h1>
+    <main>
+      <p class="banner" id="banner" hidden></p>
+      <ul id="summer"></ul>
+      <ul id="pairs"></ul>
+      <p id="empty" hidden></p>
+      <p class="hint" id="hint"></p>
+      <section class="card" id="panel" hidden></section>
+    </main>
+
+    <dialog id="sheet">
+      <div class="sheet">
+        <header>
+          <div><b id="sheet-title"></b><br /><small id="sheet-state"></small></div>
+          <form method="dialog"><button id="done"></button></form>
+        </header>
+        <h3 id="level-heading"></h3>
+        <div class="levels" id="levels"></div>
+        <h3 id="mode-heading"></h3>
+        <div class="modes" id="modes"></div>
+        <details id="program">
+          <summary id="program-heading"></summary>
+          <div class="bar" id="bar"></div>
+          <div class="hours hint" id="hours"></div>
+          <ul class="rows" id="rows"></ul>
+        </details>
+      </div>
+    </dialog>
+
+    <output id="toast" popover="manual"></output>
+<script type="module">
+const MANIFEST = {"pairs": [{"fan_number": 1, "name": "Küche", "fan": "fan/Küche", "mode_text": "text_sensor/Küche mode", "running_level": "text_sensor/Küche running level", "write_failed": "event/Küche write failed", "switch_time_in_effect": "text_sensor/Küche switch time in effect", "switch_times": [{"switch_time": 1, "enabled": "switch/Küche switch time 1 enabled", "time": "time/Küche switch time 1 time", "level": "select/Küche switch time 1 level"}, {"switch_time": 2, "enabled": "switch/Küche switch time 2 enabled", "time": "time/Küche switch time 2 time", "level": "select/Küche switch time 2 level"}, {"switch_time": 3, "enabled": "switch/Küche switch time 3 enabled", "time": "time/Küche switch time 3 time", "level": "select/Küche switch time 3 level"}]}, {"fan_number": 2, "name": "Bad", "fan": "fan/Bad", "mode_text": "text_sensor/Bad mode", "write_failed": "event/Bad write failed"}], "panel": {"global_settings_update_interval": 30000, "link_problem": "binary_sensor/Link problem", "summer_ventilation": "switch/Summer ventilation", "sync_clock": "button/Sync clock", "clock_drift": "sensor/Clock drift"}};
+const LANGUAGE = "en";
+const STRINGS = {"title": "Ventilation", "no_pairs": "This configuration has no fan pairs.", "all_hidden": "This link hides every fan pair.", "not_connected": "Not connected", "waiting": "Waiting for the panel", "off": "Off", "level": "Level", "level_n": "Level {level}", "mode": "Mode", "lower": "Lower", "higher": "Higher", "done": "Done", "hint": "Tap a room for its modes. − and + set a level, which ends a mode.", "modes": {"Normal": "Normal", "Burst": "Burst", "Automatic Humidity": "Humidity", "Automatic CO2": "CO2", "Automatic Time": "Time program", "Sleep": "Sleep"}, "failures": {"refused": "the panel refused it", "timeout": "the panel did not answer", "not_kept": "the panel kept the old value", "mask_unreadable": "the panel could not be read"}, "unsent": "the device did not take it", "toast": "Not saved · {pair}, {what}: {reason}.", "on": "On", "summer": "Summer ventilation", "panel": "Panel", "panel_clock": "Panel clock", "drift": "{drift} s", "sync": "Sync", "link": "Link", "link_ok": "OK", "link_down": "No answer", "banner": "The panel is not answering. Values may be old.", "program": "Time program", "switch_time_n": "Switch time {n}", "fields": {"enabled": "on/off", "time": "time", "level": "level"}, "now": "Running now", "next": "Next", "clock_unchanged": "the panel clock did not change"};
+const PROTOCOL = {"modePath": "/sec_touch/mode", "modeFanNumberKey": "fan_number", "modeKey": "mode", "offLevel": 0, "minNormalLevel": 1, "maxNormalLevel": 6, "levelNames": {"0": "off", "1": "level 1", "2": "level 2", "3": "level 3", "4": "level 4", "5": "level 5", "6": "level 6", "7": "Burst", "8": "Automatic Humidity", "9": "Automatic CO2", "10": "Automatic Time", "11": "Sleep", "255": "not connected"}, "modes": ["Burst", "Automatic Humidity", "Automatic CO2", "Automatic Time", "Sleep"], "normalMode": "Normal", "automaticTimeMode": "Automatic Time", "modeTextOff": "Off", "modeTextNotConnected": "Not Connected", "modeTextUnknown": "Unknown", "failures": ["refused", "timeout", "not_kept", "mask_unreadable"], "timeProgramFailure": "mask_unreadable", "notKeptFailure": "not_kept", "switchTimePrefix": "switch time ", "msPerS": 1000, "msPerMinute": 60000, "minutesPerHour": 60, "hoursPerDay": 24, "lateClockReadMs": 2000, "taskTimeoutMs": 2000};
+function hiddenFanNumbers(search) {
+const list = new URLSearchParams(search).get("hide") ?? "";
+return new Set(list.split(",").filter((entry) => /^\d+$/.test(entry)).map(Number));
+}
+function visiblePairs(pairs, search) {
+const hidden = hiddenFanNumbers(search);
+return pairs.filter((pair) => !hidden.has(pair.fan_number));
+}
+function emptyListText(pairs, shown, strings) {
+if (shown.length > 0) {
+return null;
+}
+return pairs.length === 0 ? strings.no_pairs : strings.all_hidden;
+}
+function applyState(states, message) {
+states.set(message.id, { ...states.get(message.id), ...message });
+if (message.event_type === undefined || message.event_types !== undefined) {
+return null;
+}
+return { id: message.id, type: message.event_type };
+}
+function fill(template, values) {
+return template.replace(/\{(\w+)\}/g, (all, key) => (key in values ? String(values[key]) : all));
+}
+const stateOf = (states, id) => (id === undefined ? undefined : states.get(id)?.state);
+function isNormalLevel(level, protocol) {
+return Number.isInteger(level) && level >= protocol.minNormalLevel && level <= protocol.maxNormalLevel;
+}
+function pageLevels(protocol) {
+const levels = [protocol.offLevel];
+for (let level = protocol.minNormalLevel; level <= protocol.maxNormalLevel; level++) {
+levels.push(level);
+}
+return levels;
+}
+function knownMode(mode, protocol) {
+return mode !== undefined && mode !== "" && mode !== protocol.modeTextUnknown;
+}
+function isPageLevel(level, protocol) {
+return pageLevels(protocol).includes(level);
+}
+function levelNamed(name, protocol) {
+const entry = Object.entries(protocol.levelNames).find(([, levelName]) => levelName === name);
+return entry === undefined ? null : Number(entry[0]);
+}
+function runningLevel(text, protocol) {
+const level = levelNamed(text, protocol);
+return isPageLevel(level, protocol) ? level : null;
+}
+function pairView(pair, states, protocol, pending) {
+const fan = states.get(pair.fan);
+const label = stateOf(states, pair.label_text);
+const speed = fan?.speed_level;
+const mode = stateOf(states, pair.mode_text);
+const view = {
+label: label ? label : pair.name,
+mode: knownMode(mode, protocol) ? mode : undefined,
+on: fan?.value === true,
+level: null,
+ring: null,
+lastLevel: isNormalLevel(speed, protocol) ? speed : protocol.offLevel,
+pending: pending !== null,
+};
+view.known = view.mode !== undefined;
+view.connected = view.known && view.mode !== protocol.modeTextNotConnected;
+if (pending?.kind === "level") {
+view.on = pending.value !== protocol.offLevel;
+view.mode = view.on ? protocol.normalMode : protocol.modeTextOff;
+view.level = pending.value;
+return view;
+}
+if (pending?.kind === "mode") {
+view.mode = pending.value;
+return view;
+}
+if (view.mode === protocol.modeTextOff) {
+view.level = protocol.offLevel;
+} else if (view.mode === protocol.normalMode && view.on && isNormalLevel(speed, protocol)) {
+view.level = speed;
+} else if (view.mode === protocol.automaticTimeMode) {
+view.ring = runningLevel(stateOf(states, pair.running_level), protocol);
+}
+return view;
+}
+function shownLevel(view) {
+return view.level ?? view.ring;
+}
+function stepLevel(view, delta, protocol) {
+const levels = pageLevels(protocol);
+const from = levels.indexOf(shownLevel(view) ?? view.lastLevel);
+return levels[Math.min(levels.length - 1, Math.max(0, from + delta))];
+}
+function stepButton(view, delta, protocol) {
+const level = stepLevel(view, delta, protocol);
+return { level, disabled: view.pending || level === view.level };
+}
+function meterBars(view, protocol) {
+const shown = shownLevel(view) ?? protocol.offLevel;
+return pageLevels(protocol)
+.filter((level) => level !== protocol.offLevel)
+.map((level) => level <= shown);
+}
+function levelLook(view, level, protocol) {
+if (view.ring === level) {
+return "ring";
+}
+if (view.level !== level) {
+return "";
+}
+return level === protocol.offLevel ? "grey" : "solid";
+}
+const sheetDisabled = (view) => view.pending || !view.connected;
+function levelButtons(view, protocol) {
+return pageLevels(protocol).map((level) => ({
+level,
+look: levelLook(view, level, protocol),
+disabled: sheetDisabled(view),
+}));
+}
+function modeButtons(view, protocol) {
+return protocol.modes.map((mode) => ({
+mode,
+look: view.mode === mode ? "solid" : "",
+disabled: sheetDisabled(view),
+}));
+}
+function modeLabel(mode, protocol, strings) {
+if (mode === protocol.modeTextOff) {
+return strings.off;
+}
+return strings.modes[mode] ?? mode;
+}
+function levelLabel(level, protocol, strings) {
+return level === protocol.offLevel ? strings.off : fill(strings.level_n, { level });
+}
+function stateText(view, protocol, strings) {
+if (!view.known) {
+return strings.waiting;
+}
+if (!view.connected) {
+return strings.not_connected;
+}
+if (view.level !== null) {
+return levelLabel(view.level, protocol, strings);
+}
+const mode = modeLabel(view.mode, protocol, strings);
+return view.ring === null ? mode : `${mode} · ${levelLabel(view.ring, protocol, strings)}`;
+}
+const PROGRAM_FIELDS = ["enabled", "time", "level"];
+const HH_MM = /^\d\d:\d\d$/;
+function minutesPerDay(protocol) {
+return protocol.hoursPerDay * protocol.minutesPerHour;
+}
+function minuteOfDay(time, protocol) {
+const [hours, minutes] = time.split(":").map(Number);
+return hours * protocol.minutesPerHour + minutes;
+}
+function shortTime(value) {
+return value.slice(0, "HH:MM".length);
+}
+function fullTime(time) {
+return `${time}:00`;
+}
+function switchTimeLevelLabel(name, protocol, strings) {
+const level = levelNamed(name, protocol);
+return isPageLevel(level, protocol) ? levelLabel(level, protocol, strings) : modeLabel(name, protocol, strings);
+}
+function shownField(entry, field, states) {
+const value = entry[field] === undefined ? undefined : states.get(entry[field])?.value;
+return field === "time" && typeof value === "string" ? shortTime(value) : value;
+}
+function rowRead(entry, states) {
+const level = shownField(entry, "level", states);
+return typeof level === "string" && level !== "";
+}
+function inEffect(text, protocol) {
+return typeof text === "string" && text.startsWith(protocol.switchTimePrefix)
+? Number(text.slice(protocol.switchTimePrefix.length))
+: null;
+}
+function markRows(rows, now, protocol) {
+const nowRow = rows.find((row) => row.switchTime === now);
+if (nowRow === undefined) {
+return;
+}
+nowRow.mark = "now";
+if (nowRow.time === undefined) {
+return;
+}
+const day = minutesPerDay(protocol);
+const from = minuteOfDay(nowRow.time, protocol);
+const ahead = (row) => (minuteOfDay(row.time, protocol) - from + day) % day;
+const later = rows.filter((row) => row.enabled === true && row.time !== undefined && ahead(row) > 0);
+const soonest = Math.min(...later.map(ahead));
+later.filter((row) => ahead(row) === soonest).forEach((row) => (row.mark = "next"));
+}
+function programRows(pair, states, protocol, pending) {
+const rows = (pair.switch_times ?? []).map((entry) => {
+const row = { switchTime: entry.switch_time, mark: null };
+const read = rowRead(entry, states);
+for (const field of PROGRAM_FIELDS) {
+if (!read) {
+row[field] = undefined;
+} else if (pending?.kind === "program" && pending.id === entry[field]) {
+row[field] = pending.value;
+} else {
+row[field] = shownField(entry, field, states);
+}
+}
+return row;
+});
+const now = pair.switch_time_in_effect === undefined ? undefined : states.get(pair.switch_time_in_effect)?.value;
+markRows(rows, inEffect(now, protocol), protocol);
+return rows;
+}
+function programBar(rows, protocol) {
+const day = minutesPerDay(protocol);
+const times = rows
+.filter((row) => row.enabled === true && row.time !== undefined && row.level !== undefined)
+.map((row) => ({ at: minuteOfDay(row.time, protocol), level: levelNamed(row.level, protocol) }))
+.sort((a, b) => a.at - b.at);
+if (times.length === 0) {
+return [];
+}
+const segments = [{ from: 0, to: times[0].at, level: times[times.length - 1].level }];
+times.forEach((time, i) => segments.push({ from: time.at, to: times[i + 1]?.at ?? day, level: time.level }));
+const joined = [];
+for (const segment of segments.filter(({ from, to }) => to > from)) {
+const last = joined[joined.length - 1];
+if (last?.level === segment.level) {
+last.to = segment.to;
+} else {
+joined.push(segment);
+}
+}
+return joined;
+}
+function hourMarks(protocol) {
+const quarters = [0, 1, 2, 3, 4];
+return quarters.map((quarter) => (quarter * protocol.hoursPerDay) / (quarters.length - 1));
+}
+function percentOfDay(minutes, protocol) {
+return (100 * minutes) / minutesPerDay(protocol);
+}
+function barSegments(rows, protocol) {
+return programBar(rows, protocol)
+.filter(({ level }) => level !== null && level !== protocol.offLevel)
+.map(({ from, to, level }) => {
+const mode = !isPageLevel(level, protocol);
+return {
+left: percentOfDay(from, protocol),
+width: percentOfDay(to - from, protocol),
+mode,
+opacity: mode ? null : level / protocol.maxNormalLevel,
+};
+});
+}
+function timeToWrite(value, shown) {
+return HH_MM.test(value) && value !== shown ? value : null;
+}
+function programControls(view, row) {
+const disabled = view.pending || !view.connected;
+return Object.fromEntries(PROGRAM_FIELDS.map((field) => [field, disabled || row[field] === undefined]));
+}
+const FAILURE_WINDOW_MS = 30000;
+const WINDOW_TIMER_MARGIN_MS = 100;
+function entityUrl(id, action) {
+return `/${id.split("/").map(encodeURIComponent).join("/")}/${action}`;
+}
+function levelWrite(pair, level, protocol) {
+if (level === protocol.offLevel) {
+return { kind: "level", value: level, url: entityUrl(pair.fan, "turn_off") };
+}
+return { kind: "level", value: level, url: `${entityUrl(pair.fan, "turn_on")}?speed_level=${level}` };
+}
+function modeWrite(pair, mode, protocol) {
+const query = `${protocol.modeFanNumberKey}=${pair.fan_number}&${protocol.modeKey}=${encodeURIComponent(mode)}`;
+return { kind: "mode", value: mode, url: `${protocol.modePath}?${query}` };
+}
+function programWrite(entry, field, value) {
+const id = entry[field];
+let url;
+if (field === "enabled") {
+url = entityUrl(id, value ? "turn_on" : "turn_off");
+} else {
+url = `${entityUrl(id, "set")}?${field === "time" ? "value" : "option"}=${encodeURIComponent(value)}`;
+}
+return { kind: "program", field, switchTime: entry.switch_time, id, value, url };
+}
+function programLanded(write, states) {
+const shown = states.get(write.id)?.value;
+return shown === (write.field === "time" ? fullTime(write.value) : write.value);
+}
+function landed(write, pair, states, protocol) {
+if (write.kind === "program") {
+return programLanded(write, states);
+}
+const mode = states.get(pair.mode_text)?.state;
+if (write.kind === "mode") {
+return mode === write.value;
+}
+const fan = states.get(pair.fan);
+if (write.value === protocol.offLevel) {
+return mode === protocol.modeTextOff && fan?.value === false;
+}
+return mode === protocol.normalMode && fan?.value === true && fan?.speed_level === write.value;
+}
+function startWrite(writes, pair, write, states, protocol, now) {
+const earlier = writes.get(pair.fan_number);
+const open = earlier !== undefined && now - earlier.at < FAILURE_WINDOW_MS;
+if (open) {
+earlier.earlier = undefined;
+}
+writes.set(pair.fan_number, {
+write,
+at: now,
+landed: landed(write, pair, states, protocol),
+earlier: open ? earlier : undefined,
+});
+}
+function settleWrites(writes, pairs, states, protocol) {
+for (const pair of pairs) {
+const entry = writes.get(pair.fan_number);
+if (entry !== undefined && !entry.landed) {
+entry.landed = landed(entry.write, pair, states, protocol);
+}
+}
+}
+function pendingWrite(writes, fanNumber, now) {
+const entry = writes.get(fanNumber);
+if (entry === undefined || entry.landed || entry.failed || now - entry.at >= FAILURE_WINDOW_MS) {
+return null;
+}
+return entry.write;
+}
+function failWrite(writes, fanNumber, type, protocol, now) {
+const isMaskWrite = (candidate) => candidate?.write.kind === "program" && candidate.write.field === "enabled";
+let entry = writes.get(fanNumber);
+if (type === protocol.timeProgramFailure && !isMaskWrite(entry)) {
+entry = isMaskWrite(entry?.earlier) ? entry.earlier : undefined;
+}
+if (entry === undefined || now - entry.at >= FAILURE_WINDOW_MS) {
+return null;
+}
+entry.failed = true;
+return entry.write;
+}
+function dropWrite(writes, fanNumber, write) {
+const entry = writes.get(fanNumber);
+if (entry?.write !== write) {
+return;
+}
+if (entry.earlier === undefined) {
+writes.delete(fanNumber);
+} else {
+writes.set(fanNumber, entry.earlier);
+}
+}
+function failureText(label, write, reason, protocol, strings) {
+let what;
+if (write.kind === "level") {
+what = levelLabel(write.value, protocol, strings);
+} else if (write.kind === "mode") {
+what = `${strings.mode} ${modeLabel(write.value, protocol, strings)}`;
+} else {
+what = `${fill(strings.switch_time_n, { n: write.switchTime })} ${strings.fields[write.field]}`;
+}
+return fill(strings.toast, { pair: label, what, reason: strings.failures[reason] ?? reason });
+}
+function collectIds(value, ids) {
+if (typeof value === "string") {
+ids.add(value);
+} else if (Array.isArray(value)) {
+value.forEach((item) => collectIds(item, ids));
+} else if (value !== null && typeof value === "object") {
+Object.values(value).forEach((item) => collectIds(item, ids));
+}
+}
+function pairEntityIds(pairs) {
+const ids = new Set();
+for (const { name, ...entities } of pairs) {
+collectIds(entities, ids);
+}
+return ids;
+}
+function failedPairWrite(pairs, writes, fired, protocol, now) {
+const pair = pairs.find((p) => p.write_failed === fired.id);
+const write = pair && failWrite(writes, pair.fan_number, fired.type, protocol, now);
+return write ? { pair, write } : null;
+}
+const PANEL_READ_MARGIN_MS = 30000;
+const SUMMER_WATCH = "summer";
+const SYNC_WATCH = "sync";
+function syncToleranceS(protocol) {
+const timerLateMs = protocol.msPerS;
+const queueMs = 2 * protocol.taskTimeoutMs;
+return (timerLateMs + queueMs + protocol.lateClockReadMs + protocol.msPerS) / protocol.msPerS;
+}
+function panelClock(panel, states, protocol, now) {
+const drift = panel.clock_drift === undefined ? undefined : states.get(panel.clock_drift)?.value;
+if (typeof drift !== "number") {
+return null;
+}
+const clock = new Date(now + drift * protocol.msPerS);
+const pad = (n) => String(n).padStart(2, "0");
+return { time: `${pad(clock.getHours())}:${pad(clock.getMinutes())}`, drift };
+}
+function driftText(drift, strings) {
+const sign = drift > 0 ? "+" : drift < 0 ? "−" : "±";
+return fill(strings.drift, { drift: `${sign}${Math.abs(drift)}` });
+}
+function clockText(clock, strings) {
+return clock === null ? "" : `${clock.time} · ${driftText(clock.drift, strings)}`;
+}
+function linkDown(panel, states) {
+return states.get(panel.link_problem)?.value === true;
+}
+function summerWrite(panel, on, now) {
+const url = entityUrl(panel.summer_ventilation, on ? "turn_on" : "turn_off");
+const until = now + panel.global_settings_update_interval + PANEL_READ_MARGIN_MS;
+return { key: SUMMER_WATCH, id: panel.summer_ventilation, value: on, url, until };
+}
+function syncWrite(panel, protocol, now) {
+const until = now + protocol.msPerMinute + panel.global_settings_update_interval + PANEL_READ_MARGIN_MS;
+return { key: SYNC_WATCH, id: panel.clock_drift, url: entityUrl(panel.sync_clock, "press"), until };
+}
+function startWatch(watches, write) {
+const earlier = watches.get(write.key);
+if (earlier !== undefined) {
+earlier.earlier = undefined;
+}
+const watch = { ...write, landed: false, earlier };
+watches.set(write.key, watch);
+return watch;
+}
+function dropWatch(watches, watch) {
+if (watches.get(watch.key) !== watch) {
+return;
+}
+if (watch.earlier === undefined) {
+watches.delete(watch.key);
+} else {
+watches.set(watch.key, watch.earlier);
+}
+}
+function watchedWrite(watches, key, now) {
+const watch = watches.get(key);
+return watch === undefined || watch.landed || now >= watch.until ? null : watch;
+}
+function summerOn(panel, states, watches) {
+const watch = watches.get(SUMMER_WATCH);
+return watch !== undefined && !watch.landed ? watch.value : states.get(panel.summer_ventilation)?.value === true;
+}
+function summerButton(panel, states, watches) {
+return { on: summerOn(panel, states, watches), disabled: !states.has(panel.summer_ventilation) };
+}
+function watchState(watches, message, protocol) {
+const summer = watches.get(SUMMER_WATCH);
+if (summer?.id === message.id) {
+if (message.value === summer.value) {
+summer.landed = true;
+} else if (summer.landed) {
+watches.delete(SUMMER_WATCH);
+return summer;
+}
+}
+const sync = watches.get(SYNC_WATCH);
+const synced = typeof message.value === "number" && Math.abs(message.value) <= syncToleranceS(protocol);
+if (sync?.id === message.id && synced) {
+watches.delete(SYNC_WATCH);
+}
+return null;
+}
+function expireWatches(watches, now) {
+const failed = [];
+for (const [key, watch] of watches) {
+if (now < watch.until) {
+continue;
+}
+watches.delete(key);
+if (!watch.landed) {
+failed.push(watch);
+}
+}
+return failed;
+}
+function watchFailureText(write, reason, strings) {
+if (write.key === SYNC_WATCH) {
+return fill(strings.toast, { pair: strings.panel, what: strings.sync, reason });
+}
+return fill(strings.toast, { pair: strings.summer, what: write.value ? strings.on : strings.off, reason });
+}
+function expiryReason(write, strings) {
+return write.key === SYNC_WATCH ? strings.clock_unchanged : strings.unsent;
+}
+function panelLook(panel, states, watches, protocol, now) {
+return JSON.stringify([
+panelClock(panel, states, protocol, now),
+states.has(panel.link_problem) ? linkDown(panel, states) : null,
+summerButton(panel, states, watches),
+watchedWrite(watches, SYNC_WATCH, now) !== null,
+]);
+}
+function nextPanelChangeMs(panel, states, watches, protocol, now) {
+const times = [...watches.values()].map((watch) => watch.until - now);
+const clock = panelClock(panel, states, protocol, now);
+if (clock !== null) {
+const clockMs = now + clock.drift * protocol.msPerS;
+times.push(protocol.msPerMinute - (clockMs % protocol.msPerMinute));
+}
+return times.length === 0 ? null : Math.max(0, Math.min(...times));
+}
+const FAN_ICON =
+'<svg viewBox="0 0 24 24"><path d="M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12.5,2C17,2 17.11,5.57 14.75,6.75C13.76,7.24 13.32,8.29 13.13,9.22C13.61,9.42 14.03,9.73 14.35,10.13C18.05,8.13 22.03,8.92 22.03,12.5C22.03,17 18.46,17.1 17.28,14.73C16.78,13.74 15.72,13.3 14.79,13.11C14.59,13.59 14.28,14 13.88,14.34C15.87,18.03 15.08,22 11.5,22C7,22 6.91,18.42 9.27,17.24C10.25,16.75 10.69,15.71 10.89,14.79C10.4,14.59 9.97,14.27 9.65,13.87C5.96,15.85 2,15.07 2,11.5C2,7 5.56,6.89 6.74,9.26C7.24,10.25 8.29,10.68 9.22,10.87C9.41,10.39 9.73,9.97 10.14,9.65C8.15,5.96 8.94,2 12.5,2Z"/></svg>';
+const CLOCK_ICON =
+'<svg viewBox="0 0 24 24"><path d="M12,20A8,8 0 1,0 12,4A8,8 0 0,0 12,20M12,2A10,10 0 1,1 12,22A10,10 0 0,1 12,2' +
+'M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7Z"/></svg>';
+const TOAST_MS = 5000;
+const pairs = visiblePairs(MANIFEST.pairs, location.search);
+const shownIds = pairEntityIds(pairs);
+const panel = MANIFEST.panel;
+const panelIds = new Set(Object.values(panel).filter((value) => typeof value === "string"));
+const states = new Map();
+const writes = new Map();
+const watches = new Map();
+const sheet = document.getElementById("sheet");
+const toast = document.getElementById("toast");
+let sheetPair = null;
+let programNodes = [];
+let toastTimer;
+let tickTimer;
+let shownLook = "";
+let pointerDown = false;
+let renderAfterTap = false;
+document.documentElement.lang = LANGUAGE;
+document.title = STRINGS.title;
+for (const [id, text] of [["title", STRINGS.title], ["hint", STRINGS.hint], ["done", STRINGS.done],
+["level-heading", STRINGS.level], ["mode-heading", STRINGS.mode], ["program-heading", STRINGS.program],
+["banner", STRINGS.banner]]) {
+document.getElementById(id).textContent = text;
+}
+function element(tag, className, text) {
+const node = document.createElement(tag);
+node.className = className;
+if (text !== undefined) {
+node.textContent = text;
+}
+return node;
+}
+function button(text, className, key, disabled, onClick) {
+const node = element("button", className, text);
+node.dataset.key = key;
+node.ariaDisabled = String(disabled);
+node.onclick = disabled ? null : onClick;
+return node;
+}
+function renderSoon() {
+if (pointerDown) {
+renderAfterTap = true;
+} else {
+setTimeout(render);
+}
+}
+addEventListener("pointerdown", () => (pointerDown = true), true);
+for (const type of ["pointerup", "pointercancel"]) {
+addEventListener(type, () => {
+pointerDown = false;
+if (renderAfterTap) {
+renderAfterTap = false;
+setTimeout(render);
+}
+}, true);
+}
+function focusKey(key) {
+[...document.querySelectorAll("[data-key]")].find((node) => node.dataset.key === key)?.focus();
+}
+const viewOf = (pair) => pairView(pair, states, PROTOCOL, pendingWrite(writes, pair.fan_number, Date.now()));
+function showToast(text) {
+toast.textContent = text;
+toast.togglePopover(false);
+toast.togglePopover(true);
+clearTimeout(toastTimer);
+toastTimer = setTimeout(() => toast.togglePopover(false), TOAST_MS);
+}
+function post(write, unsent) {
+fetch(write.url, { method: "POST" })
+.then((response) => {
+if (!response.ok) {
+throw new Error(response.status);
+}
+})
+.catch(() => {
+unsent();
+render();
+});
+}
+function send(pair, write, draw = render) {
+startWrite(writes, pair, write, states, PROTOCOL, Date.now());
+setTimeout(render, FAILURE_WINDOW_MS + WINDOW_TIMER_MARGIN_MS);
+draw();
+post(write, () => {
+dropWrite(writes, pair.fan_number, write);
+showToast(failureText(viewOf(pair).label, write, STRINGS.unsent, PROTOCOL, STRINGS));
+});
+}
+function sendWatched(write) {
+const watch = write.id === undefined ? null : startWatch(watches, write);
+render();
+post(write, () => {
+if (watch !== null) {
+dropWatch(watches, watch);
+}
+showToast(watchFailureText(write, STRINGS.unsent, STRINGS));
+});
+}
+function meter(view) {
+const node = element("span", view.ring === null ? "meter" : "meter auto");
+node.append(...meterBars(view, PROTOCOL).map((filled) => element("i", filled ? "f" : "")));
+return node;
+}
+function row(pair) {
+const view = viewOf(pair);
+const look = `${view.on ? " on" : ""}${view.connected ? "" : " na"}`;
+const item = element("li", `item${look}`);
+const disc = element("span", "disc");
+disc.innerHTML = FAN_ICON;
+const text = element("span", "");
+const state = element("small", "", stateText(view, PROTOCOL, STRINGS));
+text.append(element("b", "", view.label), document.createElement("br"), state);
+const open = element(view.connected ? "button" : "span", "open");
+open.dataset.key = `open:${pair.fan_number}`;
+open.append(disc, text);
+item.append(open);
+if (!view.connected) {
+return item;
+}
+text.append(meter(view));
+open.onclick = () => {
+sheetPair = pair;
+buildProgram();
+document.getElementById("program").open = viewOf(pair).mode === PROTOCOL.automaticTimeMode;
+renderSheet();
+sheet.showModal();
+};
+const steps = element("span", view.pending ? "steps pending" : "steps");
+for (const [sign, label, delta] of [["−", STRINGS.lower, -1], ["+", STRINGS.higher, 1]]) {
+const { level, disabled } = stepButton(view, delta, PROTOCOL);
+const key = `step:${pair.fan_number}:${delta}`;
+const step = button(sign, "", key, disabled, () => send(pair, levelWrite(pair, level, PROTOCOL)));
+step.ariaLabel = label;
+steps.append(step);
+}
+item.append(steps);
+return item;
+}
+function buildProgram() {
+const pair = sheetPair;
+programNodes = (pair.switch_times ?? []).map((entry) => {
+const nodes = { entry, item: element("li", ""), tag: element("small", ""), time: element("input", "") };
+nodes.enabled = button("", "", `enabled:${entry.switch_time}`, true, null);
+nodes.time.type = "time";
+nodes.time.onfocus = () => (nodes.shown = nodes.time.value);
+nodes.time.onblur = () => {
+const time = timeToWrite(nodes.time.value, nodes.shown);
+if (time === null || !viewOf(pair).connected) {
+renderSoon();
+return;
+}
+send(pair, programWrite(entry, "time", time), renderSoon);
+};
+nodes.level = element("select", "");
+nodes.level.onchange = () => {
+if (!viewOf(pair).connected) {
+return;
+}
+send(pair, programWrite(entry, "level", nodes.level.value));
+};
+nodes.level.onblur = renderSoon;
+nodes.item.append(nodes.tag, nodes.enabled, nodes.time, nodes.level);
+return nodes;
+});
+document.getElementById("rows").replaceChildren(...programNodes.map((nodes) => nodes.item));
+}
+const percent = (value) => `${value}%`;
+function renderBar(rows) {
+const bar = document.getElementById("bar");
+bar.replaceChildren(...barSegments(rows, PROTOCOL).map(({ left, width, mode, opacity }) => {
+const segment = element("i", mode ? "mode" : "");
+segment.style.left = percent(left);
+segment.style.width = percent(width);
+if (opacity !== null) {
+segment.style.opacity = opacity;
+}
+return segment;
+}));
+const clock = panelClock(panel, states, PROTOCOL, Date.now());
+if (clock !== null) {
+const now = element("i", "now");
+now.style.left = percent(percentOfDay(minuteOfDay(clock.time, PROTOCOL), PROTOCOL));
+bar.append(now);
+}
+}
+function renderProgram(view) {
+const program = document.getElementById("program");
+program.hidden = programNodes.length === 0;
+const pending = pendingWrite(writes, sheetPair.fan_number, Date.now());
+const rows = programRows(sheetPair, states, PROTOCOL, pending);
+program.className = view.pending ? "pending" : "";
+rows.forEach((row, i) => {
+const { entry, item, tag, enabled, time, level } = programNodes[i];
+const controls = programControls(view, row);
+const mark = row.mark === null ? "" : ` · ${STRINGS[row.mark]}`;
+item.className = row.mark ?? "";
+tag.textContent = `${fill(STRINGS.switch_time_n, { n: row.switchTime })}${mark}`;
+enabled.textContent = row.enabled === undefined ? "" : row.enabled ? STRINGS.on : STRINGS.off;
+enabled.ariaPressed = String(row.enabled === true);
+enabled.ariaDisabled = String(controls.enabled);
+enabled.onclick = controls.enabled ? null : () => send(sheetPair, programWrite(entry, "enabled", !row.enabled));
+if (document.activeElement !== time) {
+time.disabled = controls.time;
+time.value = row.time ?? "";
+}
+if (document.activeElement !== level) {
+level.disabled = controls.level;
+const options = states.get(entry.level)?.option ?? (row.level === undefined ? [] : [row.level]);
+const label = (name) => switchTimeLevelLabel(name, PROTOCOL, STRINGS);
+level.replaceChildren(...options.map((name) => new Option(label(name), name)));
+level.value = row.level ?? "";
+}
+});
+renderBar(rows);
+}
+function renderSheet() {
+const view = viewOf(sheetPair);
+document.getElementById("sheet-title").textContent = view.label;
+document.getElementById("sheet-state").textContent = stateText(view, PROTOCOL, STRINGS);
+const levels = document.getElementById("levels");
+const modes = document.getElementById("modes");
+levels.className = `levels${view.pending ? " pending" : ""}`;
+modes.className = `modes${view.pending ? " pending" : ""}`;
+levels.replaceChildren(...levelButtons(view, PROTOCOL).map(({ level, look, disabled }) => {
+const name = level === PROTOCOL.offLevel ? STRINGS.off : String(level);
+const node = button(name, look, `level:${level}`, disabled,
+() => send(sheetPair, levelWrite(sheetPair, level, PROTOCOL)));
+if (look === "ring") {
+node.insertAdjacentHTML("afterbegin", CLOCK_ICON);
+}
+node.ariaLabel = levelLabel(level, PROTOCOL, STRINGS);
+return node;
+}));
+modes.replaceChildren(...modeButtons(view, PROTOCOL).map(({ mode, look, disabled }) =>
+button(modeLabel(mode, PROTOCOL, STRINGS), look, `mode:${mode}`, disabled,
+() => send(sheetPair, modeWrite(sheetPair, mode, PROTOCOL)))));
+renderProgram(view);
+}
+function line(name, ...parts) {
+const node = element("div", "line");
+node.append(element("span", "", name), ...parts);
+return node;
+}
+function renderSummer() {
+if (panel.summer_ventilation === undefined) {
+return;
+}
+const { on, disabled } = summerButton(panel, states, watches);
+const toggle = button(on ? STRINGS.on : STRINGS.off, "", SUMMER_WATCH, disabled,
+() => sendWatched(summerWrite(panel, !on, Date.now())));
+toggle.ariaPressed = String(on);
+const item = element("li", "item");
+item.append(line(STRINGS.summer, toggle));
+document.getElementById("summer").replaceChildren(item);
+}
+function renderPanel(clock, now) {
+const lines = [];
+if (clock !== null || panel.sync_clock !== undefined) {
+const parts = [element("small", "", clockText(clock, STRINGS))];
+if (panel.sync_clock !== undefined) {
+const pending = watchedWrite(watches, SYNC_WATCH, now) !== null;
+parts.push(button(STRINGS.sync, pending ? "pending" : "", SYNC_WATCH, pending,
+() => sendWatched(syncWrite(panel, PROTOCOL, Date.now()))));
+}
+lines.push(line(STRINGS.panel_clock, ...parts));
+}
+if (panel.link_problem !== undefined && states.has(panel.link_problem)) {
+const link = linkDown(panel, states) ? STRINGS.link_down : STRINGS.link_ok;
+lines.push(line(STRINGS.link, element("small", "", link)));
+}
+const card = document.getElementById("panel");
+card.hidden = lines.length === 0;
+card.replaceChildren(element("h3", "", STRINGS.panel), ...lines);
+}
+function render() {
+const now = Date.now();
+const focused = document.activeElement?.dataset.key;
+const clock = panelClock(panel, states, PROTOCOL, now);
+const down = linkDown(panel, states);
+document.body.classList.toggle("down", down);
+document.getElementById("banner").hidden = !down;
+shownLook = panelLook(panel, states, watches, PROTOCOL, now);
+document.getElementById("clock").textContent = clockText(clock, STRINGS);
+renderSummer();
+document.getElementById("pairs").replaceChildren(...pairs.map(row));
+renderPanel(clock, now);
+if (sheetPair !== null) {
+renderSheet();
+}
+if (focused !== undefined) {
+focusKey(focused);
+}
+scheduleTick(now);
+}
+function scheduleTick(now) {
+clearTimeout(tickTimer);
+const delay = nextPanelChangeMs(panel, states, watches, PROTOCOL, now);
+if (delay !== null) {
+tickTimer = setTimeout(tick, delay + WINDOW_TIMER_MARGIN_MS);
+}
+}
+function tick() {
+const now = Date.now();
+const failed = expireWatches(watches, now);
+for (const write of failed) {
+showToast(watchFailureText(write, expiryReason(write, STRINGS), STRINGS));
+}
+if (failed.length > 0 || panelLook(panel, states, watches, PROTOCOL, now) !== shownLook) {
+render();
+} else {
+scheduleTick(now);
+}
+}
+sheet.onclose = () => {
+focusKey(`open:${sheetPair.fan_number}`);
+sheetPair = null;
+};
+sheet.onclick = (event) => {
+if (event.target === sheet) {
+sheet.close();
+}
+};
+const emptyText = emptyListText(MANIFEST.pairs, pairs, STRINGS);
+if (emptyText !== null) {
+document.getElementById("empty").textContent = emptyText;
+document.getElementById("empty").hidden = false;
+document.getElementById("hint").hidden = true;
+}
+const hours = hourMarks(PROTOCOL).map((hour) => element("span", "", String(hour)));
+document.getElementById("hours").replaceChildren(...hours);
+render();
+new EventSource("/events").addEventListener("state", (event) => {
+const message = JSON.parse(event.data);
+const fired = applyState(states, message);
+if (panelIds.has(message.id)) {
+const now = Date.now();
+const failed = watchState(watches, message, PROTOCOL);
+if (failed !== null) {
+showToast(watchFailureText(failed, STRINGS.failures[PROTOCOL.notKeptFailure], STRINGS));
+}
+if (panelLook(panel, states, watches, PROTOCOL, now) !== shownLook) {
+render();
+}
+return;
+}
+if (!shownIds.has(message.id)) {
+return;
+}
+settleWrites(writes, pairs, states, PROTOCOL);
+const failure = fired && failedPairWrite(pairs, writes, fired, PROTOCOL, Date.now());
+if (failure) {
+showToast(failureText(viewOf(failure.pair).label, failure.write, fired.type, PROTOCOL, STRINGS));
+}
+render();
+});
+</script>
+  </body>
+</html>

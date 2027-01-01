@@ -1,0 +1,63 @@
+PASS [mouse] row opens the sheet
+PASS [mouse] summary unfolds the time program
+PASS [mouse] Done closes the sheet
+PASS [mouse] backdrop closes the sheet
+PASS [mouse] level4 alone
+PASS [mouse] modeSleep alone
+PASS [mouse] toggle2 alone
+PASS [mouse] time input writes on blur
+PASS [mouse] level select writes on change
+PASS [mouse] − and + on the list
+PASS [mouse] summer toggle
+PASS [mouse] Sync
+FAIL [mouse] time focused → level4 — []
+FAIL [mouse] time focused → modeSleep — []
+PASS [mouse] time focused → toggle2
+PASS [mouse] time focused → summary folds
+PASS [mouse] time focused → Done
+PASS [mouse] time focused → other time input
+FAIL [mouse] time edited → level4 — ["/time/Küche switch time 1 time/set?value=07%3A45"]
+FAIL [mouse] time edited → modeSleep — ["/time/Küche switch time 1 time/set?value=07%3A45"]
+FAIL [mouse] time edited → toggle2 — ["/time/Küche switch time 1 time/set?value=07%3A45"]
+PASS [mouse] time edited → summary folds
+PASS [mouse] time edited → Done
+FAIL [mouse] time edited → other time input — ["/time/Küche switch time 1 time/set?value=07%3A45"]
+FAIL [mouse] select focused → level4 — []
+FAIL [mouse] select focused → modeSleep — []
+PASS [mouse] select focused → toggle2
+PASS [mouse] select focused → summary folds
+PASS [mouse] select focused → Done
+PASS [mouse] select focused → other time input
+FAIL [mouse] unedited focused time keeps another phone's change — ["/time/Küche switch time 1 time/set?value=06%3A30"] shown 06:30
+PASS [touch] row opens the sheet
+PASS [touch] summary unfolds the time program
+PASS [touch] Done closes the sheet
+PASS [touch] backdrop closes the sheet
+PASS [touch] level4 alone
+PASS [touch] modeSleep alone
+PASS [touch] toggle2 alone
+PASS [touch] time input writes on blur
+PASS [touch] level select writes on change
+PASS [touch] − and + on the list
+PASS [touch] summer toggle
+PASS [touch] Sync
+FAIL [touch] time focused → level4 — []
+FAIL [touch] time focused → modeSleep — []
+PASS [touch] time focused → toggle2
+PASS [touch] time focused → summary folds
+PASS [touch] time focused → Done
+PASS [touch] time focused → other time input
+FAIL [touch] time edited → level4 — ["/time/Küche switch time 1 time/set?value=07%3A45"]
+FAIL [touch] time edited → modeSleep — ["/time/Küche switch time 1 time/set?value=07%3A45"]
+FAIL [touch] time edited → toggle2 — ["/time/Küche switch time 1 time/set?value=07%3A45"]
+PASS [touch] time edited → summary folds
+PASS [touch] time edited → Done
+FAIL [touch] time edited → other time input — ["/time/Küche switch time 1 time/set?value=07%3A45"]
+FAIL [touch] select focused → level4 — []
+FAIL [touch] select focused → modeSleep — []
+PASS [touch] select focused → toggle2
+PASS [touch] select focused → summary folds
+PASS [touch] select focused → Done
+PASS [touch] select focused → other time input
+FAIL [touch] unedited focused time keeps another phone's change — ["/time/Küche switch time 1 time/set?value=06%3A30"] shown 06:30
+44/62 passed

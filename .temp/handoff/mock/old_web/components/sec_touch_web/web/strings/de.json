@@ -1,0 +1,51 @@
+{
+  "title": "Lüftung",
+  "no_pairs": "Diese Konfiguration hat keine Lüfterpaare.",
+  "all_hidden": "Dieser Link blendet alle Lüfterpaare aus.",
+  "not_connected": "Nicht verbunden",
+  "waiting": "Warte auf das Panel",
+  "off": "Aus",
+  "level": "Stufe",
+  "level_n": "Stufe {level}",
+  "mode": "Modus",
+  "lower": "Niedriger",
+  "higher": "Höher",
+  "done": "Fertig",
+  "hint": "Tippe auf einen Raum für seine Modi. − und + setzen eine Stufe und beenden einen Modus.",
+  "modes": {
+    "Normal": "Normal",
+    "Burst": "Stoßlüften",
+    "Automatic Humidity": "Feuchte",
+    "Automatic CO2": "CO2",
+    "Automatic Time": "Zeitprogramm",
+    "Sleep": "Schlafen"
+  },
+  "failures": {
+    "refused": "das Panel hat abgelehnt",
+    "timeout": "das Panel hat nicht geantwortet",
+    "not_kept": "das Panel behielt den alten Wert",
+    "mask_unreadable": "das Panel war nicht lesbar"
+  },
+  "unsent": "das Gerät hat es nicht angenommen",
+  "toast": "Nicht gespeichert · {pair}, {what}: {reason}.",
+  "on": "Ein",
+  "summer": "Sommerlüftung",
+  "panel": "Panel",
+  "panel_clock": "Panel-Uhr",
+  "drift": "{drift} s",
+  "sync": "Stellen",
+  "link": "Verbindung",
+  "link_ok": "OK",
+  "link_down": "Keine Antwort",
+  "banner": "Das Panel antwortet nicht. Werte können veraltet sein.",
+  "program": "Zeitprogramm",
+  "switch_time_n": "Schaltzeit {n}",
+  "fields": {
+    "enabled": "Ein/Aus",
+    "time": "Zeit",
+    "level": "Stufe"
+  },
+  "now": "Läuft jetzt",
+  "next": "Als Nächstes",
+  "clock_unchanged": "die Panel-Uhr hat sich nicht geändert"
+}

@@ -1,7 +1,7 @@
 #pragma once
 
-// Plain C++, no ESPHome includes. header_reader.py parses this header for the control page
-// (../sec_touch_web/control_page.py): keep its declarations in the forms that file's docstring lists.
+// Plain C++, no ESPHome includes. header_reader.py parses this header for ../sec_touch_web/control_page.py: keep its
+// declarations in the forms header_reader.py's docstring lists.
 
 namespace esphome {
 namespace sec_touch {

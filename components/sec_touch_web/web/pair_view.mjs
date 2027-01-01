@@ -45,7 +45,7 @@ function runningLevel(text, protocol) {
 
 /**
  * What pair `pair` (a manifest pair) shows, from `states` (live_states.mjs) and `pending`, this phone's write in
- * flight ({ kind: "level" | "mode", value }) or null, which shows at once.
+ * flight (a write from writes.mjs) or null: a level or mode write shows at once.
  *
  * - `mode`: the pair's mode text: Normal, a special mode, Off, Not Connected; undefined while not knownMode.
  * - `level`: the level button to fill: the speed in Normal, the off level when Off, else null.

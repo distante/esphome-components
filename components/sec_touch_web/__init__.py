@@ -38,6 +38,7 @@ from esphome.components.sec_touch import (
     CONF_LINK_PROBLEM,
     CONF_RUNNING_LEVEL,
     CONF_SWITCH_TIME,
+    CONF_SWITCH_TIME_IN_EFFECT,
     CONF_SWITCH_TIMES,
     CONF_TIME_PROGRAMS,
     CONF_WRITE_FAILED,
@@ -88,6 +89,9 @@ PANEL = "panel"
 SUMMER_VENTILATION = "summer_ventilation"
 
 FIELD_DOMAINS = {CONF_TIME: TIME, CONF_LEVEL: SELECT, CONF_ENABLED: SWITCH}
+
+# The live-state texts the page matches against their raw words: the level names, the switch time name prefix.
+RAW_LIVE_STATE_KEYS = (CONF_RUNNING_LEVEL, CONF_SWITCH_TIME_IN_EFFECT)
 
 SecTouchWeb = sec_touch_ns.class_("SecTouchWeb", cg.Component)
 
@@ -262,13 +266,15 @@ def _final_validate(config):
                 f"{DOMAIN} matches each shown pair's `{CONF_MODE_TEXT}:` against its raw words, so it takes no "
                 f"`{CONF_FILTERS}:`: remove them from the pair with {CONF_FAN_NUMBER} {fan[CONF_FAN_NUMBER]}"
             )
-        running_level = _pair_time_program(full_config, fan[CONF_FAN_NUMBER]).get(CONF_RUNNING_LEVEL)
-        if running_level is not None and names.served(running_level) and running_level.get(CONF_FILTERS):
-            raise cv.Invalid(
-                f"{DOMAIN} matches each shown pair's time program `{CONF_RUNNING_LEVEL}:` against its raw words, so "
-                f"it takes no `{CONF_FILTERS}:`: remove them from the pair with {CONF_FAN_NUMBER} "
-                f"{fan[CONF_FAN_NUMBER]}"
-            )
+        program = _pair_time_program(full_config, fan[CONF_FAN_NUMBER])
+        for live_state in RAW_LIVE_STATE_KEYS:
+            entity = program.get(live_state)
+            if entity is not None and names.served(entity) and entity.get(CONF_FILTERS):
+                raise cv.Invalid(
+                    f"{DOMAIN} matches each shown pair's time program `{live_state}:` against its raw words, so "
+                    f"it takes no `{CONF_FILTERS}:`: remove them from the pair with {CONF_FAN_NUMBER} "
+                    f"{fan[CONF_FAN_NUMBER]}"
+                )
     # A delta or throttle filter hides the drift published after a sync; any other filter changes the clock shown.
     for sensor in sec_touch_entries(full_config.get(SENSOR)):
         drift = sensor.get(CONF_CLOCK_DRIFT)

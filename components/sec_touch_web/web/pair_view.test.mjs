@@ -141,6 +141,14 @@ test("a mode write in flight shows its mode and no level", () => {
   assert.equal(v.level, null);
 });
 
+test("a switch time write in flight keeps the mode, level and ring from /events", () => {
+  const options = { mode: P.automaticTimeMode, running: P.levelNames[MIN] };
+  const v = view(options, { kind: "program", value: P.levelNames[TOP] });
+
+  assert.equal(v.pending, true);
+  assert.deepEqual({ ...v, pending: false }, view(options));
+});
+
 test("− and + step from the filled level through off and the normal levels, clamped at both ends", () => {
   assert.equal(stepLevel(view({ speed: MIN }), 1, P), MIN + 1);
   assert.equal(stepLevel(view({ speed: MIN }), -1, P), P.offLevel);

@@ -3,15 +3,17 @@ import assert from "node:assert/strict";
 
 import { FIXTURE_PROTOCOL as P, FIXTURE_STRINGS as S, fixtureStates } from "./fixture_protocol.mjs";
 import { fill } from "./pair_view.mjs";
-import { fullTime } from "./program_view.mjs";
+import { fullTime, switchTimeFieldLabel } from "./program_view.mjs";
 import {
   FAILURE_WINDOW_MS,
+  dropEntry,
   dropWrite,
   failureText,
   levelWrite,
   modeWrite,
   pendingWrite,
   programWrite,
+  replaceEntry,
   settleWrites,
   startWrite,
   failWrite,
@@ -24,6 +26,43 @@ const [REFUSED, TIMEOUT] = P.failures;
 const T = 1000;
 
 const states = (options) => fixtureStates(PAIR, options);
+
+test("an entry replaces the earlier one of its key; dropping it brings that one back, once", () => {
+  const map = new Map();
+  replaceEntry(map, "k", { n: 1 });
+  const middle = replaceEntry(map, "k", { n: 2 });
+  const newest = replaceEntry(map, "k", { n: 3 });
+
+  assert.equal(map.get("k"), newest);
+
+  dropEntry(map, "k", newest);
+
+  assert.equal(map.get("k"), middle);
+
+  dropEntry(map, "k", middle);
+
+  assert.equal(map.has("k"), false);
+});
+
+test("dropping an entry a newer one replaced keeps the newer one", () => {
+  const map = new Map();
+  const older = replaceEntry(map, "k", { n: 1 });
+  const newer = replaceEntry(map, "k", { n: 2 });
+
+  dropEntry(map, "k", older);
+
+  assert.equal(map.get("k"), newer);
+});
+
+test("an earlier entry keepEarlier turns down is not brought back", () => {
+  const map = new Map();
+  replaceEntry(map, "k", { n: 1 });
+  const newer = replaceEntry(map, "k", { n: 2 }, (earlier) => earlier.n !== 1);
+
+  dropEntry(map, "k", newer);
+
+  assert.equal(map.has("k"), false);
+});
 
 test("a level turns the fan on at that speed through its REST URL, each id part percent-encoded", () => {
   assert.deepEqual(levelWrite(PAIR, MIN, P), {
@@ -251,7 +290,7 @@ test("a switch time's enabled switch turns on or off through its REST URL", () =
   assert.deepEqual(programWrite(ENTRY, "enabled", true), {
     kind: "program",
     field: "enabled",
-    switchTime: 2,
+    switchTime: ENTRY.switch_time,
     id: ENTRY.enabled,
     value: true,
     url: "/switch/Bad%20Zeit/Switch%20time%202%20enabled/turn_on",
@@ -269,7 +308,7 @@ test("a switch time write lands once its entity shows the value: a switch its va
   for (const [field, value, shown] of [
     ["enabled", true, { value: true, state: "ON" }],
     ["time", "07:30", { value: fullTime("07:30"), state: fullTime("07:30") }],
-    ["level", "level 2", { value: "level 2", state: "level 2" }],
+    ["level", P.levelNames[MIN], { value: P.levelNames[MIN], state: P.levelNames[MIN] }],
   ]) {
     const writes = new Map();
     const live = states();
@@ -302,7 +341,7 @@ test("the time-program failure belongs to a switch time's enabled write, the onl
 
   assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, T), write);
 
-  for (const [field, value] of [["time", "07:30"], ["level", "level 2"]]) {
+  for (const [field, value] of [["time", "07:30"], ["level", P.levelNames[MIN]]]) {
     const other = new Map();
     const otherWrite = programWrite(ENTRY, field, value);
     startWrite(other, PROGRAM_PAIR, otherWrite, states(), P, T);
@@ -335,6 +374,8 @@ test("the time-program failure doesn't belong to a replaced level write", () => 
 test("a switch time write's toast names the switch time and its field", () => {
   const strings = { ...S, switch_time_n: "ST{n}", fields: { enabled: "on?", time: "when", level: "how" } };
 
+  const what = switchTimeFieldLabel(ENTRY.switch_time, "time", strings);
+
   assert.equal(failureText("Bad", programWrite(ENTRY, "time", "07:30"), TIMEOUT, P, strings),
-    fill(S.toast, { pair: "Bad", what: "ST2 when", reason: S.failures[TIMEOUT] }));
+    fill(S.toast, { pair: "Bad", what, reason: S.failures[TIMEOUT] }));
 });

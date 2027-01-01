@@ -1,5 +1,5 @@
 import { fill, levelLabel, modeLabel } from "./pair_view.mjs";
-import { fullTime } from "./program_view.mjs";
+import { fullTime, switchTimeFieldLabel } from "./program_view.mjs";
 
 /**
  * How long after this phone's write a pair's write_failed still belongs to it. The fan shows a write as soon as it
@@ -12,6 +12,33 @@ export const FAILURE_WINDOW_MS = 30000;
  * may fire a little before Date.now() reaches its delay, and the page would still show the time before.
  */
 export const WINDOW_TIMER_MARGIN_MS = 100;
+
+/**
+ * Keeps `entry` in `map` under `key`, over the entry there, and returns it. `entry.earlier` keeps the entry it
+ * replaced when `keepEarlier(earlier)` says so, for dropEntry, but not that one's own earlier entry: dropEntry brings
+ * back one entry at most.
+ */
+export function replaceEntry(map, key, entry, keepEarlier = () => true) {
+  const earlier = map.get(key);
+  entry.earlier = earlier !== undefined && keepEarlier(earlier) ? earlier : undefined;
+  if (entry.earlier !== undefined) {
+    entry.earlier.earlier = undefined;
+  }
+  map.set(key, entry);
+  return entry;
+}
+
+/** Forgets `entry`, unless a newer entry of its key replaced it. The entry it replaced takes its place again. */
+export function dropEntry(map, key, entry) {
+  if (map.get(key) !== entry) {
+    return;
+  }
+  if (entry.earlier === undefined) {
+    map.delete(key);
+  } else {
+    map.set(key, entry.earlier);
+  }
+}
 
 /** web_server's REST URL of entity `id` (`<domain>/[<device>/]<name>`) with `action`. */
 export function entityUrl(id, action) {
@@ -70,22 +97,12 @@ function landed(write, pair, states, protocol) {
 }
 
 /**
- * Keeps `write`, just sent for `pair`, in `writes` (a Map by fan number), replacing the pair's earlier one, `now`
- * the time in ms. The new entry keeps the one it replaced while that one's window is open, for dropWrite, but not
- * that one's own earlier entry: dropWrite brings back one write at most.
+ * Keeps `write`, just sent for `pair`, in `writes` (a Map by fan number), replacing the pair's earlier one
+ * (replaceEntry) while that one's window is open, `now` the time in ms.
  */
 export function startWrite(writes, pair, write, states, protocol, now) {
-  const earlier = writes.get(pair.fan_number);
-  const open = earlier !== undefined && now - earlier.at < FAILURE_WINDOW_MS;
-  if (open) {
-    earlier.earlier = undefined;
-  }
-  writes.set(pair.fan_number, {
-    write,
-    at: now,
-    landed: landed(write, pair, states, protocol),
-    earlier: open ? earlier : undefined,
-  });
+  const entry = { write, at: now, landed: landed(write, pair, states, protocol) };
+  replaceEntry(writes, pair.fan_number, entry, (earlier) => now - earlier.at < FAILURE_WINDOW_MS);
 }
 
 /** Marks the writes `states` show as landed. */
@@ -128,19 +145,11 @@ export function failWrite(writes, fanNumber, type, protocol, now) {
   return entry.write;
 }
 
-/**
- * Forgets `write`, one the device didn't take, unless a newer write of the pair replaced it. The pair's earlier
- * write, one `write` replaced within its window, takes its place again.
- */
+/** Forgets `write`, one the device didn't take, as dropEntry does. */
 export function dropWrite(writes, fanNumber, write) {
   const entry = writes.get(fanNumber);
-  if (entry?.write !== write) {
-    return;
-  }
-  if (entry.earlier === undefined) {
-    writes.delete(fanNumber);
-  } else {
-    writes.set(fanNumber, entry.earlier);
+  if (entry?.write === write) {
+    dropEntry(writes, fanNumber, entry);
   }
 }
 
@@ -152,7 +161,7 @@ export function failureText(label, write, reason, protocol, strings) {
   } else if (write.kind === "mode") {
     what = `${strings.mode} ${modeLabel(write.value, protocol, strings)}`;
   } else {
-    what = `${fill(strings.switch_time_n, { n: write.switchTime })} ${strings.fields[write.field]}`;
+    what = switchTimeFieldLabel(write.switchTime, write.field, strings);
   }
   return fill(strings.toast, { pair: label, what, reason: strings.failures[reason] ?? reason });
 }

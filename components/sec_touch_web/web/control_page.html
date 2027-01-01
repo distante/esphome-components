@@ -153,6 +153,7 @@ import {
   percentOfDay,
   programControls,
   programRows,
+  switchTimeFieldLabel,
   switchTimeLevelLabel,
   timeToWrite,
 } from "./program_view.mjs";
@@ -205,6 +206,7 @@ let tickTimer;
 let shownLook = "";
 let pointerDown = false;
 let renderAfterTap = false;
+let eventsOpenSince = null;
 
 document.documentElement.lang = LANGUAGE;
 document.title = STRINGS.title;
@@ -353,8 +355,10 @@ function row(pair) {
 
 /**
  * The sheet pair's switch time rows. renderProgram updates them in place, and never disables or overwrites the
- * focused time or level, so a render while the user picks one keeps the picker and the edit. The edit is sent
- * though a write to the pair started meanwhile, as a tap on a button is: only a pair gone Not Connected drops it.
+ * focused time, or the level while its pick is open, so a render while the user picks one keeps the picker and the
+ * edit. The edit is sent though a write to the pair started meanwhile, as a tap on a button is: only a pair gone Not
+ * Connected drops it. A picked level ends the pick, so the level shows the write, and the panel's value again if it
+ * fails.
  */
 function buildProgram() {
   const pair = sheetPair;
@@ -362,6 +366,7 @@ function buildProgram() {
     const nodes = { entry, item: element("li", ""), tag: element("small", ""), time: element("input", "") };
     nodes.enabled = button("", "", `enabled:${entry.switch_time}`, true, null);
     nodes.time.type = "time";
+    nodes.time.ariaLabel = switchTimeFieldLabel(entry.switch_time, "time", STRINGS);
     nodes.time.onfocus = () => (nodes.shown = nodes.time.value);
     nodes.time.onblur = () => {
       const time = timeToWrite(nodes.time.value, nodes.shown);
@@ -372,13 +377,22 @@ function buildProgram() {
       send(pair, programWrite(entry, "time", time), renderSoon);
     };
     nodes.level = element("select", "");
+    nodes.level.ariaLabel = switchTimeFieldLabel(entry.switch_time, "level", STRINGS);
+    for (const type of ["focus", "pointerdown"]) {
+      nodes.level.addEventListener(type, () => (nodes.picking = !nodes.level.disabled));
+    }
     nodes.level.onchange = () => {
+      nodes.picking = false;
       if (!viewOf(pair).connected) {
+        render();
         return;
       }
       send(pair, programWrite(entry, "level", nodes.level.value));
     };
-    nodes.level.onblur = renderSoon;
+    nodes.level.onblur = () => {
+      nodes.picking = false;
+      renderSoon();
+    };
     nodes.item.append(nodes.tag, nodes.enabled, nodes.time, nodes.level);
     return nodes;
   });
@@ -413,7 +427,7 @@ function renderProgram(view) {
   const rows = programRows(sheetPair, states, PROTOCOL, pending);
   program.className = view.pending ? "pending" : "";
   rows.forEach((row, i) => {
-    const { entry, item, tag, enabled, time, level } = programNodes[i];
+    const { entry, item, tag, enabled, time, level, picking } = programNodes[i];
     const controls = programControls(view, row);
     const mark = row.mark === null ? "" : ` · ${STRINGS[row.mark]}`;
     item.className = row.mark ?? "";
@@ -426,7 +440,7 @@ function renderProgram(view) {
       time.disabled = controls.time;
       time.value = row.time ?? "";
     }
-    if (document.activeElement !== level) {
+    if (!picking) {
       level.disabled = controls.level;
       const options = states.get(entry.level)?.option ?? (row.level === undefined ? [] : [row.level]);
       const label = (name) => switchTimeLevelLabel(name, PROTOCOL, STRINGS);
@@ -525,7 +539,7 @@ function render() {
 /** Times tick for the next panel change `now` has ahead. */
 function scheduleTick(now) {
   clearTimeout(tickTimer);
-  const delay = nextPanelChangeMs(panel, states, watches, PROTOCOL, now);
+  const delay = nextPanelChangeMs(panel, states, watches, PROTOCOL, now, eventsOpenSince);
   if (delay !== null) {
     tickTimer = setTimeout(tick, delay + WINDOW_TIMER_MARGIN_MS);
   }
@@ -534,7 +548,7 @@ function scheduleTick(now) {
 // Renders only on a change, so a tap isn't lost on a button the render rebuilds under the finger.
 function tick() {
   const now = Date.now();
-  const failed = expireWatches(watches, now);
+  const failed = expireWatches(watches, now, eventsOpenSince);
   for (const write of failed) {
     showToast(watchFailureText(write, expiryReason(write, STRINGS), STRINGS));
   }
@@ -566,7 +580,15 @@ if (emptyText !== null) {
 const hours = hourMarks(PROTOCOL).map((hour) => element("span", "", String(hour)));
 document.getElementById("hours").replaceChildren(...hours);
 render();
-new EventSource("/events").addEventListener("state", (event) => {
+const events = new EventSource("/events");
+events.onopen = () => {
+  eventsOpenSince = Date.now();
+  scheduleTick(eventsOpenSince);
+};
+events.onerror = () => {
+  eventsOpenSince = null;
+};
+events.addEventListener("state", (event) => {
   const message = JSON.parse(event.data);
   const fired = applyState(states, message);
   if (panelIds.has(message.id)) {

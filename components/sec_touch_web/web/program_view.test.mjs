@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { FIXTURE_PROTOCOL as P, FIXTURE_STRINGS as S, fixtureState } from "./fixture_protocol.mjs";
-import { levelLabel, modeLabel } from "./pair_view.mjs";
+import { fill, levelLabel, modeLabel } from "./pair_view.mjs";
 import {
+  PROGRAM_FIELDS,
   barSegments,
   fullTime,
   hourMarks,
@@ -12,6 +13,7 @@ import {
   programControls,
   programRows,
   shortTime,
+  switchTimeFieldLabel,
   switchTimeLevelLabel,
   timeToWrite,
 } from "./program_view.mjs";
@@ -141,6 +143,16 @@ test("a switch time level shows as the page's level or mode name", () => {
   assert.equal(switchTimeLevelLabel(P.levelNames[P.offLevel], P, S), levelLabel(P.offLevel, P, S));
   assert.equal(switchTimeLevelLabel(LEVEL_2, P, S), levelLabel(2, P, S));
   assert.equal(switchTimeLevelLabel(P.levelNames[5], P, S), modeLabel(P.levelNames[5], P, S));
+});
+
+test("a switch time's field is named by its switch time, then the field", () => {
+  const strings = { ...S, switch_time_n: "ST{n}", fields: { enabled: "on?", time: "when", level: "how" } };
+
+  for (const field of PROGRAM_FIELDS) {
+    const name = `${fill(strings.switch_time_n, { n: 2 })} ${strings.fields[field]}`;
+
+    assert.equal(switchTimeFieldLabel(2, field, strings), name, field);
+  }
 });
 
 test("a time entity's value shows as HH:MM, and HH:MM is written back as the panel's HH:MM:00", () => {

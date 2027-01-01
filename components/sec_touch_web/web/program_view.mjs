@@ -1,4 +1,4 @@
-import { isPageLevel, levelLabel, levelNamed, modeLabel } from "./pair_view.mjs";
+import { fill, isPageLevel, levelLabel, levelNamed, modeLabel } from "./pair_view.mjs";
 
 /** The fields of a switch time: the keys of a manifest switch_times entry and of a program row. */
 export const PROGRAM_FIELDS = ["enabled", "time", "level"];
@@ -29,6 +29,11 @@ export function fullTime(time) {
 export function switchTimeLevelLabel(name, protocol, strings) {
   const level = levelNamed(name, protocol);
   return isPageLevel(level, protocol) ? levelLabel(level, protocol, strings) : modeLabel(name, protocol, strings);
+}
+
+/** The name of `field` of switch time `switchTime` in the page's language: the toast's subject, a control's label. */
+export function switchTimeFieldLabel(switchTime, field, strings) {
+  return `${fill(strings.switch_time_n, { n: switchTime })} ${strings.fields[field]}`;
 }
 
 /** The value `states` show for `field` of switch time `entry`; a time as `HH:MM`. */

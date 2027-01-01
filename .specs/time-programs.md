@@ -82,7 +82,7 @@ sec_touch:
 | Sort order | Within a group, the v3 page sorts by `sorting_weight` (default 50), then by name, case-insensitive. |
 | `next_change` | Needs a `time:` source; none is a config error. |
 | Live-state entries | Need this hub's `fan:` entry for that pair, which polls the pair's level ID; none is a config error. |
-| `running_level` with `filters:` | With `sec_touch_web:`, a config error on a pair the control page shows when web_server serves the entity: the page matches its raw words against the level names. An entity web_server doesn't serve may keep them. |
+| `running_level` or `switch_time_in_effect` with `filters:` | With `sec_touch_web:`, a config error on a pair the control page shows when web_server serves the entity: the page matches its raw words, `running_level`'s against the level names and `switch_time_in_effect`'s against the switch time name prefix. An entity web_server doesn't serve may keep them. |
 | `time_programs_update_interval` | Positive time period. |
 | `write_failed` | Not a key here: it is a config error that points to the pair's fan, where the event sits ([readme](../components/sec_touch/readme.md#write-failures), decided in [What component and YAML shape does the control page have?](https://github.com/distante/esphome-components/issues/181)). |
 

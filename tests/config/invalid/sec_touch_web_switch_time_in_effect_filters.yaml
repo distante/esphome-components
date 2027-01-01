@@ -1,0 +1,71 @@
+# expect-error: sec_touch_web matches each shown pair's time program `switch_time_in_effect:` against its raw words, so it takes no `filters:`: remove them from the pair with fan_number 2
+
+# Pair 2's time program translates its switch time in effect text with a filter; pair 1's is plain.
+
+esphome:
+  name: sec-touch-web-stie-filters
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+time:
+  - platform: sntp
+    id: sntp_time
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+  time_programs:
+    - fan_number: 1
+      switch_times: [1]
+      switch_time_in_effect:
+        name: "Kellerraum Switch time in effect"
+    - fan_number: 2
+      switch_times: [1]
+      switch_time_in_effect:
+        name: "Küche Switch time in effect"
+        filters:
+          - map:
+              - switch time 1 -> Schaltzeit 1
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
+  - platform: sec_touch
+    fan_number: 2
+    name: "Küche"
+    write_failed:
+      name: "Küche write failed"
+
+text_sensor:
+  - platform: sec_touch
+    fan_number: 1
+    mode_text:
+      name: "Kellerraum Mode"
+  - platform: sec_touch
+    fan_number: 2
+    mode_text:
+      name: "Küche Mode"
+
+sec_touch_web:

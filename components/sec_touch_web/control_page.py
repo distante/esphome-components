@@ -31,8 +31,6 @@ PROTOCOL_CONST = "PROTOCOL"
 _TIME_PROGRAM_FAILURE = "MASK_UNREADABLE"
 # The WriteFailure member of a write the panel didn't keep, for the page's summer ventilation toast.
 _NOT_KEPT_FAILURE = "NOT_KEPT"
-# The name prefix of the live-state entities' state words in time_program_live_words.h.
-_LIVE_STATE_WORD_PREFIX = "LIVE_STATE_"
 
 
 def _load_sec_touch_module(name: str):
@@ -91,7 +89,6 @@ def parse_protocol(header_files=HEADER_FILES) -> dict:
         "timeProgramFailure": failures[failure_members.index(_TIME_PROGRAM_FAILURE)],
         "notKeptFailure": failures[failure_members.index(_NOT_KEPT_FAILURE)],
         "switchTimePrefix": header.get(header.strings, "SWITCH_TIME_NAME_PREFIX"),
-        "liveStateWords": [word for name, word in header.strings.items() if name.startswith(_LIVE_STATE_WORD_PREFIX)],
         "msPerS": header.get(header.ints, "MS_PER_S"),
         "msPerMinute": header.get(header.ints, "MS_PER_MINUTE"),
         "minutesPerHour": header.get(header.ints, "MINUTES_PER_HOUR"),

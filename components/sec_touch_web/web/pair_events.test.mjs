@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { EVENTS_GAP_MS, eventsHeard } from "./event_stream.mjs";
 import { FIXTURE_PROTOCOL as P, fixtureStream as heard } from "./fixture_protocol.mjs";
 import { failedPairWrite, pairEntityIds } from "./pair_events.mjs";
 import { FAILURE_WINDOW_MS, levelWrite, startWrite } from "./writes.mjs";
@@ -67,6 +68,19 @@ test("a write_failed of a pair this phone didn't write to, or after the window, 
   assert.equal(failedPairWrite([KITCHEN, BATH], writes, fired, P, heard(T + 1)), null);
   const late = { ...fired, id: BATH.write_failed };
   assert.equal(failedPairWrite([KITCHEN, BATH], writes, late, P, heard(T + FAILURE_WINDOW_MS)), null);
+});
+
+test("a write_failed queued behind a ping while the phone slept still belongs to this phone's write", () => {
+  const write = levelWrite(BATH, P.minNormalLevel, P);
+  const writes = writesTo(BATH, write, T);
+  const stream = heard(T);
+  const wake = T + FAILURE_WINDOW_MS + EVENTS_GAP_MS;
+
+  eventsHeard(stream, wake);
+  eventsHeard(stream, wake + 1);
+  const fired = { id: BATH.write_failed, type: REFUSED };
+
+  assert.deepEqual(failedPairWrite([KITCHEN, BATH], writes, fired, P, stream), { pair: BATH, write });
 });
 
 test("an event that is no shown pair's write_failed belongs to nothing", () => {

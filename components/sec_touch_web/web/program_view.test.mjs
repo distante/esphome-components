@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { FIXTURE_PROTOCOL as P, FIXTURE_STRINGS as S, fixtureState } from "./fixture_protocol.mjs";
+import {
+  FIXTURE_LIVE_STATE_WORDS,
+  FIXTURE_PROTOCOL as P,
+  FIXTURE_STRINGS as S,
+  fixtureState,
+} from "./fixture_protocol.mjs";
 import { fill, levelLabel, modeLabel } from "./pair_view.mjs";
 import {
   PROGRAM_FIELDS,
@@ -88,7 +93,7 @@ test("the only enabled switch time is now and nothing is next", () => {
 });
 
 test("a state word in effect, or none published yet, marks nothing", () => {
-  for (const word of [...P.liveStateWords, ""]) {
+  for (const word of [...FIXTURE_LIVE_STATE_WORDS, ""]) {
     const live = states([[1, true, "06:30", LEVEL_2], [2, true, "08:00", LEVEL_4]], word);
 
     assert.deepEqual(marks(programRows(PAIR, live, P, null)), [null, null, null], word);

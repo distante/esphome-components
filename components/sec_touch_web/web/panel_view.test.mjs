@@ -7,7 +7,7 @@ import {
   fixtureState as state,
   fixtureStream as heard,
 } from "./fixture_protocol.mjs";
-import { EVENTS_SETTLE_MS } from "./event_stream.mjs";
+import { EVENTS_GAP_MS, EVENTS_SETTLE_MS, eventsHeard } from "./event_stream.mjs";
 import { PART_SEPARATOR, fill } from "./pair_view.mjs";
 import {
   PANEL_READ_MARGIN_MS,
@@ -182,6 +182,40 @@ test("a sync whose time ran out while the page slept waits for /events after the
   watchState(watches, state(PANEL.clock_drift, 0), P);
 
   assert.equal(watches.size, 0);
+});
+
+test("a sync that landed while the phone slept ends on the drift queued behind a ping, with no failure", () => {
+  const watches = new Map();
+  const write = syncWrite(PANEL, P, NOW);
+  startWatch(watches, write);
+  const stream = heard(NOW);
+  const wake = write.until + EVENTS_GAP_MS;
+
+  eventsHeard(stream, wake);
+
+  assert.deepEqual(expireWatches(watches, stream), []);
+
+  eventsHeard(stream, wake + 1);
+  watchState(watches, state(PANEL.clock_drift, 0), P);
+
+  assert.equal(watches.size, 0);
+});
+
+test("a landed summer write reverted while the phone slept fails on the read queued behind a ping", () => {
+  const watches = new Map();
+  const write = summerWrite(PANEL, true, NOW);
+  startWatch(watches, write);
+  watchState(watches, state(PANEL.summer_ventilation, true), P);
+  const stream = heard(NOW);
+  const wake = write.until + EVENTS_GAP_MS;
+
+  eventsHeard(stream, wake);
+
+  assert.deepEqual(expireWatches(watches, stream), []);
+
+  eventsHeard(stream, wake + 1);
+
+  assert.equal(watchState(watches, state(PANEL.summer_ventilation, false), P)?.url, write.url);
 });
 
 test("a watch whose time ran out waits while /events is closed, and fails once /events has been open a while", () => {

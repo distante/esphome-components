@@ -10,12 +10,6 @@ import { fullTime, switchTimeFieldLabel } from "./program_view.mjs";
 export const FAILURE_WINDOW_MS = 30000;
 
 /**
- * How long past its time a page timer waits: a timer may fire a little before Date.now() reaches its delay, and the
- * page would still show the time before.
- */
-export const WINDOW_TIMER_MARGIN_MS = 100;
-
-/**
  * Keeps `entry` in `map` under `key`, over the entry there, and returns it. `entry.earlier` keeps the entry it
  * replaced when `keepEarlier(earlier)` says so, for dropEntry, but not that one's own earlier entry: dropEntry brings
  * back one entry at most.

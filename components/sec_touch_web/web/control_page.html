@@ -125,12 +125,13 @@ import { MANIFEST } from "./manifest.mjs";
 import { LANGUAGE, STRINGS } from "./strings.mjs";
 import { PROTOCOL } from "./protocol.mjs";
 import { emptyListText, visiblePairs } from "./hidden_pairs.mjs";
-import { eventStream } from "./event_stream.mjs";
+import { PING_INTERVAL_MS, eventStream, eventsConnecting, eventsHeard, eventsReconnectDue } from "./event_stream.mjs";
 import { applyState } from "./live_states.mjs";
 import { failedPairWrite, pairEntityIds } from "./pair_events.mjs";
 import {
   SUMMER_WATCH,
   SYNC_WATCH,
+  TIMER_MARGIN_MS,
   clockText,
   dropWatch,
   expireWatches,
@@ -171,7 +172,6 @@ import {
   stepButton,
 } from "./pair_view.mjs";
 import {
-  WINDOW_TIMER_MARGIN_MS,
   dropWrite,
   failureText,
   levelWrite,
@@ -556,7 +556,7 @@ function scheduleTick(now) {
   clearTimeout(tickTimer);
   const delay = nextPanelChangeMs(panel, states, PROTOCOL, now);
   if (delay !== null) {
-    tickTimer = setTimeout(tick, delay + WINDOW_TIMER_MARGIN_MS);
+    tickTimer = setTimeout(tick, delay + TIMER_MARGIN_MS);
   }
 }
 
@@ -600,20 +600,28 @@ if (emptyText !== null) {
 const hours = hourMarks(PROTOCOL).map((hour) => element("span", "", String(hour)));
 document.getElementById("hours").replaceChildren(...hours);
 render();
-const events = new EventSource("/events");
-events.onopen = () => {
-  stream.openSince = Date.now();
-};
-events.onerror = () => {
-  stream.openSince = null;
-};
-// Every message, a ping too, shows /events live, and may end a watched write or a write's window.
-events.addEventListener("ping", () => {
-  stream.heardAt = Date.now();
-  tick();
-});
-events.addEventListener("state", (event) => {
-  stream.heardAt = Date.now();
+let events;
+// Opens /events, anew over a stream the browser gave up or that went silent (eventsReconnectDue).
+function connectEvents() {
+  events?.close();
+  eventsConnecting(stream, Date.now());
+  events = new EventSource("/events");
+  events.onopen = () => {
+    stream.openSince = Date.now();
+  };
+  events.onerror = () => {
+    stream.openSince = null;
+  };
+  // Every message, a ping too, shows /events live, and may end a watched write or a write's window.
+  events.addEventListener("ping", () => {
+    eventsHeard(stream, Date.now());
+    tick();
+  });
+  events.addEventListener("state", onState);
+}
+
+function onState(event) {
+  eventsHeard(stream, Date.now());
   const message = JSON.parse(event.data);
   const fired = applyState(states, message);
   if (panelIds.has(message.id)) {
@@ -634,7 +642,14 @@ events.addEventListener("state", (event) => {
   }
   endWatches();
   render();
-});
+}
+
+connectEvents();
+setInterval(() => {
+  if (eventsReconnectDue(stream, events.readyState === EventSource.CLOSED, Date.now())) {
+    connectEvents();
+  }
+}, PING_INTERVAL_MS);
 </script>
   </body>
 </html>

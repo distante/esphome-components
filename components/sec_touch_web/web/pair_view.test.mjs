@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { FIXTURE_PROTOCOL as P, FIXTURE_STRINGS as S, fixtureStates } from "./fixture_protocol.mjs";
+import {
+  FIXTURE_LIVE_STATE_WORDS,
+  FIXTURE_PROTOCOL as P,
+  FIXTURE_STRINGS as S,
+  fixtureStates,
+} from "./fixture_protocol.mjs";
 import {
   PART_SEPARATOR,
   fill,
@@ -93,7 +98,7 @@ test("a running level of off rings the off level", () => {
 });
 
 test("a running level that is a mode, a live-state word or never published rings nothing", () => {
-  for (const running of [P.modes[0], ...P.liveStateWords, ""]) {
+  for (const running of [P.modes[0], ...FIXTURE_LIVE_STATE_WORDS, ""]) {
     assert.equal(view({ mode: P.automaticTimeMode, running }).ring, null, running);
   }
 });

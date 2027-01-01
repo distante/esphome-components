@@ -179,6 +179,12 @@ export function panelLook(panel, states, watches, protocol, now) {
 }
 
 /**
+ * How long past the panel's next change (nextPanelChangeMs) the page's timer waits: a timer may fire a little before
+ * Date.now() reaches its delay, and the page would still show the minute before.
+ */
+export const TIMER_MARGIN_MS = 100;
+
+/**
  * How long after `now` the panel look next changes without a message from /events: the panel clock's next minute.
  * Null without a clock.
  */

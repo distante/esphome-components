@@ -1,3 +1,6 @@
+/** What sets the parts of one line of text apart, such as a clock and its drift. */
+export const PART_SEPARATOR = " · ";
+
 /** `template` with each `{key}` replaced by `values[key]`. */
 export function fill(template, values) {
   return template.replace(/\{(\w+)\}/g, (all, key) => (key in values ? String(values[key]) : all));
@@ -172,5 +175,5 @@ export function stateText(view, protocol, strings) {
     return levelLabel(view.level, protocol, strings);
   }
   const mode = modeLabel(view.mode, protocol, strings);
-  return view.ring === null ? mode : `${mode} · ${levelLabel(view.ring, protocol, strings)}`;
+  return view.ring === null ? mode : `${mode}${PART_SEPARATOR}${levelLabel(view.ring, protocol, strings)}`;
 }

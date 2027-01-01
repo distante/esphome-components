@@ -1,4 +1,5 @@
-import { fill } from "./pair_view.mjs";
+import { deadlinePassed } from "./event_stream.mjs";
+import { PART_SEPARATOR, fill } from "./pair_view.mjs";
 import { dropEntry, entityUrl, replaceEntry } from "./writes.mjs";
 
 /**
@@ -6,12 +7,6 @@ import { dropEntry, entityUrl, replaceEntry } from "./writes.mjs";
  * fan polls and a time program block's GETs, which take seconds.
  */
 export const PANEL_READ_MARGIN_MS = 30000;
-
-/**
- * How long /events must have been open before a watched write whose time ran out fails: web_server sends every
- * entity's state right after a connect, and a page that slept gets the states it missed only once /events is back.
- */
-export const EVENTS_SETTLE_MS = 5000;
 
 /** The keys of the watched writes in `watches`: summer ventilation's, and Sync's. */
 export const SUMMER_WATCH = "summer";
@@ -57,7 +52,7 @@ export function driftText(drift, strings) {
 
 /** The panel clock `clock` (panelClock) and its drift, as the header and the Panel card show it; "" for none. */
 export function clockText(clock, strings) {
-  return clock === null ? "" : `${clock.time} · ${driftText(clock.drift, strings)}`;
+  return clock === null ? "" : `${clock.time}${PART_SEPARATOR}${driftText(clock.drift, strings)}`;
 }
 
 export function linkDown(panel, states) {
@@ -95,10 +90,10 @@ export function dropWatch(watches, watch) {
   dropEntry(watches, watch.key, watch);
 }
 
-/** The write of `key` in flight at `now`, for the spinner: null once it landed or its time is up. */
-export function watchedWrite(watches, key, now) {
+/** The write of `key` in flight, for the spinner: null once it landed or ended. */
+export function watchedWrite(watches, key) {
   const watch = watches.get(key);
-  return watch === undefined || watch.landed || now >= watch.until ? null : watch;
+  return watch === undefined || watch.landed ? null : watch;
 }
 
 /** Whether summer ventilation is on: the write in flight, else the switch. */
@@ -139,35 +134,18 @@ export function watchState(watches, message, protocol) {
 }
 
 /**
- * When `watch` next ends, in ms, with /events open since `openSince` (null while closed): at its time, else, once
- * the page saw that time pass (`expiredAt`), EVENTS_SETTLE_MS after both that and the opening, so a page that slept
- * past the time, or lost /events, first hears the states it missed. Null while /events is closed.
+ * Ends the watched writes whose time /events, as `stream` (event_stream.mjs) knows it, shows passed (deadlinePassed),
+ * and returns those that never landed: they failed. A landed summer write is still watched until then, so a later
+ * read of the old value fails it.
  */
-function watchEndMs(watch, openSince) {
-  if (watch.expiredAt === undefined) {
-    return watch.until;
-  }
-  return openSince === null ? null : Math.max(watch.expiredAt, openSince) + EVENTS_SETTLE_MS;
-}
-
-/**
- * Ends the watched writes whose time is up at `now` (watchEndMs), with /events open since `openSince` (null while
- * closed), and returns those that never landed: they failed.
- */
-export function expireWatches(watches, now, openSince) {
+export function expireWatches(watches, stream) {
   const failed = [];
   for (const [key, watch] of watches) {
-    if (now < watch.until) {
+    if (!deadlinePassed(watch.until, stream)) {
       continue;
     }
-    if (watch.landed) {
-      watches.delete(key);
-      continue;
-    }
-    watch.expiredAt ??= now;
-    const end = watchEndMs(watch, openSince);
-    if (end !== null && now >= end) {
-      watches.delete(key);
+    watches.delete(key);
+    if (!watch.landed) {
       failed.push(watch);
     }
   }
@@ -196,21 +174,19 @@ export function panelLook(panel, states, watches, protocol, now) {
     panelClock(panel, states, protocol, now),
     states.has(panel.link_problem) ? linkDown(panel, states) : null,
     summerButton(panel, states, watches),
-    watchedWrite(watches, SYNC_WATCH, now) !== null,
+    watchedWrite(watches, SYNC_WATCH) !== null,
   ]);
 }
 
 /**
- * How long after `now` the panel look next changes without a state: the panel clock's next minute, or the end of a
- * watched write (watchEndMs, with /events open since `openSince`). Null for neither.
+ * How long after `now` the panel look next changes without a message from /events: the panel clock's next minute.
+ * Null without a clock.
  */
-export function nextPanelChangeMs(panel, states, watches, protocol, now, openSince) {
-  const ends = [...watches.values()].map((watch) => watchEndMs(watch, openSince)).filter((end) => end !== null);
-  const times = ends.map((end) => end - now);
+export function nextPanelChangeMs(panel, states, protocol, now) {
   const clock = panelClock(panel, states, protocol, now);
-  if (clock !== null) {
-    const clockMs = now + clock.drift * protocol.msPerS;
-    times.push(protocol.msPerMinute - (clockMs % protocol.msPerMinute));
+  if (clock === null) {
+    return null;
   }
-  return times.length === 0 ? null : Math.max(0, Math.min(...times));
+  const clockMs = now + clock.drift * protocol.msPerS;
+  return protocol.msPerMinute - (clockMs % protocol.msPerMinute);
 }

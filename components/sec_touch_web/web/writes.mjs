@@ -1,15 +1,17 @@
+import { deadlinePassed } from "./event_stream.mjs";
 import { fill, levelLabel, modeLabel } from "./pair_view.mjs";
 import { fullTime, switchTimeFieldLabel } from "./program_view.mjs";
 
 /**
- * How long after this phone's write a pair's write_failed still belongs to it. The fan shows a write as soon as it
- * takes it; the panel's read-back, and so a failure, comes later.
+ * How long after this phone's write a pair's write_failed still belongs to it, and the write shows until it lands:
+ * until /events shows this time passed (windowOpen). The fan shows a write as soon as it takes it; the panel's
+ * read-back, and so a failure, comes later.
  */
 export const FAILURE_WINDOW_MS = 30000;
 
 /**
- * How long past its time a page timer waits (the end of FAILURE_WINDOW_MS, the panel clock's next minute): a timer
- * may fire a little before Date.now() reaches its delay, and the page would still show the time before.
+ * How long past its time a page timer waits: a timer may fire a little before Date.now() reaches its delay, and the
+ * page would still show the time before.
  */
 export const WINDOW_TIMER_MARGIN_MS = 100;
 
@@ -96,13 +98,18 @@ function landed(write, pair, states, protocol) {
   return mode === protocol.normalMode && fan?.value === true && fan?.speed_level === write.value;
 }
 
+/** Whether the failure window of `entry`, a write in `writes`, is open with /events as `stream` (event_stream.mjs). */
+function windowOpen(entry, stream) {
+  return !deadlinePassed(entry.at + FAILURE_WINDOW_MS, stream);
+}
+
 /**
- * Keeps `write`, just sent for `pair`, in `writes` (a Map by fan number), replacing the pair's earlier one
- * (replaceEntry) while that one's window is open, `now` the time in ms.
+ * Keeps `write`, just sent for `pair` at `now` (ms), in `writes` (a Map by fan number), replacing the pair's earlier
+ * one (replaceEntry) while that one's window is open with /events as `stream`.
  */
-export function startWrite(writes, pair, write, states, protocol, now) {
+export function startWrite(writes, pair, write, states, protocol, now, stream) {
   const entry = { write, at: now, landed: landed(write, pair, states, protocol) };
-  replaceEntry(writes, pair.fan_number, entry, (earlier) => now - earlier.at < FAILURE_WINDOW_MS);
+  replaceEntry(writes, pair.fan_number, entry, (earlier) => windowOpen(earlier, stream));
 }
 
 /** Marks the writes `states` show as landed. */
@@ -115,30 +122,41 @@ export function settleWrites(writes, pairs, states, protocol) {
   }
 }
 
-/** The pair's write that hasn't landed yet, for the spinner; null once it landed or failed, or the window ended. */
-export function pendingWrite(writes, fanNumber, now) {
+/**
+ * The pair's write that hasn't landed yet, for the spinner; null once it landed or failed, or its window ended with
+ * /events as `stream`.
+ */
+export function pendingWrite(writes, fanNumber, stream) {
   const entry = writes.get(fanNumber);
-  if (entry === undefined || entry.landed || entry.failed || now - entry.at >= FAILURE_WINDOW_MS) {
+  if (entry === undefined || entry.landed || entry.failed || !windowOpen(entry, stream)) {
     return null;
   }
   return entry.write;
 }
 
 /**
- * The write a write_failed of the pair, of type `type`, at `now` belongs to: this phone's last write to it, within
- * the failure window; null for none. protocol.timeProgramFailure belongs only to a switch time's enabled write: only
- * a write of the enabled mask reports it. When the last write is none, it belongs to the enabled write that one
- * replaced, if still in its window: a time or level write right after an on/off lands before its failure. It ends
- * the write's spinner, so /events' state shows, and keeps the write until the window ends or a newer write replaces
- * it: a second failure within the window belongs to it too.
+ * Which of `pairs` have a write pending (pendingWrite) with /events as `stream`, as a string that changes only when
+ * that does.
  */
-export function failWrite(writes, fanNumber, type, protocol, now) {
+export function pendingLook(writes, pairs, stream) {
+  return JSON.stringify(pairs.map((pair) => pendingWrite(writes, pair.fan_number, stream) !== null));
+}
+
+/**
+ * The write a write_failed of the pair, of type `type`, belongs to with /events as `stream`: this phone's last write
+ * to it, within the failure window; null for none. protocol.timeProgramFailure belongs only to a switch time's
+ * enabled write: only a write of the enabled mask reports it. When the last write is none, it belongs to the enabled
+ * write that one replaced, if still in its window: a time or level write right after an on/off lands before its
+ * failure. It ends the write's spinner, so /events' state shows, and keeps the write until the window ends or a newer
+ * write replaces it: a second failure within the window belongs to it too.
+ */
+export function failWrite(writes, fanNumber, type, protocol, stream) {
   const isMaskWrite = (candidate) => candidate?.write.kind === "program" && candidate.write.field === "enabled";
   let entry = writes.get(fanNumber);
   if (type === protocol.timeProgramFailure && !isMaskWrite(entry)) {
     entry = isMaskWrite(entry?.earlier) ? entry.earlier : undefined;
   }
-  if (entry === undefined || now - entry.at >= FAILURE_WINDOW_MS) {
+  if (entry === undefined || !windowOpen(entry, stream)) {
     return null;
   }
   entry.failed = true;

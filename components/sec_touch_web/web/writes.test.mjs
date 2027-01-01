@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { FIXTURE_PROTOCOL as P, FIXTURE_STRINGS as S, fixtureStates } from "./fixture_protocol.mjs";
+import { EVENTS_SETTLE_MS } from "./event_stream.mjs";
+import {
+  FIXTURE_PROTOCOL as P,
+  FIXTURE_STRINGS as S,
+  fixtureStates,
+  fixtureStream as heard,
+} from "./fixture_protocol.mjs";
 import { fill } from "./pair_view.mjs";
 import { fullTime, switchTimeFieldLabel } from "./program_view.mjs";
 import {
@@ -11,6 +17,7 @@ import {
   failureText,
   levelWrite,
   modeWrite,
+  pendingLook,
   pendingWrite,
   programWrite,
   replaceEntry,
@@ -86,112 +93,135 @@ test("a mode goes to the mode endpoint with the fan number and the encoded optio
 
 test("a write is pending until the live state shows it", () => {
   const writes = new Map();
-  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T);
+  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T, heard(T));
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T).value, TOP);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T)).value, TOP);
 
   settleWrites(writes, [PAIR], states({ speed: TOP }), P);
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T), null);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T)), null);
 });
 
 test("a level lands only once the mode text shows Normal too", () => {
   const writes = new Map();
-  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T);
+  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T, heard(T));
 
   settleWrites(writes, [PAIR], states({ speed: TOP, mode: P.automaticTimeMode }), P);
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T).value, TOP);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T)).value, TOP);
 });
 
 test("off lands when the fan is off and the mode text says Off", () => {
   const writes = new Map();
-  startWrite(writes, PAIR, levelWrite(PAIR, P.offLevel, P), states(), P, T);
+  startWrite(writes, PAIR, levelWrite(PAIR, P.offLevel, P), states(), P, T, heard(T));
 
   settleWrites(writes, [PAIR], states({ on: false, speed: TOP, mode: P.modeTextOff }), P);
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T), null);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T)), null);
 });
 
 test("a mode lands when the mode text shows it", () => {
   const writes = new Map();
-  startWrite(writes, PAIR, modeWrite(PAIR, P.modes[0], P), states(), P, T);
+  startWrite(writes, PAIR, modeWrite(PAIR, P.modes[0], P), states(), P, T, heard(T));
 
   settleWrites(writes, [PAIR], states({ mode: P.modes[0] }), P);
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T), null);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T)), null);
 });
 
 test("a write the live state already shows is not pending", () => {
   const writes = new Map();
 
-  startWrite(writes, PAIR, levelWrite(PAIR, MIN, P), states({ speed: MIN }), P, T);
+  startWrite(writes, PAIR, levelWrite(PAIR, MIN, P), states({ speed: MIN }), P, T, heard(T));
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T), null);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T)), null);
 });
 
 test("a write stops being pending when the failure window ends", () => {
   const writes = new Map();
-  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T);
+  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T, heard(T));
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T + FAILURE_WINDOW_MS), null);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T + FAILURE_WINDOW_MS)), null);
+});
+
+test("the pending look changes when a pair's write lands or its window ends, and only then", () => {
+  const writes = new Map();
+  const other = { ...PAIR, fan_number: PAIR.fan_number + 1 };
+  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T, heard(T));
+  const pending = pendingLook(writes, [PAIR, other], heard(T));
+
+  assert.notEqual(pending, pendingLook(writes, [PAIR, other], heard(T + FAILURE_WINDOW_MS)));
+  assert.equal(pending, pendingLook(writes, [PAIR, other], heard(T + FAILURE_WINDOW_MS - 1)));
+
+  settleWrites(writes, [PAIR], states({ speed: TOP }), P);
+
+  assert.notEqual(pending, pendingLook(writes, [PAIR, other], heard(T)));
 });
 
 test("a failure within the window belongs to the write, landed or not, each time", () => {
   const writes = new Map();
   const write = modeWrite(PAIR, P.modes[0], P);
-  startWrite(writes, PAIR, write, states(), P, T);
+  startWrite(writes, PAIR, write, states(), P, T, heard(T));
   settleWrites(writes, [PAIR], states({ mode: P.modes[0] }), P);
 
-  assert.equal(failWrite(writes, PAIR.fan_number, REFUSED, P, T + 1), write);
-  assert.equal(failWrite(writes, PAIR.fan_number, TIMEOUT, P, T + FAILURE_WINDOW_MS - 1), write);
+  assert.equal(failWrite(writes, PAIR.fan_number, REFUSED, P, heard(T + 1)), write);
+  assert.equal(failWrite(writes, PAIR.fan_number, TIMEOUT, P, heard(T + FAILURE_WINDOW_MS - 1)), write);
 });
 
 test("a failure ends the write's spinner", () => {
   const writes = new Map();
-  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T);
+  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T, heard(T));
 
-  failWrite(writes, PAIR.fan_number, REFUSED, P, T + 1);
+  failWrite(writes, PAIR.fan_number, REFUSED, P, heard(T + 1));
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T + 2), null);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T + 2)), null);
 });
 
 test("a failure only time-program writes report belongs to no level or mode write and keeps its spinner", () => {
   const writes = new Map();
   const write = levelWrite(PAIR, TOP, P);
-  startWrite(writes, PAIR, write, states(), P, T);
+  startWrite(writes, PAIR, write, states(), P, T, heard(T));
 
-  assert.equal(failWrite(writes, PAIR.fan_number, P.timeProgramFailure, P, T + 1), null);
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T + 2), write);
+  assert.equal(failWrite(writes, PAIR.fan_number, P.timeProgramFailure, P, heard(T + 1)), null);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T + 2)), write);
 });
 
 test("a failure after a newer write belongs to the newer one", () => {
   const writes = new Map();
-  startWrite(writes, PAIR, levelWrite(PAIR, MIN, P), states(), P, T);
-  failWrite(writes, PAIR.fan_number, REFUSED, P, T + 1);
+  startWrite(writes, PAIR, levelWrite(PAIR, MIN, P), states(), P, T, heard(T));
+  failWrite(writes, PAIR.fan_number, REFUSED, P, heard(T + 1));
   const newer = levelWrite(PAIR, TOP, P);
 
-  startWrite(writes, PAIR, newer, states(), P, T + 2);
+  startWrite(writes, PAIR, newer, states(), P, T + 2, heard(T + 2));
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T + 3), newer);
-  assert.equal(failWrite(writes, PAIR.fan_number, REFUSED, P, T + 4), newer);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T + 3)), newer);
+  assert.equal(failWrite(writes, PAIR.fan_number, REFUSED, P, heard(T + 4)), newer);
+});
+
+test("a failure that comes on a reconnect past the window's time, before /events settled, belongs to the write", () => {
+  const writes = new Map();
+  const write = levelWrite(PAIR, TOP, P);
+  startWrite(writes, PAIR, write, states(), P, T, heard(T));
+  const reopened = T + FAILURE_WINDOW_MS + P.msPerMinute;
+
+  assert.equal(failWrite(writes, PAIR.fan_number, REFUSED, P, { openSince: reopened, heardAt: reopened }), write);
 });
 
 test("a failure after the window, or for a pair this phone didn't write, belongs to no write", () => {
   const writes = new Map();
-  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T);
+  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T, heard(T));
 
-  assert.equal(failWrite(writes, PAIR.fan_number + 1, REFUSED, P, T), null);
-  assert.equal(failWrite(writes, PAIR.fan_number, REFUSED, P, T + FAILURE_WINDOW_MS), null);
+  assert.equal(failWrite(writes, PAIR.fan_number + 1, REFUSED, P, heard(T)), null);
+  assert.equal(failWrite(writes, PAIR.fan_number, REFUSED, P, heard(T + FAILURE_WINDOW_MS)), null);
 });
 
 test("a new write replaces the pair's earlier one", () => {
   const writes = new Map();
-  startWrite(writes, PAIR, levelWrite(PAIR, MIN, P), states(), P, T);
+  startWrite(writes, PAIR, levelWrite(PAIR, MIN, P), states(), P, T, heard(T));
 
-  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T + 1);
+  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T + 1, heard(T + 1));
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T + 1).value, TOP);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T + 1)).value, TOP);
 });
 
 test("the failure text names the pair, the write and the reason", () => {
@@ -220,43 +250,43 @@ test("a reason the strings don't name shows as it is", () => {
 test("a dropped write is gone: not pending, no failure belongs to it", () => {
   const writes = new Map();
   const write = levelWrite(PAIR, TOP, P);
-  startWrite(writes, PAIR, write, states(), P, T);
+  startWrite(writes, PAIR, write, states(), P, T, heard(T));
 
   dropWrite(writes, PAIR.fan_number, write);
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T), null);
-  assert.equal(failWrite(writes, PAIR.fan_number, REFUSED, P, T), null);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T)), null);
+  assert.equal(failWrite(writes, PAIR.fan_number, REFUSED, P, heard(T)), null);
 });
 
 test("dropping a write the pair's newer write replaced keeps the newer one", () => {
   const writes = new Map();
   const older = levelWrite(PAIR, MIN, P);
-  startWrite(writes, PAIR, older, states(), P, T);
-  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T);
+  startWrite(writes, PAIR, older, states(), P, T, heard(T));
+  startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T, heard(T));
 
   dropWrite(writes, PAIR.fan_number, older);
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T).value, TOP);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T)).value, TOP);
 });
 
 test("dropping the pair's newer write brings back the earlier one it replaced: pending, failures belong to it", () => {
   const writes = new Map();
   const earlier = modeWrite(PAIR, P.modes[0], P);
   const newer = levelWrite(PAIR, TOP, P);
-  startWrite(writes, PAIR, earlier, states(), P, T);
-  startWrite(writes, PAIR, newer, states(), P, T + 1);
+  startWrite(writes, PAIR, earlier, states(), P, T, heard(T));
+  startWrite(writes, PAIR, newer, states(), P, T + 1, heard(T + 1));
 
   dropWrite(writes, PAIR.fan_number, newer);
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T + 2), earlier);
-  assert.equal(failWrite(writes, PAIR.fan_number, REFUSED, P, T + 2), earlier);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T + 2)), earlier);
+  assert.equal(failWrite(writes, PAIR.fan_number, REFUSED, P, heard(T + 2)), earlier);
 });
 
 test("an earlier write whose window ended by the newer write is not brought back", () => {
   const writes = new Map();
   const newer = levelWrite(PAIR, TOP, P);
-  startWrite(writes, PAIR, levelWrite(PAIR, MIN, P), states(), P, T);
-  startWrite(writes, PAIR, newer, states(), P, T + FAILURE_WINDOW_MS);
+  startWrite(writes, PAIR, levelWrite(PAIR, MIN, P), states(), P, T, heard(T));
+  startWrite(writes, PAIR, newer, states(), P, T + FAILURE_WINDOW_MS, heard(T + FAILURE_WINDOW_MS));
 
   dropWrite(writes, PAIR.fan_number, newer);
 
@@ -267,9 +297,9 @@ test("only the last earlier write comes back: dropping it too forgets the pair's
   const writes = new Map();
   const middle = levelWrite(PAIR, TOP, P);
   const newest = modeWrite(PAIR, P.modes[0], P);
-  startWrite(writes, PAIR, levelWrite(PAIR, MIN, P), states(), P, T);
-  startWrite(writes, PAIR, middle, states(), P, T + 1);
-  startWrite(writes, PAIR, newest, states(), P, T + 2);
+  startWrite(writes, PAIR, levelWrite(PAIR, MIN, P), states(), P, T, heard(T));
+  startWrite(writes, PAIR, middle, states(), P, T + 1, heard(T + 1));
+  startWrite(writes, PAIR, newest, states(), P, T + 2, heard(T + 2));
 
   dropWrite(writes, PAIR.fan_number, newest);
   dropWrite(writes, PAIR.fan_number, middle);
@@ -285,6 +315,22 @@ const ENTRY = {
 };
 const PROGRAM_PAIR = { ...PAIR, switch_times: [ENTRY] };
 const [, , UNMASKED] = P.failures;
+
+test("a write keeps its pending value past the window until /events, open a while, sends a message after it", () => {
+  for (const write of [levelWrite(PAIR, TOP, P), programWrite(ENTRY, "time", "07:30")]) {
+    const writes = new Map();
+    startWrite(writes, PROGRAM_PAIR, write, states(), P, T, heard(T));
+    const end = T + FAILURE_WINDOW_MS;
+    const reopened = end + P.msPerMinute;
+
+    assert.equal(pendingWrite(writes, PAIR.fan_number, heard(end - 1)), write, write.kind);
+    assert.equal(pendingWrite(writes, PAIR.fan_number, { openSince: null, heardAt: end }), write, write.kind);
+    const unsettled = { openSince: reopened, heardAt: reopened + EVENTS_SETTLE_MS - 1 };
+    assert.equal(pendingWrite(writes, PAIR.fan_number, unsettled), write, write.kind);
+    const settled = { openSince: reopened, heardAt: reopened + EVENTS_SETTLE_MS };
+    assert.equal(pendingWrite(writes, PAIR.fan_number, settled), null, write.kind);
+  }
+});
 
 test("a switch time's enabled switch turns on or off through its REST URL", () => {
   assert.deepEqual(programWrite(ENTRY, "enabled", true), {
@@ -312,42 +358,42 @@ test("a switch time write lands once its entity shows the value: a switch its va
   ]) {
     const writes = new Map();
     const live = states();
-    startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, field, value), live, P, T);
+    startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, field, value), live, P, T, heard(T));
 
-    assert.equal(pendingWrite(writes, PAIR.fan_number, T).value, value, field);
+    assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T)).value, value, field);
 
     live.set(ENTRY[field], { id: ENTRY[field], ...shown });
     settleWrites(writes, [PROGRAM_PAIR], live, P);
 
-    assert.equal(pendingWrite(writes, PAIR.fan_number, T), null, field);
+    assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T)), null, field);
   }
 });
 
 test("a switch time write doesn't land on another time with the same hour", () => {
   const writes = new Map();
   const live = states();
-  startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, "time", "07:30"), live, P, T);
+  startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, "time", "07:30"), live, P, T, heard(T));
 
   live.set(ENTRY.time, { id: ENTRY.time, value: fullTime("07:31"), state: fullTime("07:31") });
   settleWrites(writes, [PROGRAM_PAIR], live, P);
 
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T).value, "07:30");
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T)).value, "07:30");
 });
 
 test("the time-program failure belongs to a switch time's enabled write, the only one that writes the mask", () => {
   const writes = new Map();
   const write = programWrite(ENTRY, "enabled", true);
-  startWrite(writes, PROGRAM_PAIR, write, states(), P, T);
+  startWrite(writes, PROGRAM_PAIR, write, states(), P, T, heard(T));
 
-  assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, T), write);
+  assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, heard(T)), write);
 
   for (const [field, value] of [["time", "07:30"], ["level", P.levelNames[MIN]]]) {
     const other = new Map();
     const otherWrite = programWrite(ENTRY, field, value);
-    startWrite(other, PROGRAM_PAIR, otherWrite, states(), P, T);
+    startWrite(other, PROGRAM_PAIR, otherWrite, states(), P, T, heard(T));
 
-    assert.equal(failWrite(other, PAIR.fan_number, UNMASKED, P, T + 1), null, field);
-    assert.equal(pendingWrite(other, PAIR.fan_number, T + 2), otherWrite, field);
+    assert.equal(failWrite(other, PAIR.fan_number, UNMASKED, P, heard(T + 1)), null, field);
+    assert.equal(pendingWrite(other, PAIR.fan_number, heard(T + 2)), otherWrite, field);
   }
 });
 
@@ -355,20 +401,20 @@ test("the time-program failure belongs to an enabled write a time or level write
   const writes = new Map();
   const enabled = programWrite(ENTRY, "enabled", true);
   const time = programWrite(ENTRY, "time", "07:30");
-  startWrite(writes, PROGRAM_PAIR, enabled, states(), P, T);
-  startWrite(writes, PROGRAM_PAIR, time, states(), P, T + 1);
+  startWrite(writes, PROGRAM_PAIR, enabled, states(), P, T, heard(T));
+  startWrite(writes, PROGRAM_PAIR, time, states(), P, T + 1, heard(T + 1));
 
-  assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, T + 2), enabled);
-  assert.equal(pendingWrite(writes, PAIR.fan_number, T + 3), time);
-  assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, T + FAILURE_WINDOW_MS), null);
+  assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, heard(T + 2)), enabled);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T + 3)), time);
+  assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, heard(T + FAILURE_WINDOW_MS)), null);
 });
 
 test("the time-program failure doesn't belong to a replaced level write", () => {
   const writes = new Map();
-  startWrite(writes, PROGRAM_PAIR, levelWrite(PAIR, TOP, P), states(), P, T);
-  startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, "time", "07:30"), states(), P, T + 1);
+  startWrite(writes, PROGRAM_PAIR, levelWrite(PAIR, TOP, P), states(), P, T, heard(T));
+  startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, "time", "07:30"), states(), P, T + 1, heard(T + 1));
 
-  assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, T + 2), null);
+  assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, heard(T + 2)), null);
 });
 
 test("a switch time write's toast names the switch time and its field", () => {

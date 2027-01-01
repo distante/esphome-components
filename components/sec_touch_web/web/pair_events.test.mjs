@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { FIXTURE_PROTOCOL as P } from "./fixture_protocol.mjs";
+import { FIXTURE_PROTOCOL as P, fixtureStream as heard } from "./fixture_protocol.mjs";
 import { failedPairWrite, pairEntityIds } from "./pair_events.mjs";
 import { FAILURE_WINDOW_MS, levelWrite, startWrite } from "./writes.mjs";
 
@@ -40,7 +40,7 @@ test("a pair's name is no entity id, even one shaped like an id", () => {
 
 function writesTo(pair, write, at) {
   const writes = new Map();
-  startWrite(writes, pair, write, new Map(), P, at);
+  startWrite(writes, pair, write, new Map(), P, at, heard(at));
   return writes;
 }
 
@@ -50,23 +50,23 @@ test("a fired write_failed belongs to its pair and to this phone's write to it w
 
   const fired = { id: BATH.write_failed, type: REFUSED };
 
-  assert.deepEqual(failedPairWrite([KITCHEN, BATH], writes, fired, P, T + 1), { pair: BATH, write });
+  assert.deepEqual(failedPairWrite([KITCHEN, BATH], writes, fired, P, heard(T + 1)), { pair: BATH, write });
 });
 
 test("a write_failed only time-program writes report belongs to no write", () => {
   const writes = writesTo(BATH, levelWrite(BATH, P.minNormalLevel, P), T);
   const fired = { id: BATH.write_failed, type: P.timeProgramFailure };
 
-  assert.equal(failedPairWrite([KITCHEN, BATH], writes, fired, P, T + 1), null);
+  assert.equal(failedPairWrite([KITCHEN, BATH], writes, fired, P, heard(T + 1)), null);
 });
 
 test("a write_failed of a pair this phone didn't write to, or after the window, belongs to nothing", () => {
   const writes = writesTo(BATH, levelWrite(BATH, P.minNormalLevel, P), T);
   const fired = { id: KITCHEN.write_failed, type: REFUSED };
 
-  assert.equal(failedPairWrite([KITCHEN, BATH], writes, fired, P, T + 1), null);
+  assert.equal(failedPairWrite([KITCHEN, BATH], writes, fired, P, heard(T + 1)), null);
   const late = { ...fired, id: BATH.write_failed };
-  assert.equal(failedPairWrite([KITCHEN, BATH], writes, late, P, T + FAILURE_WINDOW_MS), null);
+  assert.equal(failedPairWrite([KITCHEN, BATH], writes, late, P, heard(T + FAILURE_WINDOW_MS)), null);
 });
 
 test("an event that is no shown pair's write_failed belongs to nothing", () => {
@@ -74,5 +74,5 @@ test("an event that is no shown pair's write_failed belongs to nothing", () => {
 
   const fired = { id: "event/Other write failed", type: REFUSED };
 
-  assert.equal(failedPairWrite([KITCHEN, BATH], writes, fired, P, T), null);
+  assert.equal(failedPairWrite([KITCHEN, BATH], writes, fired, P, heard(T)), null);
 });

@@ -1,0 +1,77 @@
+# The entities the control page matches against their raw words may keep their filters while web_server doesn't
+# serve them: the page never reads them. Here the switch time in effect, the clock drift and the link problem sensor
+# are internal and filtered.
+# The wifi credentials are placeholders: the build never connects.
+
+esphome:
+  name: sec-touch-web-unserved-filters
+
+esp32:
+  board: esp32dev
+
+logger:
+  # Compiles every ESP_LOG* call, so the compile test sees -Wformat warnings.
+  level: VERY_VERBOSE
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+    components: [sec_touch, sec_touch_web]
+
+wifi:
+  ssid: "fixture"
+  password: "fixture-password"
+
+web_server:
+  version: 3
+
+time:
+  - platform: sntp
+    id: sntp_time
+
+uart:
+  id: sec_touch_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 28800
+
+sec_touch:
+  uart_id: sec_touch_uart
+  link_problem:
+    name: "Link Problem"
+    internal: true
+    filters:
+      - delayed_on: 10s
+  time_programs:
+    - fan_number: 1
+      switch_times: [1]
+      switch_time_in_effect:
+        name: "Kellerraum Switch time in effect"
+        internal: true
+        filters:
+          - map:
+              - switch time 1 -> Schaltzeit 1
+
+fan:
+  - platform: sec_touch
+    fan_number: 1
+    name: "Kellerraum"
+    write_failed:
+      name: "Kellerraum write failed"
+
+text_sensor:
+  - platform: sec_touch
+    fan_number: 1
+    mode_text:
+      name: "Kellerraum Mode"
+
+sensor:
+  - platform: sec_touch
+    clock_drift:
+      name: "Panel Clock Drift"
+      internal: true
+      filters:
+        - multiply: 2
+
+sec_touch_web:

@@ -125,6 +125,7 @@ import { MANIFEST } from "./manifest.mjs";
 import { LANGUAGE, STRINGS } from "./strings.mjs";
 import { PROTOCOL } from "./protocol.mjs";
 import { emptyListText, visiblePairs } from "./hidden_pairs.mjs";
+import { eventStream } from "./event_stream.mjs";
 import { applyState } from "./live_states.mjs";
 import { failedPairWrite, pairEntityIds } from "./pair_events.mjs";
 import {
@@ -158,6 +159,7 @@ import {
   timeToWrite,
 } from "./program_view.mjs";
 import {
+  PART_SEPARATOR,
   fill,
   levelButtons,
   levelLabel,
@@ -169,12 +171,12 @@ import {
   stepButton,
 } from "./pair_view.mjs";
 import {
-  FAILURE_WINDOW_MS,
   WINDOW_TIMER_MARGIN_MS,
   dropWrite,
   failureText,
   levelWrite,
   modeWrite,
+  pendingLook,
   pendingWrite,
   programWrite,
   settleWrites,
@@ -206,7 +208,7 @@ let tickTimer;
 let shownLook = "";
 let pointerDown = false;
 let renderAfterTap = false;
-let eventsOpenSince = null;
+const stream = eventStream();
 
 document.documentElement.lang = LANGUAGE;
 document.title = STRINGS.title;
@@ -261,11 +263,12 @@ for (const type of ["pointerup", "pointercancel"]) {
   }, true);
 }
 
+/** Focuses the control `key` names where it is: scrolling it into view would move the sheet on every render. */
 function focusKey(key) {
-  [...document.querySelectorAll("[data-key]")].find((node) => node.dataset.key === key)?.focus();
+  [...document.querySelectorAll("[data-key]")].find((node) => node.dataset.key === key)?.focus({ preventScroll: true });
 }
 
-const viewOf = (pair) => pairView(pair, states, PROTOCOL, pendingWrite(writes, pair.fan_number, Date.now()));
+const viewOf = (pair) => pairView(pair, states, PROTOCOL, pendingWrite(writes, pair.fan_number, stream));
 
 function showToast(text) {
   toast.textContent = text;
@@ -291,8 +294,7 @@ function post(write, unsent) {
 
 /** Sends `write` to `pair`, then draws it with `draw`: renderSoon from a blur. */
 function send(pair, write, draw = render) {
-  startWrite(writes, pair, write, states, PROTOCOL, Date.now());
-  setTimeout(render, FAILURE_WINDOW_MS + WINDOW_TIMER_MARGIN_MS);
+  startWrite(writes, pair, write, states, PROTOCOL, Date.now(), stream);
   draw();
   post(write, () => {
     dropWrite(writes, pair.fan_number, write);
@@ -355,10 +357,10 @@ function row(pair) {
 
 /**
  * The sheet pair's switch time rows. renderProgram updates them in place, and never disables or overwrites the
- * focused time, or the level while its pick is open, so a render while the user picks one keeps the picker and the
- * edit. The edit is sent though a write to the pair started meanwhile, as a tap on a button is: only a pair gone Not
- * Connected drops it. A picked level ends the pick, so the level shows the write, and the panel's value again if it
- * fails.
+ * time while it is edited, or the level while its pick is open, so a render while the user picks one keeps the picker
+ * and the edit. The edit is sent though a write to the pair started meanwhile, as a tap on a button is: only a pair
+ * gone Not Connected drops it. A blur ends the edit and a picked level the pick, so each shows the write, and the
+ * panel's value again if it fails: a time blurred by the window losing the focus stays document.activeElement.
  */
 function buildProgram() {
   const pair = sheetPair;
@@ -367,8 +369,16 @@ function buildProgram() {
     nodes.enabled = button("", "", `enabled:${entry.switch_time}`, true, null);
     nodes.time.type = "time";
     nodes.time.ariaLabel = switchTimeFieldLabel(entry.switch_time, "time", STRINGS);
-    nodes.time.onfocus = () => (nodes.shown = nodes.time.value);
+    nodes.time.onfocus = () => {
+      nodes.editing = true;
+      nodes.shown = nodes.time.value;
+    };
+    // A time the window's blur ended stays the active element, and the render that disables it blurs it again.
     nodes.time.onblur = () => {
+      if (!nodes.editing) {
+        return;
+      }
+      nodes.editing = false;
       const time = timeToWrite(nodes.time.value, nodes.shown);
       if (time === null || !viewOf(pair).connected) {
         renderSoon();
@@ -423,20 +433,20 @@ function renderBar(rows) {
 function renderProgram(view) {
   const program = document.getElementById("program");
   program.hidden = programNodes.length === 0;
-  const pending = pendingWrite(writes, sheetPair.fan_number, Date.now());
+  const pending = pendingWrite(writes, sheetPair.fan_number, stream);
   const rows = programRows(sheetPair, states, PROTOCOL, pending);
   program.className = view.pending ? "pending" : "";
   rows.forEach((row, i) => {
-    const { entry, item, tag, enabled, time, level, picking } = programNodes[i];
+    const { entry, item, tag, enabled, time, level, editing, picking } = programNodes[i];
     const controls = programControls(view, row);
-    const mark = row.mark === null ? "" : ` · ${STRINGS[row.mark]}`;
+    const mark = row.mark === null ? "" : `${PART_SEPARATOR}${STRINGS[row.mark]}`;
     item.className = row.mark ?? "";
     tag.textContent = `${fill(STRINGS.switch_time_n, { n: row.switchTime })}${mark}`;
     enabled.textContent = row.enabled === undefined ? "" : row.enabled ? STRINGS.on : STRINGS.off;
     enabled.ariaPressed = String(row.enabled === true);
     enabled.ariaDisabled = String(controls.enabled);
     enabled.onclick = controls.enabled ? null : () => send(sheetPair, programWrite(entry, "enabled", !row.enabled));
-    if (document.activeElement !== time) {
+    if (!editing) {
       time.disabled = controls.time;
       time.value = row.time ?? "";
     }
@@ -495,12 +505,12 @@ function renderSummer() {
   document.getElementById("summer").replaceChildren(item);
 }
 
-function renderPanel(clock, now) {
+function renderPanel(clock) {
   const lines = [];
   if (clock !== null || panel.sync_clock !== undefined) {
     const parts = [element("small", "", clockText(clock, STRINGS))];
     if (panel.sync_clock !== undefined) {
-      const pending = watchedWrite(watches, SYNC_WATCH, now) !== null;
+      const pending = watchedWrite(watches, SYNC_WATCH) !== null;
       parts.push(button(STRINGS.sync, pending ? "pending" : "", SYNC_WATCH, pending,
         () => sendWatched(syncWrite(panel, PROTOCOL, Date.now()))));
     }
@@ -515,6 +525,11 @@ function renderPanel(clock, now) {
   card.replaceChildren(element("h3", "", STRINGS.panel), ...lines);
 }
 
+/** What the page shows that can change without a render of its own: the panel, and which pairs have a write pending. */
+function pageLook(now) {
+  return panelLook(panel, states, watches, PROTOCOL, now) + pendingLook(writes, pairs, stream);
+}
+
 function render() {
   const now = Date.now();
   const focused = document.activeElement?.dataset.key;
@@ -522,11 +537,11 @@ function render() {
   const down = linkDown(panel, states);
   document.body.classList.toggle("down", down);
   document.getElementById("banner").hidden = !down;
-  shownLook = panelLook(panel, states, watches, PROTOCOL, now);
+  shownLook = pageLook(now);
   document.getElementById("clock").textContent = clockText(clock, STRINGS);
   renderSummer();
   document.getElementById("pairs").replaceChildren(...pairs.map(row));
-  renderPanel(clock, now);
+  renderPanel(clock);
   if (sheetPair !== null) {
     renderSheet();
   }
@@ -539,20 +554,25 @@ function render() {
 /** Times tick for the next panel change `now` has ahead. */
 function scheduleTick(now) {
   clearTimeout(tickTimer);
-  const delay = nextPanelChangeMs(panel, states, watches, PROTOCOL, now, eventsOpenSince);
+  const delay = nextPanelChangeMs(panel, states, PROTOCOL, now);
   if (delay !== null) {
     tickTimer = setTimeout(tick, delay + WINDOW_TIMER_MARGIN_MS);
   }
 }
 
-// Renders only on a change, so a tap isn't lost on a button the render rebuilds under the finger.
-function tick() {
-  const now = Date.now();
-  const failed = expireWatches(watches, now, eventsOpenSince);
+/** Ends the watched writes /events shows past their time, with a toast for each that failed; whether one did. */
+function endWatches() {
+  const failed = expireWatches(watches, stream);
   for (const write of failed) {
     showToast(watchFailureText(write, expiryReason(write, STRINGS), STRINGS));
   }
-  if (failed.length > 0 || panelLook(panel, states, watches, PROTOCOL, now) !== shownLook) {
+  return failed.length > 0;
+}
+
+// Renders only on a change, so a tap isn't lost on a button the render rebuilds under the finger.
+function tick() {
+  const now = Date.now();
+  if (endWatches() || pageLook(now) !== shownLook) {
     render();
   } else {
     scheduleTick(now);
@@ -582,35 +602,37 @@ document.getElementById("hours").replaceChildren(...hours);
 render();
 const events = new EventSource("/events");
 events.onopen = () => {
-  eventsOpenSince = Date.now();
-  scheduleTick(eventsOpenSince);
+  stream.openSince = Date.now();
 };
 events.onerror = () => {
-  eventsOpenSince = null;
+  stream.openSince = null;
 };
+// Every message, a ping too, shows /events live, and may end a watched write or a write's window.
+events.addEventListener("ping", () => {
+  stream.heardAt = Date.now();
+  tick();
+});
 events.addEventListener("state", (event) => {
+  stream.heardAt = Date.now();
   const message = JSON.parse(event.data);
   const fired = applyState(states, message);
   if (panelIds.has(message.id)) {
-    const now = Date.now();
     const failed = watchState(watches, message, PROTOCOL);
     if (failed !== null) {
       showToast(watchFailureText(failed, STRINGS.failures[PROTOCOL.notKeptFailure], STRINGS));
     }
-    // Every global settings poll publishes the drift: most change nothing the page shows.
-    if (panelLook(panel, states, watches, PROTOCOL, now) !== shownLook) {
-      render();
-    }
-    return;
   }
   if (!shownIds.has(message.id)) {
+    // Every global settings poll publishes the drift: most change nothing the page shows.
+    tick();
     return;
   }
   settleWrites(writes, pairs, states, PROTOCOL);
-  const failure = fired && failedPairWrite(pairs, writes, fired, PROTOCOL, Date.now());
+  const failure = fired && failedPairWrite(pairs, writes, fired, PROTOCOL, stream);
   if (failure) {
     showToast(failureText(viewOf(failure.pair).label, failure.write, fired.type, PROTOCOL, STRINGS));
   }
+  endWatches();
   render();
 });
 </script>

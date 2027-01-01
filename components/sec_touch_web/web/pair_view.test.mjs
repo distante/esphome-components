@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { FIXTURE_PROTOCOL as P, FIXTURE_STRINGS as S, fixtureStates } from "./fixture_protocol.mjs";
 import {
+  PART_SEPARATOR,
   fill,
   levelButtons,
   levelLabel,
@@ -25,8 +26,6 @@ const PAIR = {
 };
 const MIN = P.minNormalLevel;
 const TOP = P.maxNormalLevel;
-/** Made-up words the running level sensor shows when no level runs, like time_program_live_model.h's LIVE_STATE_*. */
-const LIVE_STATE_WORDS = ["idle", "clash"];
 
 const states = (options) => fixtureStates(PAIR, options);
 
@@ -94,7 +93,7 @@ test("a running level of off rings the off level", () => {
 });
 
 test("a running level that is a mode, a live-state word or never published rings nothing", () => {
-  for (const running of [P.modes[0], ...LIVE_STATE_WORDS, ""]) {
+  for (const running of [P.modes[0], ...P.liveStateWords, ""]) {
     assert.equal(view({ mode: P.automaticTimeMode, running }).ring, null, running);
   }
 });
@@ -239,7 +238,9 @@ test("the state text names the level, the mode, off or not connected", () => {
 test("in Automatik Zeit the state text adds the running level", () => {
   const v = view({ mode: P.automaticTimeMode, running: P.levelNames[MIN] });
 
-  assert.equal(stateText(v, P, S), `${S.modes[P.automaticTimeMode]} · ${fill(S.level_n, { level: MIN })}`);
+  const running = fill(S.level_n, { level: MIN });
+
+  assert.equal(stateText(v, P, S), `${S.modes[P.automaticTimeMode]}${PART_SEPARATOR}${running}`);
 });
 
 test("a mode text the strings don't name shows as it is", () => {

@@ -21,6 +21,7 @@ export const FIXTURE_PROTOCOL = {
   timeProgramFailure: "unmasked",
   notKeptFailure: "unkept",
   switchTimePrefix: "slot ",
+  liveStateWords: ["idle", "stalled", "clash"],
   // The real units: the pages compute with the phone's Date, which counts in them.
   msPerS: 1000,
   msPerMinute: 60000,
@@ -51,6 +52,11 @@ export const FIXTURE_STRINGS = {
   sync: "SYNC",
   clock_unchanged: "unchanged",
 };
+
+/** An /events stream (event_stream.mjs) open since long before, whose last message came at `heardAt`. */
+export function fixtureStream(heardAt) {
+  return { openSince: -Infinity, heardAt };
+}
 
 /** A /events state of entity `id` showing `value`. */
 export function fixtureState(id, value) {

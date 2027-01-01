@@ -103,6 +103,7 @@ def test_the_protocol_is_read_from_the_headers(headers: dict) -> None:
     edit(headers["property_write.h"], '"not_kept"', '"kept_old"')
     edit(headers["property_write.h"], '"mask_unreadable"', '"mask_lost"')
     edit(headers["time_program_live_words.h"], '"switch time "', '"slot "')
+    edit(headers["time_program_live_words.h"], '"not running"', '"idle"')
 
     protocol = parse_protocol(headers.values())
 
@@ -120,6 +121,7 @@ def test_the_protocol_is_read_from_the_headers(headers: dict) -> None:
     assert "kept_old" in protocol["failures"]
     assert protocol["timeProgramFailure"] == "mask_lost"
     assert protocol.get("switchTimePrefix") == "slot "
+    assert protocol.get("liveStateWords") == ["none", "idle", "conflict"]
 
 
 def test_the_time_units_and_panel_timings_are_read_from_the_headers(headers: dict) -> None:

@@ -87,10 +87,12 @@ test("the only enabled switch time is now and nothing is next", () => {
   assert.deepEqual(marks(programRows(PAIR, live, P, null)), ["now", null, null]);
 });
 
-test("a state word in effect marks nothing", () => {
-  const live = states([[1, true, "06:30", LEVEL_2], [2, true, "08:00", LEVEL_4]], "not running");
+test("a state word in effect, or none published yet, marks nothing", () => {
+  for (const word of [...P.liveStateWords, ""]) {
+    const live = states([[1, true, "06:30", LEVEL_2], [2, true, "08:00", LEVEL_4]], word);
 
-  assert.deepEqual(marks(programRows(PAIR, live, P, null)), [null, null, null]);
+    assert.deepEqual(marks(programRows(PAIR, live, P, null)), [null, null, null], word);
+  }
 });
 
 test("a switch time write in flight shows its value at once in its row", () => {

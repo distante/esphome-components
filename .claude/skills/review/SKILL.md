@@ -168,17 +168,20 @@ Enforces [Error handling](../coding-standards/SKILL.md#c-style) for the page glu
 1. For each handler the diff adds or changes in a page's glue (`onclick = …`, `onblur = …`), check what it returns: a property handler that returns `false` cancels the event's default action. Example: the control page's `sheet.onclick = (event) => event.target === sheet && sheet.close()` returned `false` for every tap inside the sheet, so Done didn't close it and the Time program `<summary>` didn't unfold.
 2. Bundle the changed page, serve it against a mock of the `/events` and REST it uses, and in headless Chromium use every control it shows, native ones included (`<summary>`, form buttons, time inputs, selects), alone and right after another control had the focus. Check that each does its job.
 3. For each control that sends a write, make the mock fail the write while the control still has the focus, and check that the control shows the device's value again. Example: after a level pick the select kept the focus, and the page skipped redrawing it, so it showed the rejected level under a "Not saved" toast until the user tapped elsewhere.
+4. Repeat step 3 with the window blurred (the user switches apps) while the control is being edited: the control loses the focus but stays the page's active element. Example: a time input sent its edit on that blur, stayed the active element, and kept the rejected time after the failure.
+5. With the sheet and the page scrolled away from their top, let the mock send a state message, and check that neither scroll position moves. Example: `render()` restored the focus with `.focus()`, which scrolled the focused level button into view, so the tall sheet jumped to the top on every update.
 
-Done when each changed handler names its return value, and each control that doesn't do its job is reported with its `file:line`.
+Done when each changed handler names its return value, and each control that doesn't do its job, or scroll that moves, is reported with its `file:line`.
 
 ## A page deadline holds after the phone sleeps
 
 Enforces [Error handling](../coding-standards/SKILL.md#c-style): a page reports a failure only when the answer really didn't come.
 
-1. List every deadline the diff adds or changes in a page that ends in a failure message or a rollback (a watch for a write's outcome, a write window).
-2. For each, picture the phone sleeping past the deadline: on wake, the overdue timer can run before `/events` reconnects and delivers the answer. Check that the deadline waits for the connection to be open again before it fails, and that a test pins it. Example: Sync takes a minute or two; a user who locked the phone got "the panel clock did not change" for a Sync that worked.
+1. List every deadline the diff adds or changes in a page that ends a write's outcome: a watch that fails or rolls back, a watch that already landed but still listens for a revert, a write window that drops a shown value.
+2. For each, picture the phone sleeping past the deadline: on wake, the overdue timer can run before `/events` reconnects and delivers the answer. Check that the deadline waits until `/events` is live again, and that a test pins it. Example: Sync takes a minute or two; a user who locked the phone got "the panel clock did not change" for a Sync that worked.
+3. Live means a message arrived after the deadline (web_server sends a `ping` every few seconds), not only an open connection: after a sleep the browser can keep a half-open stream that raises no error and delivers nothing. Check that a test pins a stream that is open but silent.
 
-Done when each deadline is listed, and each one that can fail before `/events` is back is reported with its `file:line`.
+Done when each deadline is listed, and each one that can end before `/events` is live again is reported with its `file:line`.
 
 ## Stored state reads well in a later version
 

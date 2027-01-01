@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { EVENTS_SETTLE_MS } from "./event_stream.mjs";
+import { EVENTS_GAP_MS, EVENTS_SETTLE_MS, eventsConnecting, eventsHeard } from "./event_stream.mjs";
 import {
   FIXTURE_PROTOCOL as P,
   FIXTURE_STRINGS as S,
@@ -14,6 +14,7 @@ import {
   FAILURE_WINDOW_MS,
   dropEntry,
   dropWrite,
+  expireWrites,
   failureText,
   levelWrite,
   modeWrite,
@@ -307,6 +308,55 @@ test("only the last earlier write comes back: dropping it too forgets the pair's
   assert.equal(writes.has(PAIR.fan_number), false);
 });
 
+/**
+ * /events as the page knows it right after the window of a write at T ended on a live stream and expireWrites ran,
+ * then after `resettle`: a message after a gap, or a reconnect.
+ */
+function ended(writes, resettle) {
+  const end = T + FAILURE_WINDOW_MS;
+  const stream = heard(end);
+  expireWrites(writes, stream);
+  resettle(stream, end);
+  return stream;
+}
+
+const RESETTLES = {
+  gap: (stream, end) => eventsHeard(stream, end + EVENTS_GAP_MS + 1),
+  reconnect: (stream, end) => {
+    eventsConnecting(stream, end + 1);
+    stream.openSince = end + 2;
+    eventsHeard(stream, end + 3);
+  },
+};
+
+test("a write whose window ended on a live stream stays ended after a gap or a reconnect, landed or not", () => {
+  for (const [name, resettle] of Object.entries(RESETTLES)) {
+    for (const speed of [MIN, TOP]) {
+      const writes = new Map();
+      startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T, heard(T));
+      settleWrites(writes, [PAIR], states({ speed }), P);
+      const stream = ended(writes, resettle);
+
+      assert.equal(pendingWrite(writes, PAIR.fan_number, stream), null, name);
+      assert.equal(failWrite(writes, PAIR.fan_number, REFUSED, P, stream), null, name);
+      const newer = levelWrite(PAIR, MIN, P);
+      startWrite(writes, PAIR, newer, states(), P, stream.heardAt, stream);
+      dropWrite(writes, PAIR.fan_number, newer);
+      assert.equal(writes.has(PAIR.fan_number), false, name);
+    }
+  }
+});
+
+test("expiring keeps a write whose window is open", () => {
+  const writes = new Map();
+  const write = levelWrite(PAIR, TOP, P);
+  startWrite(writes, PAIR, write, states(), P, T, heard(T));
+
+  expireWrites(writes, heard(T + FAILURE_WINDOW_MS - 1));
+
+  assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T + FAILURE_WINDOW_MS - 1)), write);
+});
+
 const ENTRY = {
   switch_time: 2,
   enabled: "switch/Bad Zeit/Switch time 2 enabled",
@@ -407,6 +457,19 @@ test("the time-program failure belongs to an enabled write a time or level write
   assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, heard(T + 2)), enabled);
   assert.equal(pendingWrite(writes, PAIR.fan_number, heard(T + 3)), time);
   assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, heard(T + FAILURE_WINDOW_MS)), null);
+});
+
+test("an enabled write whose window ended on a live stream stays ended after a gap or a reconnect", () => {
+  for (const [name, resettle] of Object.entries(RESETTLES)) {
+    const writes = new Map();
+    const time = programWrite(ENTRY, "time", "07:30");
+    startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, "enabled", true), states(), P, T, heard(T));
+    startWrite(writes, PROGRAM_PAIR, time, states(), P, T + 1, heard(T + 1));
+    const stream = ended(writes, resettle);
+
+    assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, stream), null, name);
+    assert.equal(pendingWrite(writes, PAIR.fan_number, stream), time, name);
+  }
 });
 
 test("the time-program failure doesn't belong to a replaced level write", () => {

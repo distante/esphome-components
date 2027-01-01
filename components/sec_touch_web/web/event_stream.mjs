@@ -34,9 +34,12 @@ export function eventStream() {
   return { openSince: null, heardAt: null, watchedFrom: null, checkedAt: null };
 }
 
-/** Notes a message `now`, on every message /events sends. A message after an EVENTS_GAP_MS gap settles anew. */
+/**
+ * Notes a message `now`, on every message /events sends. A message after an EVENTS_GAP_MS gap, since the last message
+ * or since the open before any, settles anew.
+ */
 export function eventsHeard(stream, now) {
-  if (stream.openSince !== null && stream.heardAt !== null && now - stream.heardAt > EVENTS_GAP_MS) {
+  if (stream.openSince !== null && now - (stream.heardAt ?? stream.openSince) > EVENTS_GAP_MS) {
     stream.openSince = now;
   }
   stream.heardAt = now;

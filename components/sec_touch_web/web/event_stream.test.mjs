@@ -83,6 +83,31 @@ test("a gap no longer than EVENTS_GAP_MS settles nothing anew", () => {
   assert.equal(deadlinePassed(DEADLINE, stream), true);
 });
 
+/** A stream open since LONG_OPEN that sent nothing yet. */
+function openedSilent() {
+  const stream = eventStream();
+  eventsConnecting(stream, LONG_OPEN);
+  stream.openSince = LONG_OPEN;
+  return stream;
+}
+
+test("the first message within EVENTS_GAP_MS of the open keeps the stream settling from the open", () => {
+  const stream = openedSilent();
+
+  eventsHeard(stream, LONG_OPEN + EVENTS_SETTLE_MS);
+
+  assert.equal(stream.openSince, LONG_OPEN);
+});
+
+test("the first message later than EVENTS_GAP_MS after the open settles anew: the page may not have run", () => {
+  const stream = openedSilent();
+  const late = LONG_OPEN + EVENTS_GAP_MS + 1;
+
+  eventsHeard(stream, late);
+
+  assert.equal(stream.openSince, late);
+});
+
 test("a message on a closed stream leaves it closed", () => {
   const stream = liveUpTo(DEADLINE - PING_INTERVAL_MS);
   stream.openSince = null;

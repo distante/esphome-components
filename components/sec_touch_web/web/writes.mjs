@@ -106,6 +106,20 @@ export function startWrite(writes, pair, write, states, protocol, now, stream) {
   replaceEntry(writes, pair.fan_number, entry, (earlier) => windowOpen(earlier, stream));
 }
 
+/**
+ * Forgets the writes in `writes`, and the earlier writes they keep, whose window /events as `stream` shows ended. The
+ * page calls it on every message, so a window stays ended: a later gap or reconnect makes deadlinePassed false again.
+ */
+export function expireWrites(writes, stream) {
+  for (const [key, entry] of writes) {
+    if (!windowOpen(entry, stream)) {
+      writes.delete(key);
+    } else if (entry.earlier !== undefined && !windowOpen(entry.earlier, stream)) {
+      entry.earlier = undefined;
+    }
+  }
+}
+
 /** Marks the writes `states` show as landed. */
 export function settleWrites(writes, pairs, states, protocol) {
   for (const pair of pairs) {

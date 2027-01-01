@@ -173,6 +173,7 @@ import {
 } from "./pair_view.mjs";
 import {
   dropWrite,
+  expireWrites,
   failureText,
   levelWrite,
   modeWrite,
@@ -572,6 +573,7 @@ function endWatches() {
 // Renders only on a change, so a tap isn't lost on a button the render rebuilds under the finger.
 function tick() {
   const now = Date.now();
+  expireWrites(writes, stream);
   if (endWatches() || pageLook(now) !== shownLook) {
     render();
   } else {
@@ -622,6 +624,7 @@ function connectEvents() {
 
 function onState(event) {
   eventsHeard(stream, Date.now());
+  expireWrites(writes, stream);
   const message = JSON.parse(event.data);
   const fired = applyState(states, message);
   if (panelIds.has(message.id)) {

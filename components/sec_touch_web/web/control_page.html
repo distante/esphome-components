@@ -125,7 +125,14 @@ import { MANIFEST } from "./manifest.mjs";
 import { LANGUAGE, STRINGS } from "./strings.mjs";
 import { PROTOCOL } from "./protocol.mjs";
 import { emptyListText, visiblePairs } from "./hidden_pairs.mjs";
-import { PING_INTERVAL_MS, eventStream, eventsConnecting, eventsHeard, eventsReconnectDue } from "./event_stream.mjs";
+import {
+  PING_INTERVAL_MS,
+  eventStream,
+  eventsConnecting,
+  eventsHeard,
+  eventsOpened,
+  eventsReconnectDue,
+} from "./event_stream.mjs";
 import { applyState } from "./live_states.mjs";
 import { failedPairWrite, pairEntityIds } from "./pair_events.mjs";
 import {
@@ -609,7 +616,7 @@ function connectEvents() {
   eventsConnecting(stream, Date.now());
   events = new EventSource("/events");
   events.onopen = () => {
-    stream.openSince = Date.now();
+    eventsOpened(stream, Date.now());
   };
   events.onerror = () => {
     stream.openSince = null;

@@ -3,6 +3,9 @@
  * with made-up values so the `node --test` suites don't lean on the real ones.
  */
 
+import { EVENTS_GAP_MS, eventsConnecting, eventsHeard, eventsOpened } from "./event_stream.mjs";
+import { expireWrites } from "./writes.mjs";
+
 export const FIXTURE_PROTOCOL = {
   modePath: "/x/mode",
   modeFanNumberKey: "pair",
@@ -61,6 +64,27 @@ export const FIXTURE_STRINGS = {
 /** An /events stream (event_stream.mjs) open since long before, whose last message came at `heardAt`. */
 export function fixtureStream(heardAt) {
   return { openSince: -Infinity, heardAt };
+}
+
+/** The ways /events settles anew after `at` on `stream` (event_stream.mjs): a message after a gap, or a reconnect. */
+export const FIXTURE_RESETTLES = {
+  gap: (stream, at) => eventsHeard(stream, at + EVENTS_GAP_MS + 1),
+  reconnect: (stream, at) => {
+    eventsConnecting(stream, at + 1);
+    eventsOpened(stream, at + 2);
+    eventsHeard(stream, at + 3);
+  },
+};
+
+/**
+ * /events as the page knows it after the window of a write in `writes` ended at `end` on a live stream and
+ * expireWrites ran, then after `resettle` (FIXTURE_RESETTLES).
+ */
+export function fixtureEndedStream(writes, end, resettle) {
+  const stream = fixtureStream(end);
+  expireWrites(writes, stream);
+  resettle(stream, end);
+  return stream;
 }
 
 /** A /events state of entity `id` showing `value`. */

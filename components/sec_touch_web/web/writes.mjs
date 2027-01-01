@@ -108,7 +108,8 @@ export function startWrite(writes, pair, write, states, protocol, now, stream) {
 
 /**
  * Forgets the writes in `writes`, and the earlier writes they keep, whose window /events as `stream` shows ended. The
- * page calls it on every message, so a window stays ended: a later gap or reconnect makes deadlinePassed false again.
+ * page calls it on every message, so a window stays ended even when a later gap or reconnect makes deadlinePassed
+ * false again.
  */
 export function expireWrites(writes, stream) {
   for (const [key, entry] of writes) {

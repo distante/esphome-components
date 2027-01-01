@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { EVENTS_GAP_MS, EVENTS_SETTLE_MS, eventsConnecting, eventsHeard } from "./event_stream.mjs";
+import { EVENTS_SETTLE_MS } from "./event_stream.mjs";
 import {
   FIXTURE_PROTOCOL as P,
+  FIXTURE_RESETTLES as RESETTLES,
   FIXTURE_STRINGS as S,
+  fixtureEndedStream,
   fixtureStates,
   fixtureStream as heard,
 } from "./fixture_protocol.mjs";
@@ -308,34 +310,13 @@ test("only the last earlier write comes back: dropping it too forgets the pair's
   assert.equal(writes.has(PAIR.fan_number), false);
 });
 
-/**
- * /events as the page knows it right after the window of a write at T ended on a live stream and expireWrites ran,
- * then after `resettle`: a message after a gap, or a reconnect.
- */
-function ended(writes, resettle) {
-  const end = T + FAILURE_WINDOW_MS;
-  const stream = heard(end);
-  expireWrites(writes, stream);
-  resettle(stream, end);
-  return stream;
-}
-
-const RESETTLES = {
-  gap: (stream, end) => eventsHeard(stream, end + EVENTS_GAP_MS + 1),
-  reconnect: (stream, end) => {
-    eventsConnecting(stream, end + 1);
-    stream.openSince = end + 2;
-    eventsHeard(stream, end + 3);
-  },
-};
-
 test("a write whose window ended on a live stream stays ended after a gap or a reconnect, landed or not", () => {
   for (const [name, resettle] of Object.entries(RESETTLES)) {
     for (const speed of [MIN, TOP]) {
       const writes = new Map();
       startWrite(writes, PAIR, levelWrite(PAIR, TOP, P), states(), P, T, heard(T));
       settleWrites(writes, [PAIR], states({ speed }), P);
-      const stream = ended(writes, resettle);
+      const stream = fixtureEndedStream(writes, T + FAILURE_WINDOW_MS, resettle);
 
       assert.equal(pendingWrite(writes, PAIR.fan_number, stream), null, name);
       assert.equal(failWrite(writes, PAIR.fan_number, REFUSED, P, stream), null, name);
@@ -465,7 +446,7 @@ test("an enabled write whose window ended on a live stream stays ended after a g
     const time = programWrite(ENTRY, "time", "07:30");
     startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, "enabled", true), states(), P, T, heard(T));
     startWrite(writes, PROGRAM_PAIR, time, states(), P, T + 1, heard(T + 1));
-    const stream = ended(writes, resettle);
+    const stream = fixtureEndedStream(writes, T + FAILURE_WINDOW_MS, resettle);
 
     assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, stream), null, name);
     assert.equal(pendingWrite(writes, PAIR.fan_number, stream), time, name);

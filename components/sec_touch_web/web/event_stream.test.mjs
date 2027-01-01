@@ -10,6 +10,7 @@ import {
   eventStream,
   eventsConnecting,
   eventsHeard,
+  eventsOpened,
   eventsReconnectDue,
 } from "./event_stream.mjs";
 
@@ -40,11 +41,28 @@ test("after a reconnect a deadline passes only with a message once the stream ha
   assert.equal(deadlinePassed(DEADLINE, { openSince: open, heardAt: open + EVENTS_SETTLE_MS }), true);
 });
 
-/** A stream open since long before the deadline, whose messages came a ping interval apart at most, up to `last`. */
-function liveUpTo(last) {
+test("a stream connecting is closed until it opens, and open from then on", () => {
   const stream = eventStream();
   eventsConnecting(stream, LONG_OPEN);
-  stream.openSince = LONG_OPEN;
+
+  assert.equal(stream.openSince, null);
+
+  eventsOpened(stream, LONG_OPEN + 1);
+
+  assert.equal(stream.openSince, LONG_OPEN + 1);
+});
+
+/** A stream the page connected at `at`, open from then on, that sent nothing yet. */
+function openedAt(at) {
+  const stream = eventStream();
+  eventsConnecting(stream, at);
+  eventsOpened(stream, at);
+  return stream;
+}
+
+/** A stream open since long before the deadline, whose messages came a ping interval apart at most, up to `last`. */
+function liveUpTo(last) {
+  const stream = openedAt(LONG_OPEN);
   for (let at = LONG_OPEN; at < last; at += PING_INTERVAL_MS) {
     eventsHeard(stream, at);
   }
@@ -83,16 +101,8 @@ test("a gap no longer than EVENTS_GAP_MS settles nothing anew", () => {
   assert.equal(deadlinePassed(DEADLINE, stream), true);
 });
 
-/** A stream open since LONG_OPEN that sent nothing yet. */
-function openedSilent() {
-  const stream = eventStream();
-  eventsConnecting(stream, LONG_OPEN);
-  stream.openSince = LONG_OPEN;
-  return stream;
-}
-
 test("the first message within EVENTS_GAP_MS of the open keeps the stream settling from the open", () => {
-  const stream = openedSilent();
+  const stream = openedAt(LONG_OPEN);
 
   eventsHeard(stream, LONG_OPEN + EVENTS_SETTLE_MS);
 
@@ -100,7 +110,7 @@ test("the first message within EVENTS_GAP_MS of the open keeps the stream settli
 });
 
 test("the first message later than EVENTS_GAP_MS after the open settles anew: the page may not have run", () => {
-  const stream = openedSilent();
+  const stream = openedAt(LONG_OPEN);
   const late = LONG_OPEN + EVENTS_GAP_MS + 1;
 
   eventsHeard(stream, late);
@@ -132,9 +142,7 @@ function checks(stream, from, to, closed = false) {
 }
 
 test("a stream that keeps sending is never reconnected", () => {
-  const stream = eventStream();
-  eventsConnecting(stream, 0);
-  stream.openSince = 0;
+  const stream = openedAt(0);
 
   for (let at = 0; at <= 10 * EVENTS_SILENCE_MS; at += PING_INTERVAL_MS) {
     eventsHeard(stream, at);
@@ -143,9 +151,7 @@ test("a stream that keeps sending is never reconnected", () => {
 });
 
 test("a stream that stays open but silent while the page runs reconnects once silent EVENTS_SILENCE_MS", () => {
-  const stream = eventStream();
-  eventsConnecting(stream, 0);
-  stream.openSince = 0;
+  const stream = openedAt(0);
   eventsHeard(stream, 0);
 
   checks(stream, 0, EVENTS_SILENCE_MS - 1);
@@ -163,9 +169,7 @@ test("a stream the browser closed reconnects at once", () => {
 });
 
 test("a stream opened anew gets EVENTS_SILENCE_MS to send, and closes until it opens", () => {
-  const stream = eventStream();
-  eventsConnecting(stream, 0);
-  stream.openSince = 0;
+  const stream = openedAt(0);
   const reconnect = 10 * EVENTS_SILENCE_MS;
   checks(stream, 0, reconnect - 1);
 
@@ -177,9 +181,7 @@ test("a stream opened anew gets EVENTS_SILENCE_MS to send, and closes until it o
 });
 
 test("after the page didn't run, the silence counts from its first check, so a backlog can still come", () => {
-  const stream = eventStream();
-  eventsConnecting(stream, 0);
-  stream.openSince = 0;
+  const stream = openedAt(0);
   eventsHeard(stream, 0);
   eventsReconnectDue(stream, false, 0);
   const wake = 10 * EVENTS_SILENCE_MS;
@@ -189,9 +191,7 @@ test("after the page didn't run, the silence counts from its first check, so a b
 });
 
 test("a first check long after the connect counts from the check too: the page didn't run in between", () => {
-  const stream = eventStream();
-  eventsConnecting(stream, 0);
-  stream.openSince = 0;
+  const stream = openedAt(0);
   eventsHeard(stream, 0);
   const wake = 10 * EVENTS_SILENCE_MS;
 

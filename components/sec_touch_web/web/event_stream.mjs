@@ -52,6 +52,11 @@ export function eventsConnecting(stream, now) {
   stream.checkedAt = now;
 }
 
+/** Notes /events opening at `now`, when the browser reports it open. */
+export function eventsOpened(stream, now) {
+  stream.openSince = now;
+}
+
 /**
  * Whether the page should open /events anew at `now`, with `closed` whether the browser gave it up: closed, or
  * silent for EVENTS_SILENCE_MS while the page ran. The page calls it every PING_INTERVAL_MS; a call later than

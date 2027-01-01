@@ -1,8 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { EVENTS_GAP_MS, eventsConnecting, eventsHeard } from "./event_stream.mjs";
-import { FIXTURE_PROTOCOL as P, fixtureStream as heard } from "./fixture_protocol.mjs";
+import { EVENTS_GAP_MS, eventsHeard } from "./event_stream.mjs";
+import {
+  FIXTURE_PROTOCOL as P,
+  FIXTURE_RESETTLES as RESETTLES,
+  fixtureEndedStream,
+  fixtureStream as heard,
+} from "./fixture_protocol.mjs";
 import { failedPairWrite, pairEntityIds } from "./pair_events.mjs";
 import { FAILURE_WINDOW_MS, expireWrites, levelWrite, startWrite } from "./writes.mjs";
 
@@ -86,20 +91,9 @@ test("a write_failed queued behind a ping while the phone slept still belongs to
 });
 
 test("a write_failed after a gap or a reconnect belongs to nothing once the window ended on a live stream", () => {
-  const end = T + FAILURE_WINDOW_MS;
-  const resettles = {
-    gap: (stream) => eventsHeard(stream, end + EVENTS_GAP_MS + 1),
-    reconnect: (stream) => {
-      eventsConnecting(stream, end + 1);
-      stream.openSince = end + 2;
-      eventsHeard(stream, end + 3);
-    },
-  };
-  for (const [name, resettle] of Object.entries(resettles)) {
+  for (const [name, resettle] of Object.entries(RESETTLES)) {
     const writes = writesTo(BATH, levelWrite(BATH, P.minNormalLevel, P), T);
-    const stream = heard(end);
-    expireWrites(writes, stream);
-    resettle(stream);
+    const stream = fixtureEndedStream(writes, T + FAILURE_WINDOW_MS, resettle);
     const fired = { id: BATH.write_failed, type: REFUSED };
 
     assert.equal(failedPairWrite([KITCHEN, BATH], writes, fired, P, stream), null, name);

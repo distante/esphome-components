@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { FIXTURE_PROTOCOL as P, FIXTURE_STRINGS as S } from "./fixture_protocol.mjs";
+import { FIXTURE_PROTOCOL as P, FIXTURE_STRINGS as S, fixtureState } from "./fixture_protocol.mjs";
 import { levelLabel, modeLabel } from "./pair_view.mjs";
 import {
   barSegments,
   fullTime,
+  hourMarks,
   minutesPerDay,
   programBar,
   programControls,
@@ -32,7 +33,7 @@ const LEVEL_4 = P.levelNames[4];
 /** The /events states of switch times given as [n, enabled, "HH:MM", level name], and the switch time in effect. */
 function states(switchTimes, inEffect) {
   const map = new Map();
-  const put = (id, value) => map.set(id, { id, value, state: String(value) });
+  const put = (id, value) => map.set(id, fixtureState(id, value));
   for (const [n, enabled, time, level] of switchTimes) {
     const { enabled: e, time: t, level: l } = entry(n);
     put(e, enabled);
@@ -183,13 +184,13 @@ test("the bar draws each segment that runs a level: a normal level by its height
   ]);
 });
 
-test("a time input writes, once it loses the focus, a complete time other than the row's", () => {
-  const row = { time: "06:30" };
+test("a time input writes, once it loses the focus, a complete time other than the one it showed on focus", () => {
+  const shown = "06:30";
 
-  assert.equal(timeToWrite("07:15", row), "07:15");
-  assert.equal(timeToWrite("06:30", row), null);
-  assert.equal(timeToWrite("", row), null);
-  assert.equal(timeToWrite("7:1", row), null);
+  assert.equal(timeToWrite("07:15", shown), "07:15");
+  assert.equal(timeToWrite("06:30", shown), null);
+  assert.equal(timeToWrite("", shown), null);
+  assert.equal(timeToWrite("7:1", shown), null);
 });
 
 test("a switch time's controls are disabled while a write is in flight, the pair is gone or the field unread", () => {
@@ -199,4 +200,10 @@ test("a switch time's controls are disabled while a write is in flight, the pair
   assert.deepEqual(programControls(free, row), { enabled: false, time: false, level: true });
   assert.deepEqual(programControls({ ...free, pending: true }, row), { enabled: true, time: true, level: true });
   assert.deepEqual(programControls({ ...free, connected: false }, row), { enabled: true, time: true, level: true });
+});
+
+test("the bar's hour marks split the day in quarters, midnight at both ends", () => {
+  const quarter = P.hoursPerDay / 4;
+
+  assert.deepEqual(hourMarks(P), [0, quarter, 2 * quarter, 3 * quarter, P.hoursPerDay]);
 });

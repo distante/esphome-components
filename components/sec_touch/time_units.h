@@ -2,6 +2,7 @@
 
 // Plain C++, no ESPHome includes: the units of time the components convert between, and how late a panel clock read
 // arrives.
+// header_reader.py parses this header: keep its declarations in the forms that file's docstring lists.
 
 #include <cstdint>
 

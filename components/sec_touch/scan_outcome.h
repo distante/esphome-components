@@ -1,6 +1,7 @@
 #pragma once
 
 // Plain C++, no ESPHome includes: built on the host by tests/cpp/test_scan_outcome.
+// header_reader.py parses this header: keep its declarations in the forms that file's docstring lists.
 
 #include <cstdint>
 

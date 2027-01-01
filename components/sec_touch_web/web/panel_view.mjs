@@ -12,19 +12,27 @@ export const SUMMER_WATCH = "summer";
 export const SYNC_WATCH = "sync";
 
 /**
- * The largest drift, in s, that shows a sync landed. The device sets the panel clock to the full minute, but its
- * SET waits in the task queue for the task on the wire, up to its timeout; SETs go ahead of every queued GET. The
- * panel clock then reads behind by that wait. The drift read that follows is late by up to a late clock read, and
- * the drift counts whole seconds. The phone's clock plays no part: the device computes the drift against its own
- * time source.
+ * The largest drift, in s, that shows a sync landed. The device sets the panel clock to the full minute, and the
+ * panel then reads behind by how late that SET arrives:
+ *
+ * - the device's timer fires up to a second after the minute: it waits the minute's whole seconds left;
+ * - the SET waits for the task on the wire, up to its timeout, and, when that GET's reply is malformed, for the GET
+ *   sent once more at the queue's front, up to its timeout again.
+ *
+ * The drift read that follows is late by up to a late clock read, and the drift counts whole seconds. SETs already
+ * queued ahead of it (a level write, say) each add up to a timeout too; those the tolerance doesn't cover, so such a
+ * sync shows as failed.
  */
 export function syncToleranceS(protocol) {
-  return (protocol.taskTimeoutMs + protocol.lateClockReadMs + protocol.msPerS) / protocol.msPerS;
+  const timerLateMs = protocol.msPerS;
+  const queueMs = 2 * protocol.taskTimeoutMs;
+  return (timerLateMs + queueMs + protocol.lateClockReadMs + protocol.msPerS) / protocol.msPerS;
 }
 
 /**
  * The panel clock, `{ time, drift }`: the phone's clock at `now` (ms) plus the panel's clock drift in s, as `HH:MM`
- * phone time. It assumes the phone's clock matches the device's time source. Null without a drift.
+ * phone time. It assumes the phone's clock matches the device's time source, and the phone's time zone the device's:
+ * the device reads the panel clock as its own local time. Null without a drift.
  */
 export function panelClock(panel, states, protocol, now) {
   const drift = panel.clock_drift === undefined ? undefined : states.get(panel.clock_drift)?.value;
@@ -62,27 +70,42 @@ export function summerWrite(panel, on, now) {
 }
 
 /**
- * The write that presses Sync, watched on the clock drift: the device sets the panel clock at the next full minute
- * (`after`, phone time), and the next global settings poll reads it. Without a drift sensor, `id` is undefined and
- * nothing watches it.
+ * The write that presses Sync, watched on the clock drift: the device sets the panel clock at its own next full
+ * minute, up to a minute after the press, and the next global settings poll reads it. Without a drift sensor, `id`
+ * is undefined and nothing watches it.
  */
 export function syncWrite(panel, protocol, now) {
-  const after = (Math.floor(now / protocol.msPerMinute) + 1) * protocol.msPerMinute;
-  const until = after + panel.global_settings_update_interval + PANEL_READ_MARGIN_MS;
-  return { key: SYNC_WATCH, id: panel.clock_drift, url: entityUrl(panel.sync_clock, "press"), after, until };
+  const until = now + protocol.msPerMinute + panel.global_settings_update_interval + PANEL_READ_MARGIN_MS;
+  return { key: SYNC_WATCH, id: panel.clock_drift, url: entityUrl(panel.sync_clock, "press"), until };
 }
 
-/** Keeps `write` in `watches` (a Map by write key), over the earlier write of its key, and returns its watch. */
+/**
+ * Keeps `write` in `watches` (a Map by write key), over the earlier write of its key, and returns its watch. The
+ * watch keeps the one it replaced for dropWatch, but not that one's own earlier watch: dropWatch brings back one at
+ * most.
+ */
 export function startWatch(watches, write) {
-  const watch = { ...write, landed: false };
+  const earlier = watches.get(write.key);
+  if (earlier !== undefined) {
+    earlier.earlier = undefined;
+  }
+  const watch = { ...write, landed: false, earlier };
   watches.set(write.key, watch);
   return watch;
 }
 
-/** Forgets `watch`, a write the device didn't take, unless a newer write of its key replaced it. */
+/**
+ * Forgets `watch`, a write the device didn't take, unless a newer write of its key replaced it. The write it
+ * replaced takes its place again.
+ */
 export function dropWatch(watches, watch) {
-  if (watches.get(watch.key) === watch) {
+  if (watches.get(watch.key) !== watch) {
+    return;
+  }
+  if (watch.earlier === undefined) {
     watches.delete(watch.key);
+  } else {
+    watches.set(watch.key, watch.earlier);
   }
 }
 
@@ -107,11 +130,11 @@ export function summerButton(panel, states, watches) {
 }
 
 /**
- * Checks `message`, a /events state at `now`, against the watched writes: a summer write lands when its switch shows
- * it, and fails when its switch shows the other value after that; a sync ends once a drift within syncToleranceS
- * comes after its minute. Returns the failed write, else null.
+ * Checks `message`, a /events state, against the watched writes: a summer write lands when its switch shows it, and
+ * fails when its switch shows the other value after that; a sync ends once a drift within syncToleranceS comes: a
+ * drift that was already that small needs no sync. Returns the failed write, else null.
  */
-export function watchState(watches, message, protocol, now) {
+export function watchState(watches, message, protocol) {
   const summer = watches.get(SUMMER_WATCH);
   if (summer?.id === message.id) {
     if (message.value === summer.value) {
@@ -123,7 +146,7 @@ export function watchState(watches, message, protocol, now) {
   }
   const sync = watches.get(SYNC_WATCH);
   const synced = typeof message.value === "number" && Math.abs(message.value) <= syncToleranceS(protocol);
-  if (sync?.id === message.id && now >= sync.after && synced) {
+  if (sync?.id === message.id && synced) {
     watches.delete(SYNC_WATCH);
   }
   return null;
@@ -155,4 +178,31 @@ export function watchFailureText(write, reason, strings) {
 /** Why a watched write whose time ran out without landing failed. */
 export function expiryReason(write, strings) {
   return write.key === SYNC_WATCH ? strings.clock_unchanged : strings.unsent;
+}
+
+/**
+ * What the page shows from the panel entities and the watched writes at `now`, as a string that changes only when
+ * that does: the clock to the minute, the link state, summer ventilation and the Sync spinner.
+ */
+export function panelLook(panel, states, watches, protocol, now) {
+  return JSON.stringify([
+    panelClock(panel, states, protocol, now),
+    states.has(panel.link_problem) ? linkDown(panel, states) : null,
+    summerButton(panel, states, watches),
+    watchedWrite(watches, SYNC_WATCH, now) !== null,
+  ]);
+}
+
+/**
+ * How long after `now` the panel look next changes without a state: the panel clock's next minute, or the end of a
+ * watched write. Null for neither.
+ */
+export function nextPanelChangeMs(panel, states, watches, protocol, now) {
+  const times = [...watches.values()].map((watch) => watch.until - now);
+  const clock = panelClock(panel, states, protocol, now);
+  if (clock !== null) {
+    const clockMs = now + clock.drift * protocol.msPerS;
+    times.push(protocol.msPerMinute - (clockMs % protocol.msPerMinute));
+  }
+  return times.length === 0 ? null : Math.max(0, Math.min(...times));
 }

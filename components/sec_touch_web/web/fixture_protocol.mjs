@@ -44,7 +44,18 @@ export const FIXTURE_STRINGS = {
   toast: "{pair}/{what}/{reason}",
   no_pairs: "NONE",
   all_hidden: "HIDDEN",
+  on: "ON",
+  drift: "{drift} s",
+  summer: "SUMMER",
+  panel: "PANEL",
+  sync: "SYNC",
+  clock_unchanged: "unchanged",
 };
+
+/** A /events state of entity `id` showing `value`. */
+export function fixtureState(id, value) {
+  return { id, value, state: String(value) };
+}
 
 /**
  * The /events states of `pair` (a manifest pair), by entity id: its fan on or not at `speed`, its mode text, and its

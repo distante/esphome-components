@@ -175,6 +175,31 @@ def test_the_bundle_strips_js_comments_and_indentation_but_keeps_what_the_code_d
                 and "indented" not in line]
 
 
+@pytest.mark.parametrize(
+    "expression",
+    [
+        # A regex that starts a second substitution of the same template.
+        '`${a} ${/[//]/.test("/")}`',
+        # A division after a whole template literal.
+        "`8` / b",
+        # A division after a postfix increment.
+        "a++ / b",
+        # A division after a property named like a keyword.
+        "({ of: a }).of / b",
+    ],
+)
+def test_the_bundle_reads_a_slash_after_each_operand_form_right(tmp_path: Path, expression: str) -> None:
+    source = f"export function odd(a, b) {{\n  const value = {expression}; // a note\n  return value;\n}}\n"
+    write_page(tmp_path, 'import { odd } from "./odd.mjs";\nconsole.log(JSON.stringify(odd(8, 2)));\n')
+    write_module(tmp_path, "odd.mjs", source)
+
+    script = module_script(bundle_page(tmp_path, PAGE))
+
+    module = (tmp_path / "odd.mjs").as_uri()
+    assert run_node(script) == run_node(f'import {{ odd }} from "{module}";\nconsole.log(JSON.stringify(odd(8, 2)));')
+    assert "a note" not in script
+
+
 def test_the_bundle_strips_html_and_css_comments_but_not_css_strings(tmp_path: Path) -> None:
     (tmp_path / PAGE).write_text(
         '<!-- page note -->\n<style>\n  /* style note */\n  a::after { content: "/* kept */"; }\n</style>\n'
@@ -187,6 +212,21 @@ def test_the_bundle_strips_html_and_css_comments_but_not_css_strings(tmp_path: P
     for comment in ("page note", "style note", "end note"):
         assert comment not in page
     assert 'content: "/* kept */";' in page
+
+
+def test_the_bundle_keeps_comment_marks_inside_css_and_attribute_values(tmp_path: Path) -> None:
+    (tmp_path / PAGE).write_text(
+        '<style>\n  a::after { content: "<!-- css -->"; }\n</style>\n'
+        "<p title=\"<!-- double -->\" data-x='<!-- single -->'>text<!-- note --></p>\n"
+        '<script type="module">\nconsole.log(1);\n</script>\n',
+        encoding="utf-8",
+    )
+
+    page = bundle_page(tmp_path, PAGE)
+
+    for kept in ('content: "<!-- css -->";', 'title="<!-- double -->"', "data-x='<!-- single -->'"):
+        assert kept in page
+    assert "note" not in page
 
 
 @pytest.mark.parametrize("page", ["control_en", "control_de", "sniffer"])

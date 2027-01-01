@@ -13,8 +13,9 @@ A virtual module has no file in web/: the caller passes a function that returns 
 contents as an argument.
 
 Flash is small, so the bundle drops what the browser doesn't need: JS comments and each line's leading indentation in
-the module script, and HTML and CSS comments elsewhere. String, template and regex literals stay as they are; a JS
-form the stripper can't read (a string or regex left open) fails the build.
+the module script, HTML comments in the markup and CSS comments in style blocks. String, template and regex literals
+stay as they are; a JS form the stripper can't read (a string or regex left open) fails the build. HTML and CSS keep
+their indentation.
 
 Plain standard library, no ESPHome imports: it runs both as part of an ESPHome component and on its own
 (tests/python, the page preview in the readme).
@@ -31,8 +32,13 @@ _IMPORT = re.compile(r'^import\s*\{([^}]*)\}\s*from\s*"\./([\w.-]+\.mjs)";[ \t]*
 _EXPORT = re.compile(r"^export (?=(?:async )?function |const |let |class )", re.M)
 _LEFTOVER = re.compile(r"^[ \t]*(?:import|export)\b", re.M)
 _TOP_LEVEL_NAME = re.compile(r"^(?:async )?(?:function\*?|const|let|class) (\w+)", re.M)
-_HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
-_STYLE = re.compile(r"(<style>)(.*?)(</style>)", re.S)
+# The parts of markup the stripper reads, tried in this order at each `<`: a style block (groups 1-3), an HTML
+# comment, a script kept as it is, and a tag, whose quoted attribute values may hold `<!--` or `>`.
+_MARKUP = re.compile(
+    r"(<style>)(.*?)(</style>)|<!--.*?-->|<script\b.*?</script>"
+    r"|<[a-zA-Z/][^\"'>]*(?:(?:\"[^\"]*\"|'[^']*')[^\"'>]*)*>",
+    re.S,
+)
 _CSS_STRING_OR_COMMENT = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|/\*.*?\*/', re.S)
 _WORD = re.compile(r"[\w$]+")
 # The words after which a `/` starts a regex literal rather than a division.
@@ -134,26 +140,30 @@ def _squeeze_code(code: str) -> str:
 
 def strip_script(source: str) -> str:
     """`source`, a module script, without its comments and its lines' leading indentation. A `/` starts a regex where
-    an expression may start: after an operator, an opening bracket, a keyword such as `return`, or nothing. After `)`
-    or `]` it is a division, so a regex right after `if (...)` is read as code: one holding a quote, `//` or `/*`
-    breaks the build or the page."""
+    an expression may start: after an operator, an opening bracket, a keyword such as `return`, the start of a
+    template substitution, or nothing. After an operand (a name, a property, a literal, a whole template, a postfix
+    `++` or `--`) and after `)` or `]` it is a division, so a regex right after `if (...)` is read as code: one holding
+    a quote, `//` or `/*` breaks the build or the page."""
     pieces = []
     code = []
     # For each open template substitution, how many `{` inside it are still open.
     substitutions = []
     regex_may_start = True
+    after_dot = False
 
     def literal(text: str) -> None:
         pieces.append(_squeeze_code("".join(code)))
         code.clear()
         pieces.append(text)
 
-    def template_text(start: int) -> int:
+    def template_text(start: int) -> tuple[int, bool]:
+        """The index after the template text from `start`, and whether a `/` after it may start a regex: only at the
+        start of a substitution, not after the whole literal."""
         end, closed = _template_end(source, start)
         literal(source[start - 1 : end])
         if not closed:
             substitutions.append(0)
-        return end
+        return end, not closed
 
     i = 0
     while i < len(source):
@@ -163,12 +173,10 @@ def strip_script(source: str) -> str:
             literal(source[i:end])
             i, regex_may_start = end, False
         elif char == "`":
-            i = template_text(i + 1)
-            regex_may_start = True
+            i, regex_may_start = template_text(i + 1)
         elif char == "}" and substitutions and substitutions[-1] == 0:
             substitutions.pop()
-            i = template_text(i + 1)
-            regex_may_start = False
+            i, regex_may_start = template_text(i + 1)
         elif source.startswith("//", i):
             end = source.find("\n", i)
             i = len(source) if end == -1 else end
@@ -184,7 +192,13 @@ def strip_script(source: str) -> str:
             i, regex_may_start = end, False
         elif word := _WORD.match(source, i):
             code.append(word.group())
-            i, regex_may_start = word.end(), word.group() in _REGEX_AFTER_WORDS
+            # A word after `.` names a property, never a keyword.
+            i, regex_may_start = word.end(), not after_dot and word.group() in _REGEX_AFTER_WORDS
+            after_dot = False
+        elif char in "+-" and source.startswith(char, i + 1) and not regex_may_start:
+            # A postfix `++` or `--` ends its operand.
+            code.append(char * 2)
+            i += 2
         else:
             if char in "{}" and substitutions:
                 substitutions[-1] += 1 if char == "{" else -1
@@ -192,18 +206,24 @@ def strip_script(source: str) -> str:
             i += 1
             if not char.isspace():
                 regex_may_start = char not in ")]"
+                after_dot = char == "."
     literal("")
     return "".join(pieces).strip() + "\n"
 
 
 def _strip_markup(html: str) -> str:
-    """`html` without HTML comments, and its style blocks without CSS comments; CSS strings stay as they are."""
+    """`html` without the HTML comments in its markup, and its style blocks without CSS comments. CSS strings,
+    attribute values and scripts stay as they are."""
 
     def strip_css(css: str) -> str:
         return _CSS_STRING_OR_COMMENT.sub(lambda m: "" if m.group().startswith("/*") else m.group(), css)
 
-    html = _HTML_COMMENT.sub("", html)
-    return _STYLE.sub(lambda m: f"{m.group(1)}{strip_css(m.group(2))}{m.group(3)}", html)
+    def part(match: re.Match) -> str:
+        if match.group(1) is not None:
+            return f"{match.group(1)}{strip_css(match.group(2))}{match.group(3)}"
+        return "" if match.group().startswith("<!--") else match.group()
+
+    return _MARKUP.sub(part, html)
 
 
 def bundle_page(web_dir: Path, page_file: str, virtual: VirtualModules | None = None) -> str:

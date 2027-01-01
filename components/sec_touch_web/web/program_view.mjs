@@ -39,8 +39,9 @@ function shownField(entry, field, states) {
 
 /**
  * Whether `states` show switch time `entry` read. /events sends every entity on connect, read or not: a time as
- * 00:00:00, a switch as off and a select as "". The pair's whole time-program block is read together, so its level
- * select, the only one of the three whose unread value is no real value, stands for the row.
+ * 00:00:00, a switch as off and a select as "". Only the level select's unread value is no real value, so it stands
+ * for the row. The time, level and mask are GETs of their own, each of which can fail alone: a row whose level read
+ * but whose time or mask didn't shows 00:00 or off as if read.
  */
 function rowRead(entry, states) {
   const level = shownField(entry, "level", states);
@@ -127,6 +128,12 @@ export function programBar(rows, protocol) {
   return joined;
 }
 
+/** The hours the bar's scale names: the day in quarters, midnight at both ends. */
+export function hourMarks(protocol) {
+  const quarters = [0, 1, 2, 3, 4];
+  return quarters.map((quarter) => (quarter * protocol.hoursPerDay) / (quarters.length - 1));
+}
+
 /** Where on the bar `minutes` after midnight sit, in % of its width. */
 export function percentOfDay(minutes, protocol) {
   return (100 * minutes) / minutesPerDay(protocol);
@@ -151,11 +158,13 @@ export function barSegments(rows, protocol) {
 }
 
 /**
- * The time a row's time input writes once it loses the focus: its value when complete and other than the row's,
- * else null. Writing on each `change` would send half-typed times: browsers fire it per edited part or wheel move.
+ * The time a row's time input writes once it loses the focus: its value when complete and other than `shown`, the
+ * value it showed when it got the focus, else null. Comparing with the row instead would write an unedited input's
+ * old time over one another phone set meanwhile: render leaves the focused input as it is. Writing on each `change`
+ * would send half-typed times: browsers fire it per edited part or wheel move.
  */
-export function timeToWrite(value, row) {
-  return HH_MM.test(value) && value !== row.time ? value : null;
+export function timeToWrite(value, shown) {
+  return HH_MM.test(value) && value !== shown ? value : null;
 }
 
 /**

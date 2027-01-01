@@ -303,10 +303,33 @@ test("the time-program failure belongs to a switch time's enabled write, the onl
   assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, T), write);
 
   for (const [field, value] of [["time", "07:30"], ["level", "level 2"]]) {
-    startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, field, value), states(), P, T);
+    const other = new Map();
+    const otherWrite = programWrite(ENTRY, field, value);
+    startWrite(other, PROGRAM_PAIR, otherWrite, states(), P, T);
 
-    assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, T), null, field);
+    assert.equal(failWrite(other, PAIR.fan_number, UNMASKED, P, T + 1), null, field);
+    assert.equal(pendingWrite(other, PAIR.fan_number, T + 2), otherWrite, field);
   }
+});
+
+test("the time-program failure belongs to an enabled write a time or level write replaced within its window", () => {
+  const writes = new Map();
+  const enabled = programWrite(ENTRY, "enabled", true);
+  const time = programWrite(ENTRY, "time", "07:30");
+  startWrite(writes, PROGRAM_PAIR, enabled, states(), P, T);
+  startWrite(writes, PROGRAM_PAIR, time, states(), P, T + 1);
+
+  assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, T + 2), enabled);
+  assert.equal(pendingWrite(writes, PAIR.fan_number, T + 3), time);
+  assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, T + FAILURE_WINDOW_MS), null);
+});
+
+test("the time-program failure doesn't belong to a replaced level write", () => {
+  const writes = new Map();
+  startWrite(writes, PROGRAM_PAIR, levelWrite(PAIR, TOP, P), states(), P, T);
+  startWrite(writes, PROGRAM_PAIR, programWrite(ENTRY, "time", "07:30"), states(), P, T + 1);
+
+  assert.equal(failWrite(writes, PAIR.fan_number, UNMASKED, P, T + 2), null);
 });
 
 test("a switch time write's toast names the switch time and its field", () => {

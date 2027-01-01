@@ -17,8 +17,9 @@
       body { margin: 0 auto; max-width: 480px; background: var(--bg); color: var(--text);
         font: 15px/1.4 system-ui, sans-serif; }
       h1 { font-size: 17px; margin: 0; padding: 12px 14px; background: var(--card);
-        border-bottom: 1px solid var(--line); }
-      h3 { font-size: 13px; text-transform: uppercase; color: var(--dim); font-weight: 500; margin: 14px 0 8px; }
+        border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: baseline; }
+      h3, summary { font-size: 13px; text-transform: uppercase; color: var(--dim); font-weight: 500;
+        margin: 14px 0 8px; }
       main { padding: 12px 14px; }
       ul { list-style: none; margin: 0; padding: 0; }
       small, .hint { font-size: 12px; color: var(--dim); }
@@ -63,7 +64,6 @@
       dialog header { display: flex; align-items: center; gap: 10px; }
       dialog header div { flex: 1; }
       dialog b { font-size: 20px; font-weight: 500; }
-      h1 { display: flex; justify-content: space-between; align-items: baseline; }
       h1 small { font-weight: normal; }
       .banner { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #c62828; color: #fff; }
       .down .item, .down .card { opacity: .5; }
@@ -74,8 +74,7 @@
       .line + .line { border-top: 1px solid var(--line); }
       .item .line { flex: 1; padding-left: 12px; }
       [aria-pressed="true"] { background: var(--on); color: #fff; border-color: var(--on); }
-      summary { font-size: 13px; text-transform: uppercase; color: var(--dim); font-weight: 500; margin: 14px 0 8px;
-        cursor: pointer; }
+      summary { cursor: pointer; }
       .bar { position: relative; height: 14px; border-radius: 7px; background: var(--soft); overflow: hidden; }
       .bar i { position: absolute; top: 0; bottom: 0; background: var(--level); }
       .bar .mode { background: var(--accent); }
@@ -114,7 +113,7 @@
         <details id="program">
           <summary id="program-heading"></summary>
           <div class="bar" id="bar"></div>
-          <div class="hours hint"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+          <div class="hours hint" id="hours"></div>
           <ul class="rows" id="rows"></ul>
         </details>
       </div>
@@ -129,13 +128,16 @@ import { emptyListText, visiblePairs } from "./hidden_pairs.mjs";
 import { applyState } from "./live_states.mjs";
 import { failedPairWrite, pairEntityIds } from "./pair_events.mjs";
 import {
+  SUMMER_WATCH,
   SYNC_WATCH,
   clockText,
   dropWatch,
   expireWatches,
   expiryReason,
   linkDown,
+  nextPanelChangeMs,
   panelClock,
+  panelLook,
   startWatch,
   summerButton,
   summerWrite,
@@ -146,6 +148,7 @@ import {
 } from "./panel_view.mjs";
 import {
   barSegments,
+  hourMarks,
   minuteOfDay,
   percentOfDay,
   programControls,
@@ -185,8 +188,6 @@ const CLOCK_ICON =
   '<svg viewBox="0 0 24 24"><path d="M12,20A8,8 0 1,0 12,4A8,8 0 0,0 12,20M12,2A10,10 0 1,1 12,22A10,10 0 0,1 12,2' +
   'M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7Z"/></svg>';
 const TOAST_MS = 5000;
-// How often the page checks, without a state, for a new panel clock minute and for watched writes whose time is up.
-const TICK_MS = 10000;
 
 const pairs = visiblePairs(MANIFEST.pairs, location.search);
 const shownIds = pairEntityIds(pairs);
@@ -200,7 +201,10 @@ const toast = document.getElementById("toast");
 let sheetPair = null;
 let programNodes = [];
 let toastTimer;
-let shownClock = "";
+let tickTimer;
+let shownLook = "";
+let pointerDown = false;
+let renderAfterTap = false;
 
 document.documentElement.lang = LANGUAGE;
 document.title = STRINGS.title;
@@ -231,6 +235,30 @@ function button(text, className, key, disabled, onClick) {
   return node;
 }
 
+/**
+ * Renders once the tap that took the focus has clicked, for a render a blur asks for: a render replaces the page's
+ * buttons, and one replaced under the finger loses its click. A mouse blurs on press and clicks on release; a touch
+ * blurs and clicks in one go after the finger lifts, so a render from a timer comes after the click either way.
+ */
+function renderSoon() {
+  if (pointerDown) {
+    renderAfterTap = true;
+  } else {
+    setTimeout(render);
+  }
+}
+
+addEventListener("pointerdown", () => (pointerDown = true), true);
+for (const type of ["pointerup", "pointercancel"]) {
+  addEventListener(type, () => {
+    pointerDown = false;
+    if (renderAfterTap) {
+      renderAfterTap = false;
+      setTimeout(render);
+    }
+  }, true);
+}
+
 function focusKey(key) {
   [...document.querySelectorAll("[data-key]")].find((node) => node.dataset.key === key)?.focus();
 }
@@ -259,10 +287,11 @@ function post(write, unsent) {
     });
 }
 
-function send(pair, write) {
+/** Sends `write` to `pair`, then draws it with `draw`: renderSoon from a blur. */
+function send(pair, write, draw = render) {
   startWrite(writes, pair, write, states, PROTOCOL, Date.now());
   setTimeout(render, FAILURE_WINDOW_MS + WINDOW_TIMER_MARGIN_MS);
-  render();
+  draw();
   post(write, () => {
     dropWrite(writes, pair.fan_number, write);
     showToast(failureText(viewOf(pair).label, write, STRINGS.unsent, PROTOCOL, STRINGS));
@@ -324,7 +353,8 @@ function row(pair) {
 
 /**
  * The sheet pair's switch time rows. renderProgram updates them in place, and never disables or overwrites the
- * focused time or level, so a render while the user picks one keeps the picker and the edit.
+ * focused time or level, so a render while the user picks one keeps the picker and the edit. The edit is sent
+ * though a write to the pair started meanwhile, as a tap on a button is: only a pair gone Not Connected drops it.
  */
 function buildProgram() {
   const pair = sheetPair;
@@ -332,22 +362,23 @@ function buildProgram() {
     const nodes = { entry, item: element("li", ""), tag: element("small", ""), time: element("input", "") };
     nodes.enabled = button("", "", `enabled:${entry.switch_time}`, true, null);
     nodes.time.type = "time";
+    nodes.time.onfocus = () => (nodes.shown = nodes.time.value);
     nodes.time.onblur = () => {
-      const time = timeToWrite(nodes.time.value, nodes.row);
-      if (time === null || nodes.controls.time) {
-        render();
+      const time = timeToWrite(nodes.time.value, nodes.shown);
+      if (time === null || !viewOf(pair).connected) {
+        renderSoon();
         return;
       }
-      send(pair, programWrite(entry, "time", time));
+      send(pair, programWrite(entry, "time", time), renderSoon);
     };
     nodes.level = element("select", "");
     nodes.level.onchange = () => {
-      if (nodes.controls.level) {
+      if (!viewOf(pair).connected) {
         return;
       }
       send(pair, programWrite(entry, "level", nodes.level.value));
     };
-    nodes.level.onblur = render;
+    nodes.level.onblur = renderSoon;
     nodes.item.append(nodes.tag, nodes.enabled, nodes.time, nodes.level);
     return nodes;
   });
@@ -382,11 +413,8 @@ function renderProgram(view) {
   const rows = programRows(sheetPair, states, PROTOCOL, pending);
   program.className = view.pending ? "pending" : "";
   rows.forEach((row, i) => {
-    const nodes = programNodes[i];
-    const { entry, item, tag, enabled, time, level } = nodes;
+    const { entry, item, tag, enabled, time, level } = programNodes[i];
     const controls = programControls(view, row);
-    nodes.row = row;
-    nodes.controls = controls;
     const mark = row.mark === null ? "" : ` · ${STRINGS[row.mark]}`;
     item.className = row.mark ?? "";
     tag.textContent = `${fill(STRINGS.switch_time_n, { n: row.switchTime })}${mark}`;
@@ -445,7 +473,7 @@ function renderSummer() {
     return;
   }
   const { on, disabled } = summerButton(panel, states, watches);
-  const toggle = button(on ? STRINGS.on : STRINGS.off, "", "summer", disabled,
+  const toggle = button(on ? STRINGS.on : STRINGS.off, "", SUMMER_WATCH, disabled,
     () => sendWatched(summerWrite(panel, !on, Date.now())));
   toggle.ariaPressed = String(on);
   const item = element("li", "item");
@@ -459,7 +487,7 @@ function renderPanel(clock, now) {
     const parts = [element("small", "", clockText(clock, STRINGS))];
     if (panel.sync_clock !== undefined) {
       const pending = watchedWrite(watches, SYNC_WATCH, now) !== null;
-      parts.push(button(STRINGS.sync, pending ? "pending" : "", "sync", pending,
+      parts.push(button(STRINGS.sync, pending ? "pending" : "", SYNC_WATCH, pending,
         () => sendWatched(syncWrite(panel, PROTOCOL, Date.now()))));
     }
     lines.push(line(STRINGS.panel_clock, ...parts));
@@ -480,8 +508,8 @@ function render() {
   const down = linkDown(panel, states);
   document.body.classList.toggle("down", down);
   document.getElementById("banner").hidden = !down;
-  shownClock = clockText(clock, STRINGS);
-  document.getElementById("clock").textContent = shownClock;
+  shownLook = panelLook(panel, states, watches, PROTOCOL, now);
+  document.getElementById("clock").textContent = clockText(clock, STRINGS);
   renderSummer();
   document.getElementById("pairs").replaceChildren(...pairs.map(row));
   renderPanel(clock, now);
@@ -490,6 +518,16 @@ function render() {
   }
   if (focused !== undefined) {
     focusKey(focused);
+  }
+  scheduleTick(now);
+}
+
+/** Times tick for the next panel change `now` has ahead. */
+function scheduleTick(now) {
+  clearTimeout(tickTimer);
+  const delay = nextPanelChangeMs(panel, states, watches, PROTOCOL, now);
+  if (delay !== null) {
+    tickTimer = setTimeout(tick, delay + WINDOW_TIMER_MARGIN_MS);
   }
 }
 
@@ -500,8 +538,10 @@ function tick() {
   for (const write of failed) {
     showToast(watchFailureText(write, expiryReason(write, STRINGS), STRINGS));
   }
-  if (failed.length > 0 || clockText(panelClock(panel, states, PROTOCOL, now), STRINGS) !== shownClock) {
+  if (failed.length > 0 || panelLook(panel, states, watches, PROTOCOL, now) !== shownLook) {
     render();
+  } else {
+    scheduleTick(now);
   }
 }
 
@@ -510,7 +550,12 @@ sheet.onclose = () => {
   focusKey(`open:${sheetPair.fan_number}`);
   sheetPair = null;
 };
-sheet.onclick = (event) => event.target === sheet && sheet.close();
+// No return value: a handler that returns false cancels the tap's default action (Done, the time program's summary).
+sheet.onclick = (event) => {
+  if (event.target === sheet) {
+    sheet.close();
+  }
+};
 
 const emptyText = emptyListText(MANIFEST.pairs, pairs, STRINGS);
 if (emptyText !== null) {
@@ -518,17 +563,22 @@ if (emptyText !== null) {
   document.getElementById("empty").hidden = false;
   document.getElementById("hint").hidden = true;
 }
+const hours = hourMarks(PROTOCOL).map((hour) => element("span", "", String(hour)));
+document.getElementById("hours").replaceChildren(...hours);
 render();
-setInterval(tick, TICK_MS);
 new EventSource("/events").addEventListener("state", (event) => {
   const message = JSON.parse(event.data);
   const fired = applyState(states, message);
   if (panelIds.has(message.id)) {
-    const failed = watchState(watches, message, PROTOCOL, Date.now());
+    const now = Date.now();
+    const failed = watchState(watches, message, PROTOCOL);
     if (failed !== null) {
       showToast(watchFailureText(failed, STRINGS.failures[PROTOCOL.notKeptFailure], STRINGS));
     }
-    render();
+    // Every global settings poll publishes the drift: most change nothing the page shows.
+    if (panelLook(panel, states, watches, PROTOCOL, now) !== shownLook) {
+      render();
+    }
     return;
   }
   if (!shownIds.has(message.id)) {

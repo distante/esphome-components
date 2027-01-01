@@ -8,8 +8,8 @@ import { fullTime } from "./program_view.mjs";
 export const FAILURE_WINDOW_MS = 30000;
 
 /**
- * How long past FAILURE_WINDOW_MS a timer that ends a spinner waits: a timer may fire a little before Date.now()
- * reaches its delay, and pendingWrite would still see the window open.
+ * How long past its time a page timer waits (the end of FAILURE_WINDOW_MS, the panel clock's next minute): a timer
+ * may fire a little before Date.now() reaches its delay, and the page would still show the time before.
  */
 export const WINDOW_TIMER_MARGIN_MS = 100;
 
@@ -110,14 +110,18 @@ export function pendingWrite(writes, fanNumber, now) {
 /**
  * The write a write_failed of the pair, of type `type`, at `now` belongs to: this phone's last write to it, within
  * the failure window; null for none. protocol.timeProgramFailure belongs only to a switch time's enabled write: only
- * a write of the enabled mask reports it. It ends the write's spinner, so /events' state shows, and keeps the write
- * until the window ends or a newer write replaces it: a second failure within the window belongs to it too.
+ * a write of the enabled mask reports it. When the last write is none, it belongs to the enabled write that one
+ * replaced, if still in its window: a time or level write right after an on/off lands before its failure. It ends
+ * the write's spinner, so /events' state shows, and keeps the write until the window ends or a newer write replaces
+ * it: a second failure within the window belongs to it too.
  */
 export function failWrite(writes, fanNumber, type, protocol, now) {
-  const entry = writes.get(fanNumber);
-  const maskWrite = entry?.write.kind === "program" && entry.write.field === "enabled";
-  const notItsFailure = type === protocol.timeProgramFailure && !maskWrite;
-  if (entry === undefined || notItsFailure || now - entry.at >= FAILURE_WINDOW_MS) {
+  const isMaskWrite = (candidate) => candidate?.write.kind === "program" && candidate.write.field === "enabled";
+  let entry = writes.get(fanNumber);
+  if (type === protocol.timeProgramFailure && !isMaskWrite(entry)) {
+    entry = isMaskWrite(entry?.earlier) ? entry.earlier : undefined;
+  }
+  if (entry === undefined || now - entry.at >= FAILURE_WINDOW_MS) {
     return null;
   }
   entry.failed = true;

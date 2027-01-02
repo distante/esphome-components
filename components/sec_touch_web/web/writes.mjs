@@ -36,6 +36,26 @@ export function dropEntry(map, key, entry) {
   }
 }
 
+/** What the page does after POSTing a write, by postOutcome. */
+export const POST_OUTCOME = { sent: "sent", reload: "reload", unsent: "unsent" };
+
+/**
+ * The status web_server's auth guard answers once the browser's cached credentials stop matching: after a reflash
+ * changed the password. Its digest nonces never go stale, so no other case gives it.
+ */
+export const UNAUTHORIZED = 401;
+
+/**
+ * The outcome of a write POST that got HTTP `status`: reload brings back the browser's login prompt, which a fetch
+ * never shows.
+ */
+export function postOutcome(status) {
+  if (status >= 200 && status < 300) {
+    return POST_OUTCOME.sent;
+  }
+  return status === UNAUTHORIZED ? POST_OUTCOME.reload : POST_OUTCOME.unsent;
+}
+
 /** web_server's REST URL of entity `id` (`<domain>/[<device>/]<name>`) with `action`. */
 export function entityUrl(id, action) {
   return `/${id.split("/").map(encodeURIComponent).join("/")}/${action}`;

@@ -22,6 +22,9 @@ import {
   modeWrite,
   pendingLook,
   pendingWrite,
+  POST_OUTCOME,
+  UNAUTHORIZED,
+  postOutcome,
   programWrite,
   replaceEntry,
   settleWrites,
@@ -468,4 +471,13 @@ test("a switch time write's toast names the switch time and its field", () => {
 
   assert.equal(failureText("Bad", programWrite(ENTRY, "time", "07:30"), TIMEOUT, P, strings),
     fill(S.toast, { pair: "Bad", what, reason: S.failures[TIMEOUT] }));
+});
+
+test("a write the device takes is sent; a 401 reloads the page for its login prompt; any other status is unsent", () => {
+  assert.equal(postOutcome(200), POST_OUTCOME.sent);
+  assert.equal(postOutcome(204), POST_OUTCOME.sent);
+  assert.equal(postOutcome(UNAUTHORIZED), POST_OUTCOME.reload);
+  assert.equal(postOutcome(403), POST_OUTCOME.unsent);
+  assert.equal(postOutcome(404), POST_OUTCOME.unsent);
+  assert.equal(postOutcome(500), POST_OUTCOME.unsent);
 });

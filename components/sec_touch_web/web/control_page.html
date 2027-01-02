@@ -186,6 +186,8 @@ import {
   modeWrite,
   pendingLook,
   pendingWrite,
+  POST_OUTCOME,
+  postOutcome,
   programWrite,
   settleWrites,
   startWrite,
@@ -286,17 +288,19 @@ function showToast(text) {
   toastTimer = setTimeout(() => toast.togglePopover(false), TOAST_MS);
 }
 
-/** POSTs `write`; when the device doesn't take it, calls `unsent` and renders. */
+/** POSTs `write`; when the device doesn't take it, calls `unsent` and renders, or reloads as postOutcome says. */
 function post(write, unsent) {
   fetch(write.url, { method: "POST" })
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error(response.status);
+    .then((response) => postOutcome(response.status), () => POST_OUTCOME.unsent)
+    .then((outcome) => {
+      if (outcome === POST_OUTCOME.reload) {
+        location.reload();
+        return;
       }
-    })
-    .catch(() => {
-      unsent();
-      render();
+      if (outcome === POST_OUTCOME.unsent) {
+        unsent();
+        render();
+      }
     });
 }
 

@@ -39,18 +39,14 @@ export function dropEntry(map, key, entry) {
 /** What the page does after POSTing a write, by postOutcome. */
 export const POST_OUTCOME = { sent: "sent", reload: "reload", unsent: "unsent" };
 
-/**
- * The status web_server's auth guard answers once the browser's cached credentials stop matching: after a reflash
- * changed the password. Its digest nonces never go stale, so no other case gives it.
- */
 export const UNAUTHORIZED = 401;
 
 /**
- * The outcome of a write POST that got HTTP `status`: reload brings back the browser's login prompt, which a fetch
- * never shows.
+ * The outcome of a write POST that got `response`. A 401 means the browser's credentials no longer match web_server's
+ * auth (a reflash changed or added it): the reload brings back the login prompt for the page.
  */
-export function postOutcome(status) {
-  if (status >= 200 && status < 300) {
+export function postOutcome({ ok, status }) {
+  if (ok) {
     return POST_OUTCOME.sent;
   }
   return status === UNAUTHORIZED ? POST_OUTCOME.reload : POST_OUTCOME.unsent;

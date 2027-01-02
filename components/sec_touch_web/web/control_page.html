@@ -291,7 +291,7 @@ function showToast(text) {
 /** POSTs `write`; when the device doesn't take it, calls `unsent` and renders, or reloads as postOutcome says. */
 function post(write, unsent) {
   fetch(write.url, { method: "POST" })
-    .then((response) => postOutcome(response.status), () => POST_OUTCOME.unsent)
+    .then((response) => postOutcome(response), () => POST_OUTCOME.unsent)
     .then((outcome) => {
       if (outcome === POST_OUTCOME.reload) {
         location.reload();

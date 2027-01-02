@@ -474,10 +474,8 @@ test("a switch time write's toast names the switch time and its field", () => {
 });
 
 test("a write the device takes is sent; a 401 reloads the page for its login prompt; any other status is unsent", () => {
-  assert.equal(postOutcome(200), POST_OUTCOME.sent);
-  assert.equal(postOutcome(204), POST_OUTCOME.sent);
-  assert.equal(postOutcome(UNAUTHORIZED), POST_OUTCOME.reload);
-  assert.equal(postOutcome(403), POST_OUTCOME.unsent);
-  assert.equal(postOutcome(404), POST_OUTCOME.unsent);
-  assert.equal(postOutcome(500), POST_OUTCOME.unsent);
+  assert.equal(postOutcome({ ok: true, status: 200 }), POST_OUTCOME.sent);
+  assert.equal(postOutcome({ ok: false, status: UNAUTHORIZED }), POST_OUTCOME.reload);
+  assert.equal(postOutcome({ ok: false, status: 403 }), POST_OUTCOME.unsent);
+  assert.equal(postOutcome({ ok: false, status: 500 }), POST_OUTCOME.unsent);
 });
